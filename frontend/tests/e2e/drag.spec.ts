@@ -296,6 +296,15 @@ test('a task dragged to another list shows at its bottom', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+const dragFirstToLast = async (page: Page, rows: Locator) => {
+  const start = await grab(page, rows.first())
+  await page.mouse.move(start.x, start.y + 10)
+  await glide(page, start, rows.last(), 0.75)
+  const lines = (await lineSides(rows)).filter(Boolean)
+  await page.mouse.up()
+  return lines
+}
+
 test('dragging a task does not reorder while sorted but still moves it to a list', async ({ page }) => {
   const errors = captureErrors(page)
   const backend = await mockApi(page, richSeed())
@@ -306,15 +315,7 @@ test('dragging a task does not reorder while sorted but still moves it to a list
   await page.getByRole('menuitem', { name: 'Priority' }).click()
   const sorted = await titles()
 
-  const dragFirstToLast = async () => {
-    const start = await grab(page, rows.first())
-    await page.mouse.move(start.x, start.y + 10)
-    await glide(page, start, rows.last(), 0.75)
-    const lines = (await lineSides(rows)).filter(Boolean)
-    await page.mouse.up()
-    return lines
-  }
-  expect(await dragFirstToLast()).toEqual([])
+  expect(await dragFirstToLast(page, rows)).toEqual([])
   await waitForDropAnimation(page)
   await expect.poll(titles).toEqual(sorted)
   await expect(page.getByRole('button', { name: /^Clear sort/ })).toBeVisible()
@@ -325,7 +326,7 @@ test('dragging a task does not reorder while sorted but still moves it to a list
 
   await page.getByRole('button', { name: /^Clear sort/ }).click()
   const before = await titles()
-  expect(await dragFirstToLast()).toEqual(['below'])
+  expect(await dragFirstToLast(page, rows)).toEqual(['below'])
   await expect.poll(titles).toEqual([...before.slice(1), before[0]])
   expect(errors).toEqual([])
 })
@@ -433,5 +434,32 @@ test('dragging selected tasks within the list moves them together and the order 
   await navRow(page, 'Work').click()
   await navRow(page, 'Groceries').click()
   await expect.poll(titles).toEqual(['Butter', 'Eggs', 'Jam', 'Bread', 'Milk'])
+  expect(errors).toEqual([])
+})
+
+test('dragging a task in a smart list does not reorder but still moves it to a list', async ({ page }) => {
+  const errors = captureErrors(page)
+  const data = seed()
+  for (const task of data.tasks) task.addedToToday = true
+  const backend = await mockApi(page, data)
+  await page.goto('./')
+  const rows = page.locator('main [data-kind="task"]')
+  const titles = async () => (await rows.locator('span.break-words').allInnerTexts()).map((t) => t.trim())
+  const patches: string[] = []
+  page.on('request', (request) => request.method() === 'PATCH' && patches.push(request.url()))
+
+  for (const smartList of ['All', 'Today']) {
+    await navRow(page, smartList).click()
+    await expect(page.locator('main').getByRole('heading', { name: smartList })).toBeVisible()
+    await expect(rows).toHaveCount(5)
+    const before = await titles()
+    expect(await dragFirstToLast(page, rows)).toEqual([])
+    await waitForDropAnimation(page)
+    await expect.poll(titles).toEqual(before)
+  }
+  expect(patches).toEqual([])
+
+  await drag(page, rows.filter({ hasText: 'Milk' }), page.locator('nav').getByText('Home'))
+  await expect.poll(() => backend.data.tasks.find((t) => t.id === 'g1')?.listId).toBe('home')
   expect(errors).toEqual([])
 })

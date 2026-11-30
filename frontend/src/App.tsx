@@ -74,6 +74,8 @@ const DragStack = ({ stacked, children }: { stacked: boolean; children: React.Re
   </div>
 )
 
+const isReorderable = (list: TaskList | undefined, sort: SortCriteria | null) => !!list && !sort
+
 const toggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
 
 const mergeById = <T extends { id: string }>(items: T[], updated: (Partial<T> & { id: string })[]) =>
@@ -379,6 +381,7 @@ export default function App() {
               selectedListId={selectedListId}
               listName={listName}
               renamable={!!selectedList}
+              reorderable={isReorderable(selectedList, sort)}
               onRenameList={renameList}
               onDeleteList={(id) => deleteLists([id])}
               tasks={visibleTasks}

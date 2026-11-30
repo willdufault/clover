@@ -73,6 +73,7 @@ export default function TaskPane({
   selectedListId,
   listName,
   renamable,
+  reorderable,
   tasks,
   selectedIds,
   menuIds,
@@ -93,6 +94,7 @@ export default function TaskPane({
   selectedListId: string
   listName: string | undefined
   renamable: boolean
+  reorderable: boolean
   tasks: Task[]
   selectedIds: string[]
   menuIds: string[]
@@ -192,7 +194,7 @@ export default function TaskPane({
 
         <AddInput placeholder="Add a task" maxLength={limits.titleMax} onAdd={onAddTask} className="mt-4" />
 
-        <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !!sort }}>
+        <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !reorderable }}>
           {tasks.length > 0 && (
             <ul className="mt-1 flex flex-col gap-0.5">
               {tasks.map((task) => (
