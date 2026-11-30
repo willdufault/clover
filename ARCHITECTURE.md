@@ -68,5 +68,5 @@ Defined once in `shared/limits.json`. Both apps reach it through a `shared` fold
 - `GET /data` once on load, then group steps under tasks. Sorting is in the UI.
 - Not optimistic: await each call, then apply the server response (creates use the server id). On error, state is unchanged and the error is shown.
 - Lists, tasks and steps are sorted by `order` on load and after every server response. A new list gets the highest list `order` + 1, a new task the highest `order` of all tasks + 1, and a new step the highest `order` of its task's steps + 1.
-- Drag-and-drop reorder: the drop computes the new order of the one visible group (lists, the current view's tasks, or the open task's steps), then sends one `PATCH` with `{id, order: index}` for each item whose `order` changed. The UI updates from the response.
+- Drag-and-drop reorder: the drop computes the new order of the one visible group (lists, the current view's tasks, or the open task's steps), then sends one `PATCH` with `{id, order: index}` for each item whose `order` changed. The UI updates from the response. Tasks in smart lists or a sorted view can't be reordered.
 - Dropping a task on a sidebar list is a `PATCH /tasks` of `listId` and an `order` below the target list's lowest, so it shows at the bottom. Dropping on Today sets `addedToToday`.
