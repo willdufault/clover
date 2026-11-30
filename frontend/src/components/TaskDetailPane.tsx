@@ -215,7 +215,7 @@ export default function TaskDetailPane({
 
         <div className="min-w-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable] px-2 pb-16 sm:px-4">
           <SortableContext items={task.steps} strategy={verticalListSortingStrategy}>
-            <ul className="w-full">{task.steps.map(stepRow)}</ul>
+            <ul className="flex w-full flex-col gap-0.5">{task.steps.map(stepRow)}</ul>
           </SortableContext>
           <AddInput placeholder="Add a step" maxLength={limits.titleMax} onAdd={onAddStep} />
           <hr className="mx-2 my-3 border-fieldstone" />
