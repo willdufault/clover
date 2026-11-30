@@ -24,7 +24,7 @@ export const doneTextClass = (done: boolean) => (done ? 'text-moss/75 line-throu
 
 export const rowStateClass = (selected: boolean, menuTarget: boolean) => {
   if (selected || menuTarget) return 'bg-selection ring-1 ring-clover/30'
-  return 'pointer-fine:hover:bg-parchment'
+  return 'pointer-fine:hover:bg-moss/5'
 }
 
 export const sidebarRowClass = (selected: boolean, dragOver: boolean, menuTarget = false) => {

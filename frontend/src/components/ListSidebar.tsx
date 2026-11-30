@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faClover, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faClover, faRightFromBracket, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { SAFE_AREA_CLASS, ICON_BUTTON_CLASS, sidebarRowClass } from '../styles'
 import { isCompleted } from '../labels'
 import { RowKind, type Task, type TaskList } from '../types'
@@ -126,8 +126,9 @@ export default function ListSidebar({
         </nav>
         <button
           onClick={() => void logout()}
-          className="touch-hit mx-4 mb-2 w-fit cursor-pointer rounded-md px-2 py-2.5 text-base text-moss/80 transition hover:text-moss pointer-fine:mb-5 pointer-fine:py-1"
+          className="touch-hit mx-4 mb-2 flex w-fit cursor-pointer items-center gap-icon rounded-md px-2 py-2.5 text-base text-rosehip transition hover:bg-rosehip/5 pointer-fine:mb-5 pointer-fine:py-1"
         >
+          <IconSlot icon={faRightFromBracket} />
           Log out
         </button>
       </div>
