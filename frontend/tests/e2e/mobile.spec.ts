@@ -15,7 +15,7 @@ import {
 
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
 
-const getFirstLines = async (rows: Locator) => (await rows.allInnerTexts()).map((t) => t.split('\n')[0])
+const getFirstLines = async (rows: Locator) => (await rows.allInnerTexts()).map((text) => text.split('\n')[0])
 
 test('the lists drawer opens and closes', async ({ page }) => {
   const errors = captureErrors(page)
@@ -88,7 +88,7 @@ test('long-press opens the context menu on screen and a submenu replaces it in p
     .toBe(true)
 
   await done.tap()
-  await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g2')?.stage).toBe('done')
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.stage).toBe('done')
   await expect(deleteItem).toBeHidden()
 
   await waitForDropAnimation(page)
@@ -110,14 +110,14 @@ test('long-press on a sidebar list opens its menu and step x buttons show on tou
   await expect(page.getByText('Home', { exact: true }).last()).toBeVisible()
 
   await page.getByRole('menuitem', { name: 'Delete' }).tap()
-  await expect.poll(() => backend.store.lists.map((l) => l.id)).toEqual(['groceries', 'work'])
+  await expect.poll(() => backend.store.lists.map((list) => list.id)).toEqual(['groceries', 'work'])
   await page.mouse.click(360, 300)
 
   await page.locator('[data-kind="task"]', { hasText: 'Milk' }).tap()
   const deleteStepButton = page.getByRole('button', { name: /^Delete step/ })
   await expect(deleteStepButton).toBeVisible()
-  const hit = await deleteStepButton.evaluate((el) => {
-    const { width, height } = getComputedStyle(el, '::before')
+  const hit = await deleteStepButton.evaluate((element) => {
+    const { width, height } = getComputedStyle(element, '::before')
     return [parseFloat(width), parseFloat(height)]
   })
   expect(Math.min(...hit)).toBeGreaterThanOrEqual(44)
@@ -130,18 +130,18 @@ test('long-press on a sidebar list opens its menu and step x buttons show on tou
 test('a quick swipe scrolls the list instead of opening the menu', async ({ page }) => {
   const errors = captureErrors(page)
   const data = createSeed()
-  for (let i = 0; i < 20; i++) data.tasks.push(makeSeedTask(`x${i}`, `Extra ${i}`, 'groceries'))
+  for (let index = 0; index < 20; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
   await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(22)
   const before = await rows.allInnerTexts()
 
-  const f = await startTouch(page, await getCenter(rows.nth(4)))
-  await f.move({ x: 187, y: 100 })
-  await f.up()
+  const touch = await startTouch(page, await getCenter(rows.nth(4)))
+  await touch.move({ x: 187, y: 100 })
+  await touch.up()
 
-  await expect.poll(() => page.locator('main').evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
+  await expect.poll(() => page.locator('main').evaluate((element) => element.scrollTop)).toBeGreaterThan(100)
   expect(await rows.allInnerTexts()).toEqual(before)
 
   await page.waitForTimeout(600)
@@ -203,9 +203,9 @@ test('a slow touch drag reorders instead of opening the menu', async ({ page }) 
   const to = await getCenter(rows.first(), 0.25)
 
   await rows.last().evaluate(
-    async (target, { x, top, bottom }) => {
-      const send = (type: string, y: number) => {
-        const touch = new Touch({ identifier: 1, target, clientX: x, clientY: y })
+    async (target, { pointerX, top, bottom }) => {
+      const send = (type: string, pointerY: number) => {
+        const touch = new Touch({ identifier: 1, target, clientX: pointerX, clientY: pointerY })
         const touches = type === 'touchend' ? [] : [touch]
         target.dispatchEvent(
           new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches: [touch] }),
@@ -213,13 +213,13 @@ test('a slow touch drag reorders instead of opening the menu', async ({ page }) 
       }
       send('touchstart', bottom)
       await new Promise((resolve) => setTimeout(resolve, 300))
-      for (let y = bottom; y >= top; y -= 3) {
-        send('touchmove', y)
+      for (let pointerY = bottom; pointerY >= top; pointerY -= 3) {
+        send('touchmove', pointerY)
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
       send('touchend', top)
     },
-    { x: from.x, top: to.y, bottom: from.y },
+    { pointerX: from.x, top: to.y, bottom: from.y },
   )
 
   await expect.poll(() => getFirstLines(rows)).toEqual(before.toReversed())
@@ -230,7 +230,7 @@ test('a slow touch drag reorders instead of opening the menu', async ({ page }) 
 test('a touch drag from the middle collapses the row and marks the drop target', async ({ page }) => {
   const errors = captureErrors(page)
   const data = createSeed()
-  for (let i = 0; i < 3; i++) data.tasks.push(makeSeedTask(`x${i}`, `Extra ${i}`, 'groceries'))
+  for (let index = 0; index < 3; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
   await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
@@ -239,14 +239,14 @@ test('a touch drag from the middle collapses the row and marks the drop target',
   const before = await getFirstLines(rows)
   const third = await rows.nth(2).boundingBox()
 
-  const f = await startTouch(page, await getCenter(rows.nth(2)))
+  const touch = await startTouch(page, await getCenter(rows.nth(2)))
   await page.locator('[data-overlay]').waitFor()
-  await f.move(await getCenter(rows.first()))
+  await touch.move(await getCenter(rows.first()))
   expect(await rows.nth(2).boundingBox()).toBeNull()
   expect((await rows.nth(3).boundingBox())?.y).toBe(third?.y)
   await expect(rows.first()).toHaveClass(/before:bg-clover/)
-  expect(await rows.first().evaluate((el) => getComputedStyle(el, '::before').height)).toBe('2px')
-  await f.up()
+  expect(await rows.first().evaluate((element) => getComputedStyle(element, '::before').height)).toBe('2px')
+  await touch.up()
 
   await expect.poll(() => getFirstLines(rows)).toEqual([before[2], before[0], before[1], before[3], before[4]])
   await expect(page.getByRole('menu')).toHaveCount(0)
@@ -256,18 +256,20 @@ test('a touch drag from the middle collapses the row and marks the drop target',
 test('a touch drop back in its gap keeps the order and the hovered half picks the side', async ({ page }) => {
   const errors = captureErrors(page)
   const data = createSeed()
-  for (let i = 0; i < 3; i++) data.tasks.push(makeSeedTask(`x${i}`, `Extra ${i}`, 'groceries'))
+  for (let index = 0; index < 3; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
   await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(5)
 
   const before = await getFirstLines(rows)
-  const f = await startTouch(page, await getCenter(rows.nth(2)))
+  const touch = await startTouch(page, await getCenter(rows.nth(2)))
   await page.locator('[data-overlay]').waitFor()
   const hover = async (index: number, at: number, side: 'above' | 'below') => {
-    await f.move(await getCenter(rows.nth(index), at))
-    await expect.poll(() => getDropLineSides(rows)).toEqual(before.map((_, i) => (i === index ? side : null)))
+    await touch.move(await getCenter(rows.nth(index), at))
+    await expect
+      .poll(() => getDropLineSides(rows))
+      .toEqual(before.map((_, rowIndex) => (rowIndex === index ? side : null)))
   }
 
   await hover(0, 0.25, 'above')
@@ -275,7 +277,7 @@ test('a touch drop back in its gap keeps the order and the hovered half picks th
   await hover(4, 0.75, 'below')
   await hover(1, 0.75, 'below')
   await hover(3, 0.25, 'above')
-  await f.up()
+  await touch.up()
   await waitForDropAnimation(page)
   expect(await getFirstLines(rows)).toEqual(before)
   await expect(page.getByRole('menu')).toHaveCount(0)
@@ -285,17 +287,17 @@ test('a touch drop back in its gap keeps the order and the hovered half picks th
 test('a slow touch drag keeps the drop line at the gap under the finger', async ({ page }) => {
   const errors = captureErrors(page)
   const data = createSeed()
-  for (let i = 0; i < 5; i++) data.tasks.push(makeSeedTask(`x${i}`, `Extra ${i}`, 'groceries'))
+  for (let index = 0; index < 5; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
   await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(7)
 
   const start = await getCenter(rows.nth(2))
-  const f = await startTouch(page, start)
+  const touch = await startTouch(page, start)
   await page.locator('[data-overlay]').waitFor()
-  await sweep(rows, start, (to) => f.move(to, 1))
-  await f.up()
+  await sweep(rows, start, (to) => touch.move(to, 1))
+  await touch.up()
   expect(errors).toEqual([])
 })
 
@@ -307,13 +309,13 @@ test('holding still keeps the list in place and shows no drop line before the me
   await expect(rows).toHaveCount(2)
   const below = await rows.last().boundingBox()
 
-  const f = await startTouch(page, await getCenter(rows.first()))
+  const touch = await startTouch(page, await getCenter(rows.first()))
   await page.locator('[data-overlay]').waitFor()
   expect(await rows.last().boundingBox()).toEqual(below)
   await expect(page.locator('main [class*="before:bg-clover"]')).toHaveCount(0)
   await expect(page.getByRole('menu')).toBeVisible()
 
-  await f.up()
+  await touch.up()
   expect(errors).toEqual([])
 })
 
@@ -349,7 +351,10 @@ test.describe('touch laptop', () => {
     await waitForDropAnimation(page)
 
     await expect(milk).toBeVisible()
-    expect(backend.store.tasks.find((t) => t.id === 'g1')).toMatchObject({ listId: 'groceries', addedToToday: false })
+    expect(backend.store.tasks.find((task) => task.id === 'g1')).toMatchObject({
+      listId: 'groceries',
+      addedToToday: false,
+    })
     expect(errors).toEqual([])
   })
 })
@@ -423,7 +428,7 @@ test('long-press Move to list moves the task to another list', async ({ page }) 
   await expect(page.getByRole('menuitem', { name: 'Groceries' })).toHaveCount(0)
   await page.getByRole('menuitem', { name: 'Work' }).tap()
 
-  await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g2')?.listId).toBe('work')
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('work')
   await expect(page.locator('main [data-kind="task"]', { hasText: 'Eggs' })).toHaveCount(0)
   await expect(page.getByRole('menu')).toHaveCount(0)
   await expect(page.locator('aside')).toHaveCount(0)
@@ -465,11 +470,11 @@ test.describe('phone sheet submenus', () => {
     const row = page.locator('[data-kind="task"]', { hasText: 'Eggs' })
     const menu = page.getByRole('menu')
 
-    const f = await startTouch(page, await getCenter(row))
+    const touch = await startTouch(page, await getCenter(row))
     await expect(row).toHaveClass(/scale-98/)
     await expect(menu).toBeVisible()
 
-    await f.up()
+    await touch.up()
     await expect(row).not.toHaveClass(/scale-98/)
 
     await menu.getByRole('menuitem', { name: 'Set due date' }).tap()
@@ -478,7 +483,7 @@ test.describe('phone sheet submenus', () => {
 
     await menu.getByRole('menuitemradio', { name: 'Tomorrow' }).tap()
     await expect(menu).toHaveCount(0)
-    await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g2')?.due).toBe(getTomorrow())
+    await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.due).toBe(getTomorrow())
     expect(errors).toEqual([])
   })
 })
@@ -489,7 +494,7 @@ test.describe('tablet', () => {
   test('long-press menu floats at the press point and Move to list replaces it in place', async ({ page }) => {
     const errors = captureErrors(page)
     const data = createSeed()
-    for (let i = 1; i <= 20; i++) data.lists.push({ id: `l${i}`, name: `List ${i}`, order: 0 })
+    for (let index = 1; index <= 20; index++) data.lists.push({ id: `l${index}`, name: `List ${index}`, order: 0 })
     const backend = await mockApi(page, data)
     await page.goto('./')
     const row = page.locator('main [data-kind="task"]', { hasText: 'Eggs' })
@@ -516,10 +521,10 @@ test.describe('tablet', () => {
     await expect(menu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
     expect(await isMenuOnScreen()).toBe(true)
     expect((await menu.boundingBox())?.height).toBeLessThanOrEqual(384)
-    expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect(await menu.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
 
-    await menu.evaluate((el) => (el.scrollTop = el.scrollHeight))
-    await expect.poll(() => menu.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await menu.evaluate((element) => (element.scrollTop = element.scrollHeight))
+    await expect.poll(() => menu.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
 
     const menuBox = await menu.boundingBox()
     const backBox = await back.boundingBox()
@@ -529,7 +534,7 @@ test.describe('tablet', () => {
     await expect(last).toBeInViewport()
 
     await last.tap()
-    await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g2')?.listId).toBe('l20')
+    await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('l20')
     await expect(menu).toHaveCount(0)
     expect(errors).toEqual([])
   })
@@ -547,7 +552,7 @@ test('long-press on a step opens its menu and marks only that step done', async 
   await page.getByRole('menuitem', { name: 'Set stage' }).tap()
   await page.getByRole('menuitemradio', { name: 'Done' }).tap()
   await expect(page.getByRole('menuitemradio', { name: 'Done' })).toHaveCount(0)
-  await expect.poll(() => backend.store.steps.map((s) => s.stage)).toEqual(['open', 'done'])
+  await expect.poll(() => backend.store.steps.map((step) => step.stage)).toEqual(['open', 'done'])
   await expect(page.locator('aside')).toBeVisible()
   expect(errors).toEqual([])
 })

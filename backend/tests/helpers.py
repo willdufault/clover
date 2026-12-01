@@ -13,11 +13,11 @@ json_values = st.recursive(
 )
 
 
-def try_validate(fn: Callable, *args: object, **kwargs: object) -> tuple:
+def try_validate(validator: Callable, *args: object, **kwargs: object) -> tuple:
     try:
-        return True, fn(*args, **kwargs)
-    except ApiError as e:
-        if e.status != 400:
+        return True, validator(*args, **kwargs)
+    except ApiError as error:
+        if error.status != 400:
             raise
         return False, None
 
@@ -28,13 +28,9 @@ def get_meta_version(table: Table) -> int:
     return int(version)
 
 
-def fill_list(call: Callable, list_id: str, n: int) -> None:
-    for i in range(n):
-        call("POST /tasks", {"title": f"T{i}", "listId": list_id, "order": 0})
-
-
-def build_changes(**groups: list) -> dict:
-    return {"lists": [], "tasks": [], "steps": [], **groups}
+def fill_list(call: Callable, list_id: str, count: int) -> None:
+    for index in range(count):
+        call("POST /tasks", {"title": f"T{index}", "listId": list_id, "order": 0})
 
 
 def create_item(call: Callable, route: str, body: dict) -> dict:

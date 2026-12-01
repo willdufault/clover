@@ -18,7 +18,7 @@ const renderRow = (onContextMenu = vi.fn()) => {
   return screen.getByText('Row')
 }
 
-const buildTouch = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] })
+const buildTouch = (clientX: number, clientY: number) => ({ touches: [{ clientX, clientY }] })
 
 describe('SortableRow long press', () => {
   beforeEach(() => vi.useFakeTimers())

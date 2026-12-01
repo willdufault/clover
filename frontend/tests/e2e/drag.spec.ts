@@ -22,13 +22,13 @@ test('dragging a task onto the last sidebar list moves it, and onto Today adds i
   const nav = page.locator('nav')
 
   await drag(page, main.getByText('Milk', { exact: true }), nav.getByText('Home'))
-  await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g1')?.listId).toBe('home')
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g1')?.listId).toBe('home')
   await expect(main.getByText('Milk', { exact: true })).toHaveCount(0)
   await expect(getNavRow(page, 'Home')).toHaveText('Home1')
 
   await waitForDropAnimation(page)
   await drag(page, main.getByText('Eggs', { exact: true }), nav.getByText('Today', { exact: true }))
-  await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g2')?.addedToToday).toBe(true)
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.addedToToday).toBe(true)
   await expect(main.locator('[data-kind="task"]', { hasText: 'Eggs' }).getByTitle('In Today')).toBeVisible()
 
   await waitForDropAnimation(page)
@@ -53,12 +53,12 @@ test('dragging a task into a full list shows the limit error and keeps it in pla
   await drag(page, page.locator('main').getByText('Milk', { exact: true }), page.locator('nav').getByText('Work'))
 
   await expect(page.getByRole('alert')).toContainText('List is full')
-  expect(backend.store.tasks.find((t) => t.id === 'g1')?.listId).toBe('groceries')
+  expect(backend.store.tasks.find((task) => task.id === 'g1')?.listId).toBe('groceries')
   await expect(page.locator('main [data-kind="task"]', { hasText: 'Milk' })).toBeVisible()
 
   await waitForDropAnimation(page)
   await page.screenshot({ path: 'test-results/limit-banner.png' })
-  expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([])
+  expect(errors.filter((error) => !error.startsWith('Failed to load resource'))).toEqual([])
 })
 
 const createRichSeed = () => {
@@ -81,13 +81,14 @@ const createRichSeed = () => {
 
 const getDragOverlay = (page: Page) => page.locator('[data-overlay]')
 
-const getTitles = async (rows: Locator) => (await rows.locator('span.break-words').allInnerTexts()).map((t) => t.trim())
+const getTitles = async (rows: Locator) =>
+  (await rows.locator('span.break-words').allInnerTexts()).map((title) => title.trim())
 
 const getBoxes = (rows: Locator) =>
-  rows.evaluateAll((els) =>
-    els.map((el) => {
-      const { x, y, width, height } = el.getBoundingClientRect()
-      return { x, y, width, height }
+  rows.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect()
+      return { x: left, y: top, width, height }
     }),
   )
 
@@ -136,7 +137,9 @@ test('dragging hides the row and shows a drop line where it lands', async ({ pag
   await dragAndCheck(page, lists, lists.first(), lists.last(), 'below')
 
   await tasks.filter({ hasText: 'Milk' }).click()
-  await page.locator('aside').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  await page
+    .locator('aside')
+    .evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)))
   await dragAndCheck(page, steps, steps.filter({ hasText: 'long step' }), steps.last(), 'below')
 
   await dragAndCheck(page, tasks, tasks.filter({ hasText: 'Eggs' }), page.locator('nav').getByText('Work'), null)
@@ -147,7 +150,7 @@ test('dragging hides the row and shows a drop line where it lands', async ({ pag
 test('dropping a task back in its gap keeps the order and the hovered half picks the side', async ({ page }) => {
   const errors = captureErrors(page)
   const data = createSeed()
-  for (let i = 0; i < 3; i++) data.tasks.push(makeSeedTask(`x${i}`, `Extra ${i}`, 'groceries'))
+  for (let index = 0; index < 3; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
   await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
@@ -158,7 +161,9 @@ test('dropping a task back in its gap keeps the order and the hovered half picks
   await page.mouse.move(start.x, start.y + 10)
   const hover = async (index: number, at: number, side: 'above' | 'below') => {
     await glide(page, start, rows.nth(index), at)
-    await expect.poll(() => getDropLineSides(rows)).toEqual(before.map((_, i) => (i === index ? side : null)))
+    await expect
+      .poll(() => getDropLineSides(rows))
+      .toEqual(before.map((_, rowIndex) => (rowIndex === index ? side : null)))
   }
 
   await hover(4, 0.25, 'above')
@@ -174,7 +179,7 @@ test('dropping a task back in its gap keeps the order and the hovered half picks
 test('a slow drag keeps the drop line at the gap under the pointer', async ({ page }) => {
   const errors = captureErrors(page)
   const data = createSeed()
-  for (let i = 0; i < 5; i++) data.tasks.push(makeSeedTask(`x${i}`, `Extra ${i}`, 'groceries'))
+  for (let index = 0; index < 5; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
   await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
@@ -215,7 +220,7 @@ test('new tasks show first and a dragged order sticks', async ({ page }) => {
 
   await getNavRow(page, 'All').click()
   const all = await getTitles(rows)
-  expect(all.filter((t) => ['Eggs', 'Milk', 'Bread'].includes(t))).toEqual(['Eggs', 'Milk', 'Bread'])
+  expect(all.filter((text) => ['Eggs', 'Milk', 'Bread'].includes(text))).toEqual(['Eggs', 'Milk', 'Bread'])
 
   await page.reload()
   await expect.poll(() => getTitles(rows)).toEqual(['Eggs', 'Milk', 'Bread'])
@@ -230,7 +235,7 @@ const dropOn = async (page: Page, row: Locator, to: Locator, at: number) => {
   await waitForDropAnimation(page)
 }
 
-const getTexts = async (rows: Locator) => (await rows.allInnerTexts()).map((t) => t.trim())
+const getTexts = async (rows: Locator) => (await rows.allInnerTexts()).map((text) => text.trim())
 
 test('a dragged list order survives a reload', async ({ page }) => {
   const errors = captureErrors(page)
@@ -317,7 +322,7 @@ test('dragging a task does not reorder while sorted but still moves it to a list
   await expect(page.getByRole('button', { name: /^Clear sort/ })).toBeVisible()
 
   await drag(page, rows.filter({ hasText: 'Eggs' }), page.locator('nav').getByText('Work'))
-  await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g2')?.listId).toBe('work')
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('work')
   await waitForDropAnimation(page)
 
   await page.getByRole('button', { name: /^Clear sort/ }).click()
@@ -336,10 +341,10 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
   const main = page.locator('main')
   const nav = page.locator('nav')
   const getRow = (title: string) => main.locator('[data-kind="task"]', { hasText: title })
-  const getListId = (id: string) => backend.store.tasks.find((t) => t.id === id)?.listId
-  const selectBoth = async (a: string, b: string) => {
-    await getRow(a).click({ modifiers: ['ControlOrMeta'] })
-    await getRow(b).click({ modifiers: ['ControlOrMeta'] })
+  const getListId = (id: string) => backend.store.tasks.find((task) => task.id === id)?.listId
+  const selectBoth = async (firstTitle: string, secondTitle: string) => {
+    await getRow(firstTitle).click({ modifiers: ['ControlOrMeta'] })
+    await getRow(secondTitle).click({ modifiers: ['ControlOrMeta'] })
   }
 
   await selectBoth('Milk', 'Eggs')
@@ -364,7 +369,7 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
   await selectBoth('Bread', 'Butter')
   await drag(page, getRow('Bread'), nav.getByText('Today', { exact: true }))
   await expect
-    .poll(() => ['g3', 'g4'].map((id) => backend.store.tasks.find((t) => t.id === id)?.addedToToday))
+    .poll(() => ['g3', 'g4'].map((id) => backend.store.tasks.find((task) => task.id === id)?.addedToToday))
     .toEqual([true, true])
   await expect(getRow('Bread').getByTitle('In Today')).toBeVisible()
   await expect(getRow('Butter').getByTitle('In Today')).toBeVisible()
@@ -464,6 +469,6 @@ test('dragging a task in a smart list does not reorder but still moves it to a l
   expect(patches).toEqual([])
 
   await drag(page, rows.filter({ hasText: 'Milk' }), page.locator('nav').getByText('Home'))
-  await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g1')?.listId).toBe('home')
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g1')?.listId).toBe('home')
   expect(errors).toEqual([])
 })

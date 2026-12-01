@@ -107,7 +107,7 @@ test('mismatched ids are no-ops', () => {
   expectNoop({ activeId: 'b1', overId: 'a1' })
 })
 
-const stateArb = fc
+const stateArbitrary = fc
   .record({
     listCount: fc.nat({ max: 4 }),
     tasks: fc.array(fc.record({ list: fc.nat(), addedToToday: fc.boolean(), stepCount: fc.nat({ max: 3 }) }), {
@@ -115,17 +115,17 @@ const stateArb = fc
     }),
   })
   .map(({ listCount, tasks }): ListsAndTasks => ({
-    lists: Array.from({ length: listCount }, (_, i) => makeList(`L${i}`)),
-    tasks: tasks.map((task, i) =>
-      makeTask(`T${i}`, {
+    lists: Array.from({ length: listCount }, (_, index) => makeList(`L${index}`)),
+    tasks: tasks.map((task, taskIndex) =>
+      makeTask(`T${taskIndex}`, {
         listId: listCount ? `L${task.list % listCount}` : null,
         addedToToday: task.addedToToday,
-        steps: Array.from({ length: task.stepCount }, (_, j) => makeStep(`T${i}S${j}`)),
+        steps: Array.from({ length: task.stepCount }, (_, stepIndex) => makeStep(`T${taskIndex}S${stepIndex}`)),
       }),
     ),
   }))
 
-const caseArb = stateArb.chain((state) => {
+const caseArbitrary = stateArbitrary.chain((state) => {
   const listIds = getIds(state.lists)
   const allIds = [...listIds, ...getIds(state.tasks), ...state.tasks.flatMap((task) => getIds(task.steps)), 'unknown']
   return fc.constantFrom(...listIds, ALL_LIST_ID, TODAY_LIST_ID, 'unknown').chain((selectedListId) =>
@@ -152,7 +152,7 @@ const getGroupsByKind = (state: ListsAndTasks, drop: DropInput) => ({
 
 test('property: the dropped group keeps the same items, unchanged', () => {
   fc.assert(
-    fc.property(caseArb, ({ state, drop }) => {
+    fc.property(caseArbitrary, ({ state, drop }) => {
       const result = applyDrop(state, drop)
       if (!result) return fc.pre(false)
 
@@ -165,7 +165,7 @@ test('property: the dropped group keeps the same items, unchanged', () => {
 
 test('property: dropping an item on itself is a no-op', () => {
   fc.assert(
-    fc.property(caseArb, ({ state, drop }) => {
+    fc.property(caseArbitrary, ({ state, drop }) => {
       expect(applyDrop(state, { ...drop, overId: drop.activeId })).toBeNull()
     }),
   )
@@ -173,7 +173,7 @@ test('property: dropping an item on itself is a no-op', () => {
 
 test('property: drops outside lists, visible tasks, or detail steps are no-ops', () => {
   fc.assert(
-    fc.property(caseArb, ({ state, drop }) => {
+    fc.property(caseArbitrary, ({ state, drop }) => {
       const isInBoth = (items: { id: string }[]) => hasId(items, drop.activeId) && hasId(items, drop.overId)
       fc.pre(!Object.values(getGroupsByKind(state, drop)).some(isInBoth))
       expect(applyDrop(state, drop)).toBeNull()
@@ -181,9 +181,9 @@ test('property: drops outside lists, visible tasks, or detail steps are no-ops',
   )
 })
 
-const orderArb = fc.integer({ min: 2, max: 8 }).chain((count) =>
+const orderArbitrary = fc.integer({ min: 2, max: 8 }).chain((count) =>
   fc.record({
-    order: fc.constant(Array.from({ length: count }, (_, i) => `L${i}`)),
+    order: fc.constant(Array.from({ length: count }, (_, index) => `L${index}`)),
     from: fc.nat({ max: count - 1 }),
     over: fc.nat({ max: count - 1 }),
     isAfter: fc.boolean(),
@@ -204,7 +204,7 @@ const views = [
 
 test('property: dropping into the original gap leaves the order unchanged', () => {
   fc.assert(
-    fc.property(orderArb, ({ order, from, isAfter }) => {
+    fc.property(orderArbitrary, ({ order, from, isAfter }) => {
       const overIndex = isAfter ? from - 1 : from + 1
       fc.pre(overIndex >= 0 && overIndex < order.length)
 
@@ -218,7 +218,7 @@ test('property: dropping into the original gap leaves the order unchanged', () =
 
 test('property: a drop lands before or after the hovered item and keeps the others in order', () => {
   fc.assert(
-    fc.property(orderArb, ({ order, from, over, isAfter }) => {
+    fc.property(orderArbitrary, ({ order, from, over, isAfter }) => {
       fc.pre(from !== over)
 
       const activeId = order[from] ?? ''
@@ -248,9 +248,9 @@ test('dropping several tasks on one of themselves is a no-op', () => {
   expect(dropMany(['t1', 't3'], 't3', true)).toEqual(['t0', 't1', 't2', 't3', 't4'])
 })
 
-const multiArb = fc.integer({ min: 2, max: 8 }).chain((count) =>
+const multiArbitrary = fc.integer({ min: 2, max: 8 }).chain((count) =>
   fc.record({
-    order: fc.constant(Array.from({ length: count }, (_, i) => `T${i}`)),
+    order: fc.constant(Array.from({ length: count }, (_, index) => `T${index}`)),
     picks: fc.uniqueArray(fc.nat({ max: count - 1 }), { minLength: 1, maxLength: count }),
     over: fc.nat({ max: count - 1 }),
     isAfter: fc.boolean(),
@@ -259,8 +259,8 @@ const multiArb = fc.integer({ min: 2, max: 8 }).chain((count) =>
 
 test('property: dragged tasks land as one block next to the hovered task in their shown order', () => {
   fc.assert(
-    fc.property(multiArb, ({ order, picks, over, isAfter }) => {
-      const dragIds = picks.map((i) => order[i] ?? '')
+    fc.property(multiArbitrary, ({ order, picks, over, isAfter }) => {
+      const dragIds = picks.map((pickIndex) => order[pickIndex] ?? '')
       const overId = order[over] ?? ''
       const activeId = dragIds[0] ?? ''
       fc.pre(!dragIds.includes(overId))
@@ -278,8 +278,8 @@ test('property: dragged tasks land as one block next to the hovered task in thei
 
 test('property: dropping dragged tasks on one of themselves is a no-op', () => {
   fc.assert(
-    fc.property(multiArb, ({ order, picks, isAfter }) => {
-      const dragIds = picks.map((i) => order[i] ?? '')
+    fc.property(multiArbitrary, ({ order, picks, isAfter }) => {
+      const dragIds = picks.map((pickIndex) => order[pickIndex] ?? '')
       for (const overId of dragIds) {
         const drop = { ...baseDrop, activeId: dragIds[0] ?? '', dragIds, overId, isAfter }
         expect(getShownOrder(buildTaskState(order), drop)).toEqual(order)
@@ -290,23 +290,23 @@ test('property: dropping dragged tasks on one of themselves is a no-op', () => {
 
 test('property: one dragged task moves the same with or without dragIds', () => {
   fc.assert(
-    fc.property(caseArb, ({ state, drop }) => {
+    fc.property(caseArbitrary, ({ state, drop }) => {
       expect(applyDrop(state, { ...drop, dragIds: [drop.activeId] })).toEqual(applyDrop(state, drop))
     }),
   )
 })
 
-const orderedArb = fc
+const orderedArbitrary = fc
   .array(fc.integer({ min: -5, max: 5 }), { maxLength: 8 })
-  .map((orders) => orders.map((order, i) => ({ id: `I${i}`, order })))
+  .map((orders) => orders.map((order, index) => ({ id: `I${index}`, order })))
 
 test('property: applying order patches numbers the items 0..n-1', () => {
   fc.assert(
-    fc.property(orderedArb, (items) => {
+    fc.property(orderedArbitrary, (items) => {
       const patches = buildOrderPatches(items)
       const patched = items.map((item) => ({ ...item, ...patches.find((patch) => patch.id === item.id) }))
 
-      expect(patched.map((item) => item.order)).toEqual(items.map((_, i) => i))
+      expect(patched.map((item) => item.order)).toEqual(items.map((_, index) => index))
       expect(buildOrderPatches(patched)).toEqual([])
     }),
   )

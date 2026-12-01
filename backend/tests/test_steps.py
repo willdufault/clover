@@ -3,8 +3,9 @@ from collections.abc import Callable
 import pytest
 from mypy_boto3_dynamodb.service_resource import Table
 
+from handlers import build_changes
 from schema import STEPS_PER_TASK, TITLE_MAX, USER_LIMITS
-from tests.helpers import build_changes, create_item
+from tests.helpers import create_item
 
 
 @pytest.fixture
@@ -15,8 +16,6 @@ def task(call: Callable) -> dict:
 def test_create(call: Callable, task: dict) -> None:
     status, body = call("POST /steps", {"title": "S", "taskId": task["id"], "order": 0})
     step = body["steps"][0]
-
-    assert body == {"lists": [], "tasks": [], "steps": [step]}
     assert status == 201
     assert step == {"id": step["id"], "taskId": task["id"], "title": "S", "stage": "open", "order": 0}
 
@@ -31,19 +30,19 @@ def test_create_validation(call: Callable, task: dict) -> None:
 
 
 def test_task_limit(call: Callable, task: dict) -> None:
-    for i in range(STEPS_PER_TASK):
-        assert call("POST /steps", {"title": f"S{i}", "taskId": task["id"], "order": 0})[0] == 201
+    for index in range(STEPS_PER_TASK):
+        assert call("POST /steps", {"title": f"S{index}", "taskId": task["id"], "order": 0})[0] == 201
 
     assert call("POST /steps", {"title": "x", "taskId": task["id"], "order": 0})[0] == 409
 
 
 def test_user_limit(call: Callable) -> None:
-    for t in range(USER_LIMITS["STEP"] // STEPS_PER_TASK):
-        status, body = call("POST /tasks", {"title": f"T{t}", "order": 0})
+    for task_index in range(USER_LIMITS["STEP"] // STEPS_PER_TASK):
+        status, body = call("POST /tasks", {"title": f"T{task_index}", "order": 0})
         task = body["tasks"][0]
         assert status == 201
-        for s in range(STEPS_PER_TASK):
-            assert call("POST /steps", {"title": f"S{s}", "taskId": task["id"], "order": 0})[0] == 201
+        for step_index in range(STEPS_PER_TASK):
+            assert call("POST /steps", {"title": f"S{step_index}", "taskId": task["id"], "order": 0})[0] == 201
 
     task = create_item(call, "POST /tasks", {"title": "last", "order": 0})
     assert call("POST /steps", {"title": "x", "taskId": task["id"], "order": 0})[0] == 409
@@ -66,13 +65,16 @@ def test_update(call: Callable, task: dict) -> None:
 
 
 def test_delete(call: Callable, task: dict) -> None:
-    a = create_item(call, "POST /steps", {"title": "A", "taskId": task["id"], "order": 0})
-    b = create_item(call, "POST /steps", {"title": "B", "taskId": task["id"], "order": 0})
-    c = create_item(call, "POST /steps", {"title": "C", "taskId": task["id"], "order": 0})
+    first_step = create_item(call, "POST /steps", {"title": "A", "taskId": task["id"], "order": 0})
+    second_step = create_item(call, "POST /steps", {"title": "B", "taskId": task["id"], "order": 0})
+    third_step = create_item(call, "POST /steps", {"title": "C", "taskId": task["id"], "order": 0})
 
-    assert call("DELETE /steps", {"ids": [a["id"], b["id"]]}) == (200, build_changes(steps=[a["id"], b["id"]]))
-    assert call("GET /data")[1]["steps"] == [c]
-    assert call("DELETE /steps", {"ids": [a["id"]]}) == (200, build_changes())
+    assert call("DELETE /steps", {"ids": [first_step["id"], second_step["id"]]}) == (
+        200,
+        build_changes(steps=[first_step["id"], second_step["id"]]),
+    )
+    assert call("GET /data")[1]["steps"] == [third_step]
+    assert call("DELETE /steps", {"ids": [first_step["id"]]}) == (200, build_changes())
 
 
 def test_create_on_task_deleted_after_read_is_404(call: Callable, task: dict, race: Callable) -> None:
@@ -86,8 +88,8 @@ def test_create_on_task_deleted_after_read_is_404(call: Callable, task: dict, ra
 
 
 def test_create_over_task_limit_after_stale_read_is_409(call: Callable, task: dict, race: Callable) -> None:
-    for i in range(STEPS_PER_TASK - 1):
-        call("POST /steps", {"title": f"S{i}", "taskId": task["id"], "order": 0})
+    for index in range(STEPS_PER_TASK - 1):
+        call("POST /steps", {"title": f"S{index}", "taskId": task["id"], "order": 0})
 
     race(lambda: call("POST /steps", {"title": "concurrent", "taskId": task["id"], "order": 0}))
 

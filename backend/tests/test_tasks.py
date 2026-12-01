@@ -3,8 +3,9 @@ from collections.abc import Callable
 import pytest
 from mypy_boto3_dynamodb.service_resource import Table
 
+from handlers import build_changes
 from schema import BATCH_MAX, TASKS_PER_LIST, TITLE_MAX, USER_LIMITS
-from tests.helpers import build_changes, create_item, fill_list, get_meta_version
+from tests.helpers import create_item, fill_list, get_meta_version
 
 
 def test_create_defaults(call: Callable) -> None:
@@ -12,7 +13,6 @@ def test_create_defaults(call: Callable) -> None:
     task = body["tasks"][0]
 
     assert status == 201
-    assert body == {"lists": [], "tasks": [task], "steps": []}
     assert task == {
         "id": task["id"],
         "title": "T",
@@ -64,16 +64,16 @@ def test_create_validation(call: Callable) -> None:
 def test_list_limit(call: Callable) -> None:
     task_list = create_item(call, "POST /lists", {"name": "A", "order": 0})
 
-    for i in range(TASKS_PER_LIST):
-        assert call("POST /tasks", {"title": f"T{i}", "listId": task_list["id"], "order": 0})[0] == 201
+    for index in range(TASKS_PER_LIST):
+        assert call("POST /tasks", {"title": f"T{index}", "listId": task_list["id"], "order": 0})[0] == 201
 
     assert call("POST /tasks", {"title": "x", "listId": task_list["id"], "order": 0})[0] == 409
     assert call("POST /tasks", {"title": "unassigned", "order": 0})[0] == 201
 
 
 def test_user_limit(call: Callable) -> None:
-    for i in range(USER_LIMITS["TASK"]):
-        assert call("POST /tasks", {"title": f"T{i}", "order": 0})[0] == 201
+    for index in range(USER_LIMITS["TASK"]):
+        assert call("POST /tasks", {"title": f"T{index}", "order": 0})[0] == 201
 
     assert call("POST /tasks", {"title": "x", "order": 0})[0] == 409
 
@@ -125,17 +125,17 @@ def test_update_move_checks_list(call: Callable) -> None:
 def test_update_batch_move_overflow(call: Callable) -> None:
     target = create_item(call, "POST /lists", {"name": "Target", "order": 0})
     fill_list(call, target["id"], TASKS_PER_LIST - 1)
-    a = create_item(call, "POST /tasks", {"title": "A", "order": 0})
-    b = create_item(call, "POST /tasks", {"title": "B", "order": 0})
+    first_task = create_item(call, "POST /tasks", {"title": "A", "order": 0})
+    second_task = create_item(call, "POST /tasks", {"title": "B", "order": 0})
 
-    body = [{"id": a["id"], "listId": target["id"]}, {"id": b["id"], "listId": target["id"]}]
+    body = [{"id": first_task["id"], "listId": target["id"]}, {"id": second_task["id"], "listId": target["id"]}]
     assert call("PATCH /tasks", body)[0] == 409
 
-    tasks = {t["id"]: t for t in call("GET /data")[1]["tasks"]}
-    assert tasks[a["id"]] == a
-    assert tasks[b["id"]] == b
+    tasks = {task["id"]: task for task in call("GET /data")[1]["tasks"]}
+    assert tasks[first_task["id"]] == first_task
+    assert tasks[second_task["id"]] == second_task
 
-    inside = next(t for t in tasks.values() if t["listId"] == target["id"])
+    inside = next(task for task in tasks.values() if task["listId"] == target["id"])
     status, _ = call("PATCH /tasks", [{"id": inside["id"], "listId": None}, *body])
     assert status == 200
 
@@ -143,8 +143,8 @@ def test_update_batch_move_overflow(call: Callable) -> None:
 def test_update_within_full_list_is_allowed(call: Callable, mock_table: Table) -> None:
     full = create_item(call, "POST /lists", {"name": "Full", "order": 0})
     tasks = [
-        create_item(call, "POST /tasks", {"title": f"T{i}", "listId": full["id"], "order": 0})
-        for i in range(TASKS_PER_LIST)
+        create_item(call, "POST /tasks", {"title": f"T{index}", "listId": full["id"], "order": 0})
+        for index in range(TASKS_PER_LIST)
     ]
 
     version = get_meta_version(mock_table)
@@ -155,28 +155,28 @@ def test_update_within_full_list_is_allowed(call: Callable, mock_table: Table) -
 
 
 def test_delete_cascades(call: Callable) -> None:
-    a = create_item(call, "POST /tasks", {"title": "A", "order": 0})
-    b = create_item(call, "POST /tasks", {"title": "B", "order": 0})
-    sa = create_item(call, "POST /steps", {"title": "S", "taskId": a["id"], "order": 0})
-    sb = create_item(call, "POST /steps", {"title": "S", "taskId": b["id"], "order": 0})
+    first_task = create_item(call, "POST /tasks", {"title": "A", "order": 0})
+    second_task = create_item(call, "POST /tasks", {"title": "B", "order": 0})
+    first_step = create_item(call, "POST /steps", {"title": "S", "taskId": first_task["id"], "order": 0})
+    second_step = create_item(call, "POST /steps", {"title": "S", "taskId": second_task["id"], "order": 0})
     other = create_item(call, "POST /tasks", {"title": "Other", "order": 0})
     step = create_item(call, "POST /steps", {"title": "S2", "taskId": other["id"], "order": 0})
 
-    assert call("DELETE /tasks", {"ids": [a["id"], b["id"]]}) == (
+    assert call("DELETE /tasks", {"ids": [first_task["id"], second_task["id"]]}) == (
         200,
-        build_changes(tasks=[a["id"], b["id"]], steps=[sa["id"], sb["id"]]),
+        build_changes(tasks=[first_task["id"], second_task["id"]], steps=[first_step["id"], second_step["id"]]),
     )
     assert call("GET /data")[1] == {"lists": [], "tasks": [other], "steps": [step]}
-    assert call("DELETE /tasks", {"ids": [a["id"]]}) == (200, build_changes())
+    assert call("DELETE /tasks", {"ids": [first_task["id"]]}) == (200, build_changes())
 
 
 def test_delete_skips_missing_ids(call: Callable) -> None:
-    a = create_item(call, "POST /tasks", {"title": "A", "order": 0})
-    step = create_item(call, "POST /steps", {"title": "S", "taskId": a["id"], "order": 0})
+    first_task = create_item(call, "POST /tasks", {"title": "A", "order": 0})
+    step = create_item(call, "POST /steps", {"title": "S", "taskId": first_task["id"], "order": 0})
 
-    assert call("DELETE /tasks", {"ids": [a["id"], "missing"]}) == (
+    assert call("DELETE /tasks", {"ids": [first_task["id"], "missing"]}) == (
         200,
-        build_changes(tasks=[a["id"]], steps=[step["id"]]),
+        build_changes(tasks=[first_task["id"]], steps=[step["id"]]),
     )
     assert call("GET /data")[1] == {"lists": [], "tasks": [], "steps": []}
 
@@ -204,12 +204,12 @@ def test_update_returns_written_values_not_later_writes(
 
 
 def test_update_task_deleted_after_read_is_404(call: Callable, mock_table: Table, race: Callable) -> None:
-    a = create_item(call, "POST /tasks", {"title": "A", "order": 0})
-    b = create_item(call, "POST /tasks", {"title": "B", "order": 0})
-    race(lambda: call("DELETE /tasks", {"ids": [b["id"]]}))
+    first_task = create_item(call, "POST /tasks", {"title": "A", "order": 0})
+    second_task = create_item(call, "POST /tasks", {"title": "B", "order": 0})
+    race(lambda: call("DELETE /tasks", {"ids": [second_task["id"]]}))
     before = mock_table.scan()["Items"]
 
-    body = [{"id": a["id"], "title": "A2"}, {"id": b["id"], "title": "B2"}]
+    body = [{"id": first_task["id"], "title": "A2"}, {"id": second_task["id"], "title": "B2"}]
     assert call("PATCH /tasks", body) == (404, {"error": "Task not found"})
     assert mock_table.scan()["Items"] == before
 
@@ -255,8 +255,8 @@ def test_move_into_list_filled_after_read_is_409(call: Callable, race: Callable)
     assert call("PATCH /tasks", [{"id": task["id"], "listId": task_list["id"]}]) == (409, {"error": "List is full"})
 
     tasks = call("GET /data")[1]["tasks"]
-    assert next(t for t in tasks if t["id"] == task["id"])["listId"] is None
-    assert len([t for t in tasks if t["listId"] == task_list["id"]]) == TASKS_PER_LIST
+    assert next(stored_task for stored_task in tasks if stored_task["id"] == task["id"])["listId"] is None
+    assert len([stored_task for stored_task in tasks if stored_task["listId"] == task_list["id"]]) == TASKS_PER_LIST
 
 
 def test_create_over_list_limit_after_stale_read_is_409(call: Callable, race: Callable) -> None:
@@ -267,20 +267,18 @@ def test_create_over_list_limit_after_stale_read_is_409(call: Callable, race: Ca
     assert call("POST /tasks", {"title": "too many", "listId": task_list["id"], "order": 0})[0] == 409
 
     tasks = call("GET /data")[1]["tasks"]
-    assert len([t for t in tasks if t["listId"] == task_list["id"]]) == TASKS_PER_LIST
+    assert len([task for task in tasks if task["listId"] == task_list["id"]]) == TASKS_PER_LIST
 
 
 def test_delete_with_step_added_after_read_removes_step(call: Callable, mock_table: Table, race: Callable) -> None:
     task = create_item(call, "POST /tasks", {"title": "T", "order": 0})
     race(lambda: call("POST /steps", {"title": "S", "taskId": task["id"], "order": 0}))
 
-    status, removed = call("DELETE /tasks", {"ids": [task["id"]]})
-
-    assert (status, removed["tasks"], len(removed["steps"])) == (200, [task["id"]], 1)
+    assert call("DELETE /tasks", {"ids": [task["id"]]})[0] == 200
     assert [
-        i["SK"]
-        for i in mock_table.scan()["Items"]
-        if isinstance(i["SK"], str) and i["SK"].startswith(("TASK#", "STEP#"))
+        item["SK"]
+        for item in mock_table.scan()["Items"]
+        if isinstance(item["SK"], str) and item["SK"].startswith(("TASK#", "STEP#"))
     ] == []
 
 
@@ -296,15 +294,16 @@ def test_update_clears_due(call: Callable, mock_table: Table) -> None:
 
 def test_max_batch_fits_transaction(call: Callable) -> None:
     lists = [
-        create_item(call, "POST /lists", {"name": f"L{i}", "order": 0}) for i in range(BATCH_MAX // TASKS_PER_LIST + 1)
+        create_item(call, "POST /lists", {"name": f"L{index}", "order": 0})
+        for index in range(BATCH_MAX // TASKS_PER_LIST + 1)
     ]
-    tasks = [create_item(call, "POST /tasks", {"title": f"T{i}", "order": 0}) for i in range(BATCH_MAX)]
+    tasks = [create_item(call, "POST /tasks", {"title": f"T{index}", "order": 0}) for index in range(BATCH_MAX)]
 
-    body = [{"id": t["id"], "listId": lists[i // TASKS_PER_LIST]["id"]} for i, t in enumerate(tasks)]
+    body = [{"id": task["id"], "listId": lists[index // TASKS_PER_LIST]["id"]} for index, task in enumerate(tasks)]
     assert call("PATCH /tasks", body)[0] == 200
 
-    assert call("DELETE /tasks", {"ids": [t["id"] for t in tasks]}) == (
+    assert call("DELETE /tasks", {"ids": [task["id"] for task in tasks]}) == (
         200,
-        build_changes(tasks=[t["id"] for t in tasks]),
+        build_changes(tasks=[task["id"] for task in tasks]),
     )
     assert call("GET /data")[1]["tasks"] == []

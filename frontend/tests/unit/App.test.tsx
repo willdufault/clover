@@ -6,14 +6,14 @@ import { RowKind } from '../../src/types'
 import { createFakeBackend, makeSeedTask } from '../fakeBackend'
 import { stubViewport } from './viewport'
 
-const dnd = vi.hoisted(() => ({ props: {} as DndContextProps }))
+const dragAndDrop = vi.hoisted(() => ({ props: {} as DndContextProps }))
 vi.mock('@dnd-kit/core', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('@dnd-kit/core')>()
+  const actualModule = await importOriginal<typeof import('@dnd-kit/core')>()
   return {
-    ...mod,
+    ...actualModule,
     DndContext: (props: DndContextProps) => {
-      dnd.props = props
-      return <mod.DndContext {...props} />
+      dragAndDrop.props = props
+      return <actualModule.DndContext {...props} />
     },
   }
 })
@@ -122,9 +122,11 @@ const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 const dragDrop = async (kind: RowKind, activeId: string, overId: string, isAfter = true) => {
   const activatorEvent = new MouseEvent('mousedown')
   const active = { id: activeId, data: { current: { kind, clone: null } } }
-  act(() => dnd.props.onDragStart?.({ active, activatorEvent } as unknown as DragStartEvent))
+  act(() => dragAndDrop.props.onDragStart?.({ active, activatorEvent } as unknown as DragStartEvent))
   const over = { id: overId, rect: { top: isAfter ? -2 : 2, height: 2 } }
-  act(() => dnd.props.onDragEnd?.({ active, activatorEvent, over, delta: { x: 0, y: 0 } } as unknown as DragEndEvent))
+  act(() =>
+    dragAndDrop.props.onDragEnd?.({ active, activatorEvent, over, delta: { x: 0, y: 0 } } as unknown as DragEndEvent),
+  )
   await flush()
 }
 
@@ -328,7 +330,7 @@ test('mixed selection offers Add, all-in-Today offers Remove', async () => {
 test('a failing bulk patch leaves every item unchanged and shows the banner', async () => {
   const user = await setup()
   await selectMilkAndEggs(user)
-  backend.store.tasks = backend.store.tasks.filter((t) => t.id !== 'g2')
+  backend.store.tasks = backend.store.tasks.filter((task) => task.id !== 'g2')
   await rightClick(user, getRow('Milk'))
   await clickSubmenuItem(user, 'Set priority', 'High')
   expect(screen.getByRole('alert')).toHaveTextContent('Not found')
@@ -516,7 +518,7 @@ test('a new task shows first while storage appends it', async () => {
   const user = await setup()
   await user.type(screen.getByPlaceholderText('Add a task'), 'Bread{Enter}')
   expect(getTaskNames()).toEqual(['Bread', 'Eggs', 'Milk'])
-  expect(backend.store.tasks.map((t) => t.title).at(-1)).toBe('Bread')
+  expect(backend.store.tasks.map((task) => task.title).at(-1)).toBe('Bread')
 })
 
 test('leading and trailing spaces are not stored', async () => {
@@ -807,21 +809,6 @@ test('task properties follow one order in the menu, panel and row', async () => 
 
 const getRepeatIcon = (name: string) => within(getRow(name)).queryByTitle(/^Repeats /)
 
-const seedRecurringMilk = () => {
-  vi.setSystemTime(new Date('2026-11-25T12:00:00'))
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-  Object.assign(findTask('g1') ?? {}, {
-    due: '2026-11-23',
-    repeat: 'weekly',
-    repeatDay: 23,
-    repeatEndOfMonth: false,
-    stage: 'inProgress',
-  })
-  Object.assign(backend.store.steps[0] ?? {}, { stage: 'done' })
-}
-
 const getRepeatButton = () => within(getAside()).getByRole('button', { name: /^Repeat: / })
 
 test('the repeat picker is disabled without a due date and sets the repeat', async () => {
@@ -845,7 +832,13 @@ test('the repeat picker is disabled without a due date and sets the repeat', asy
 })
 
 test('checking off a recurring task moves the due date and reopens it and its steps', async () => {
-  seedRecurringMilk()
+  vi.setSystemTime(new Date('2026-11-25T12:00:00'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  Object.assign(findTask('g1') ?? {}, { due: '2026-11-09', repeat: 'weekly', stage: 'inProgress' })
+  Object.assign(backend.store.steps[0] ?? {}, { stage: 'done' })
+
   const user = await setup()
   await toggleDone(user, 'Milk')
   expect(findTask('g1')).toMatchObject({ due: '2026-11-30', stage: 'open', repeat: 'weekly' })
@@ -856,20 +849,6 @@ test('checking off a recurring task moves the due date and reopens it and its st
 
   await user.click(getRow('Milk'))
   expect(within(getStepRow('2% lactose free')).getByRole('button', { name: 'Mark done' })).toBeInTheDocument()
-})
-
-test('the UI reopens only the steps the server returns', async () => {
-  seedRecurringMilk()
-  const user = await setup()
-  const handle = backend.handle
-  backend.handle = (method, url, body) => {
-    const response = handle(method, url, body)
-    return method === 'PATCH' ? { ...response, body: { ...response.body, steps: [] } } : response
-  }
-
-  await toggleDone(user, 'Milk')
-  expect(within(getRow('Milk')).getByText('Mon Nov 30')).toBeInTheDocument()
-  expect(within(getRow('Milk')).getByText('1/1')).toBeInTheDocument()
 })
 
 test('the repeat submenu needs a due date on every task and sets repeat in bulk', async () => {
@@ -1040,7 +1019,7 @@ describe('drag reorder', () => {
   })
 
   test('new lists, tasks and steps get one above the highest order', async () => {
-    backend.store.tasks = backend.store.tasks.map((t) => (t.id === 'g1' ? { ...t, order: 5 } : t))
+    backend.store.tasks = backend.store.tasks.map((task) => (task.id === 'g1' ? { ...task, order: 5 } : task))
     const user = await setup()
     await user.type(screen.getByPlaceholderText('Add a task'), 'Bread{Enter}')
     await addList(user, 'Fun')

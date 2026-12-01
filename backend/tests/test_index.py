@@ -5,7 +5,8 @@ from mypy_boto3_dynamodb.service_resource import Table
 
 import db
 import index
-from tests.helpers import build_changes, get_meta_version
+from handlers import build_changes
+from tests.helpers import get_meta_version
 
 
 def test_unknown_route(call: Callable) -> None:

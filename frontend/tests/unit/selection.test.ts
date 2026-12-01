@@ -9,9 +9,9 @@ describe('getNextSelection', () => {
   })
 
   test('ctrl-click appends or removes', () => {
-    const ctrl = { isToggle: true, isRange: false }
-    expect(getNextSelection(['a'], order, 'c', ctrl)).toEqual(['a', 'c'])
-    expect(getNextSelection(['a', 'c'], order, 'a', ctrl)).toEqual(['c'])
+    const toggleModifiers = { isToggle: true, isRange: false }
+    expect(getNextSelection(['a'], order, 'c', toggleModifiers)).toEqual(['a', 'c'])
+    expect(getNextSelection(['a', 'c'], order, 'a', toggleModifiers)).toEqual(['c'])
   })
 
   test('shift-click appends the range from the last item, skipping duplicates', () => {

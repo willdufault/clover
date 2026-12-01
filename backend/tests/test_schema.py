@@ -25,22 +25,24 @@ field_values = st.one_of(
 id_lists = st.lists(st.uuids().map(str), min_size=1, max_size=schema.BATCH_MAX + 1)
 patches = st.lists(
     st.builds(
-        lambda i, d: {**d, "id": i}, st.uuids().map(str), st.dictionaries(st.sampled_from(field_names), field_values)
+        lambda patch_id, patch_fields: {**patch_fields, "id": patch_id},
+        st.uuids().map(str),
+        st.dictionaries(st.sampled_from(field_names), field_values),
     ),
     min_size=1,
     max_size=5,
 )
 checks = {
-    "name": lambda v: isinstance(v, str) and v.strip() != "" and len(v) <= schema.LIST_NAME_MAX,
-    "title": lambda v: isinstance(v, str) and v.strip() != "" and len(v) <= schema.TITLE_MAX,
-    "stage": lambda v: v in STAGES,
-    "priority": lambda v: v in PRIORITIES,
-    "repeat": lambda v: v is None or v in REPEATS,
-    "due": lambda v: v is None or date.fromisoformat(v).isoformat() == v,
-    "addedToToday": lambda v: isinstance(v, bool),
-    "listId": lambda v: v is None or isinstance(v, str),
-    "taskId": lambda v: isinstance(v, str),
-    "order": lambda v: type(v) is int and -(2**31) <= v < 2**31,
+    "name": lambda value: isinstance(value, str) and value.strip() != "" and len(value) <= schema.LIST_NAME_MAX,
+    "title": lambda value: isinstance(value, str) and value.strip() != "" and len(value) <= schema.TITLE_MAX,
+    "stage": lambda value: value in STAGES,
+    "priority": lambda value: value in PRIORITIES,
+    "repeat": lambda value: value is None or value in REPEATS,
+    "due": lambda value: value is None or date.fromisoformat(value).isoformat() == value,
+    "addedToToday": lambda value: isinstance(value, bool),
+    "listId": lambda value: value is None or isinstance(value, str),
+    "taskId": lambda value: isinstance(value, str),
+    "order": lambda value: type(value) is int and -(2**31) <= value < 2**31,
 }
 
 
@@ -52,7 +54,7 @@ def test_check_ids_accepts_only_unique_string_batches(ids: object) -> None:
 
     assert isinstance(ids, list)
     assert 1 <= len(ids) <= schema.BATCH_MAX
-    assert all(isinstance(i, str) for i in ids)
+    assert all(isinstance(item_id, str) for item_id in ids)
     assert len(set(ids)) == len(ids)
 
 
@@ -63,15 +65,19 @@ def test_parse_patches_returns_valid_patches_or_400(fields: dict, value: object)
         return
 
     assert isinstance(value, list)
-    assert result == [(p["id"], {k: v for k, v in p.items() if k != "id"}) for p in value]
+    assert result == [
+        (patch["id"], {key: field_value for key, field_value in patch.items() if key != "id"}) for patch in value
+    ]
     for _, data in result:
         assert set(data) <= set(fields)
-        assert all(checks[k](v) for k, v in data.items())
+        assert all(checks[key](field_value) for key, field_value in data.items())
 
 
 @given(
     field_sets.flatmap(
-        lambda f: st.tuples(st.just(f), st.dictionaries(st.sampled_from(sorted(f)) | st.text(), field_values))
+        lambda fields: st.tuples(
+            st.just(fields), st.dictionaries(st.sampled_from(sorted(fields)) | st.text(), field_values)
+        )
     ),
     st.booleans(),
 )

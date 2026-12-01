@@ -4,7 +4,7 @@ import { addDays, getToday } from '../../src/dates'
 import { makeSeedTask } from '../fakeBackend'
 import { captureErrors, longPress, mockApi } from './helpers'
 
-const dir = process.env.SCREENS_DIR
+const screensDirectory = process.env.SCREENS_DIR
 
 const VIEWPORTS: [number, number, boolean][] = [
   [320, 568, true],
@@ -71,7 +71,7 @@ const createGardenSeed = () => ({
 
 for (const [width, height, isTouch] of VIEWPORTS)
   test.describe(`${width}px screens`, () => {
-    test.skip(!dir, 'Set SCREENS_DIR to capture screenshots')
+    test.skip(!screensDirectory, 'Set SCREENS_DIR to capture screenshots')
     test.use({
       viewport: { width, height },
       hasTouch: isTouch,
@@ -87,7 +87,7 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await page.evaluate(() => document.fonts.ready)
       const takeShot = async (name: string, shouldKeepMouse = false) => {
         if (!shouldKeepMouse && !isTouch) await page.mouse.move(width - 1, height - 1)
-        await page.screenshot({ path: join(dir ?? '', `${width}-${name}.png`) })
+        await page.screenshot({ path: join(screensDirectory ?? '', `${width}-${name}.png`) })
       }
 
       const press = (target: Locator) => (isTouch ? target.tap() : target.click())

@@ -46,7 +46,9 @@ const mockCognito = (token: Response, other: Response) => {
 }
 
 const getRequestBodies = (fetch: ReturnType<typeof mockCognito>, url: string) =>
-  fetch.mock.calls.filter(([u]) => u === url).map(([, init]) => Object.fromEntries(init?.body as URLSearchParams))
+  fetch.mock.calls
+    .filter(([requestUrl]) => requestUrl === url)
+    .map(([, init]) => Object.fromEntries(init?.body as URLSearchParams))
 
 const redirectTo = (search: string) => {
   vi.stubGlobal('location', { ...window.location, search, pathname: '/' })

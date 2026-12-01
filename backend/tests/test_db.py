@@ -18,7 +18,7 @@ def build_cancelled_error(code: str) -> ClientError:
 
 
 def test_transaction_conflict_is_retried(mock_table: Table, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(db.time, "sleep", lambda s: None)
+    monkeypatch.setattr(db.time, "sleep", lambda seconds: None)
     real = mock_table.meta.client.transact_write_items
     failures = [build_cancelled_error("TransactionConflict")]
 
@@ -42,11 +42,11 @@ def test_transaction_conflict_gives_up_with_409(mock_table: Table, monkeypatch: 
 
     monkeypatch.setattr(mock_table.meta.client, "transact_write_items", always_fail)
 
-    with pytest.raises(ApiError) as e:
+    with pytest.raises(ApiError) as error_info:
         db.transact([build_put(mock_table)])
-    assert (e.value.status, e.value.message) == (409, "Concurrent update")
+    assert (error_info.value.status, error_info.value.message) == (409, "Concurrent update")
     assert len(sleeps) == db.TRANSACTION_RETRIES
-    bases = [db.RETRY_BASE_DELAY * 2**i for i in range(db.TRANSACTION_RETRIES)]
+    bases = [db.RETRY_BASE_DELAY * 2**attempt for attempt in range(db.TRANSACTION_RETRIES)]
     for base, slept in zip(bases, sleeps, strict=True):
         assert base <= slept <= base + db.RETRY_JITTER
 

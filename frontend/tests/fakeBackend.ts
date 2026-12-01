@@ -33,59 +33,15 @@ export const createSeed = () => ({
   steps: [{ id: 'g1a', taskId: 'g1', title: '2% lactose free', stage: 'open', order: 0 }] as Item[],
 })
 
-type RepeatFields = { repeatDay: number; repeatEndOfMonth: boolean }
+const REPEAT_DAYS: Record<string, number> = { daily: 1, weekly: 7 }
 
-const pad = (value: number) => String(value).padStart(2, '0')
+const computeNextDue = (due: string, today: string, repeat: string) => {
+  const days = REPEAT_DAYS[repeat]
+  if (!days) throw new Error(`Unsupported repeat: ${repeat}`)
 
-const getMonthLength = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate()
-
-const splitDate = (date: string) => date.split('-').map(Number) as [number, number, number]
-
-export const deriveRepeatFields = (due: string): RepeatFields => {
-  const [year, month, day] = splitDate(due)
-  return { repeatDay: day, repeatEndOfMonth: day === getMonthLength(year, month) }
-}
-
-const advanceMonth = (current: string, { repeatDay, repeatEndOfMonth }: RepeatFields) => {
-  const [currentYear, currentMonth] = splitDate(current)
-  const [year, month] = currentMonth === 12 ? [currentYear + 1, 1] : [currentYear, currentMonth + 1]
-  const length = getMonthLength(year, month)
-
-  return `${year}-${pad(month)}-${pad(repeatEndOfMonth ? length : Math.min(repeatDay, length))}`
-}
-
-const advanceOnce = (current: string, repeat: string, fields: RepeatFields) => {
-  if (repeat === 'daily') return addDays(current, 1)
-  if (repeat === 'weekly') return addDays(current, 7)
-  return advanceMonth(current, fields)
-}
-
-const computeNextDue = (due: string, today: string, repeat: string, fields: RepeatFields) => {
-  let following = advanceOnce(due, repeat, fields)
-  while (following <= today) following = advanceOnce(following, repeat, fields)
+  let following = addDays(due, days)
+  while (following <= today) following = addDays(following, days)
   return following
-}
-
-const NO_REPEAT = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
-
-const clearRepeat = (patch: Item): Item => {
-  const isDueCleared = 'due' in patch && patch.due === null && !('repeat' in patch)
-  return isDueCleared || ('repeat' in patch && patch.repeat === null) ? { ...patch, ...NO_REPEAT } : patch
-}
-
-const resolveTaskPatch = (current: Item, rawPatch: Item, today: string) => {
-  const cleared = clearRepeat(rawPatch)
-  const merged = { ...current, ...cleared }
-
-  if (typeof merged.repeat !== 'string' || typeof merged.due !== 'string') return { patch: cleared }
-
-  const needsRepeatFields = 'due' in cleared || 'repeat' in cleared
-  const patch = needsRepeatFields ? { ...cleared, ...deriveRepeatFields(merged.due) } : cleared
-
-  if (patch.stage !== 'done') return { patch }
-
-  const due = computeNextDue(merged.due, today, merged.repeat, { ...current, ...patch } as Item & RepeatFields)
-  return { patch: { ...patch, due, stage: 'open' }, wasRestarted: true }
 }
 
 const buildChanges = (groups: Partial<Record<Kind, Item[]>>) => ({ lists: [], tasks: [], steps: [], ...groups })
@@ -143,18 +99,16 @@ export const createFakeBackend = (store = createSeed()) => {
   const updateTasks = (patches: Item[], today: string) => {
     if (hasMissingItem(store.tasks, patches)) return NOT_FOUND
 
-    const resolved = patches.map((taskPatch) =>
-      resolveTaskPatch(store.tasks.find((item) => item.id === taskPatch.id) as Item, taskPatch, today),
+    const doneIds = patches.filter((patch) => patch.stage === 'done').map((patch) => patch.id)
+    const tasks = applyAll(store.tasks, patches)
+    const restarted = tasks.filter((item) => doneIds.includes(item.id) && typeof item.repeat === 'string')
+    restarted.forEach((item) =>
+      Object.assign(item, { due: computeNextDue(item.due as string, today, item.repeat as string), stage: 'open' }),
     )
 
-    const restartedIds = resolved.filter(({ wasRestarted }) => wasRestarted).map(({ patch }) => patch.id)
+    const restartedIds = restarted.map((item) => item.id)
     const reopened = store.steps.filter((step) => restartedIds.includes(step.taskId as string) && step.stage !== 'open')
     reopened.forEach((step) => (step.stage = 'open'))
-
-    const tasks = applyAll(
-      store.tasks,
-      resolved.map(({ patch }) => patch),
-    )
 
     return { status: 200, body: buildChanges({ tasks, steps: reopened }) }
   }
@@ -169,8 +123,8 @@ export const createFakeBackend = (store = createSeed()) => {
     const before = { ...store }
     store[kind] = store[kind].filter((item) => !ids.includes(item.id))
 
-    if (kind === 'lists') store.tasks = store.tasks.filter((t) => !ids.includes(t.listId))
-    const taskIds = new Set(store.tasks.map((t) => t.id))
+    if (kind === 'lists') store.tasks = store.tasks.filter((task) => !ids.includes(task.listId))
+    const taskIds = new Set(store.tasks.map((task) => task.id))
     store.steps = store.steps.filter((step) => taskIds.has(step.taskId as string))
 
     return {

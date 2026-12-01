@@ -32,21 +32,22 @@ test('getRelativeDayLabel', () => {
   expect(getRelativeDayLabel('2026-11-10', now)).toBeUndefined()
 })
 
-const parseUtcMs = (date: string) => Date.parse(`${date}T00:00:00Z`)
+const parseUtcMilliseconds = (date: string) => Date.parse(`${date}T00:00:00Z`)
 const formatIsoDate = (time: number) => new Date(time).toISOString().slice(0, 10)
-const countDaysBetween = (from: string, to: string) => (parseUtcMs(to) - parseUtcMs(from)) / 86_400_000
+const countDaysBetween = (from: string, to: string) =>
+  (parseUtcMilliseconds(to) - parseUtcMilliseconds(from)) / 86_400_000
 const labels: Record<number, string> = { [-1]: 'Yesterday', 0: 'Today', 1: 'Tomorrow' }
 
 const range = { min: new Date('1970-01-01T00:00:00Z'), max: new Date('2100-12-31T23:59:59Z'), noInvalidDate: true }
-const nowArb = fc.date(range)
-const dateArb = fc.oneof(
+const nowArbitrary = fc.date(range)
+const dateArbitrary = fc.oneof(
   fc.date(range).map((date) => formatIsoDate(date.getTime())),
   fc.constantFrom('2000-02-29', '2024-02-29', '2100-02-28', '2100-03-01', '1999-12-31', '2000-01-01', '2026-01-31'),
 )
 
 test('today matches YYYY-MM-DD', () => {
   fc.assert(
-    fc.property(nowArb, (instant) => {
+    fc.property(nowArbitrary, (instant) => {
       expect(getToday(instant)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     }),
   )
@@ -54,7 +55,7 @@ test('today matches YYYY-MM-DD', () => {
 
 test('tomorrow is one day after today', () => {
   fc.assert(
-    fc.property(nowArb, (instant) => {
+    fc.property(nowArbitrary, (instant) => {
       expect(countDaysBetween(getToday(instant), getTomorrow(instant))).toBe(1)
     }),
   )
@@ -62,11 +63,11 @@ test('tomorrow is one day after today', () => {
 
 test('getNextMonday is a Monday within 1 to 7 days after today', () => {
   fc.assert(
-    fc.property(nowArb, (instant) => {
+    fc.property(nowArbitrary, (instant) => {
       const monday = getNextMonday(instant)
       const days = countDaysBetween(getToday(instant), monday)
 
-      expect(new Date(parseUtcMs(monday)).getUTCDay()).toBe(1)
+      expect(new Date(parseUtcMilliseconds(monday)).getUTCDay()).toBe(1)
       expect(days).toBeGreaterThanOrEqual(1)
       expect(days).toBeLessThanOrEqual(7)
     }),
@@ -75,9 +76,9 @@ test('getNextMonday is a Monday within 1 to 7 days after today', () => {
 
 test('formatDueDate labels exactly yesterday, today and tomorrow', () => {
   fc.assert(
-    fc.property(dateArb, fc.integer({ min: -3, max: 3 }), nowArb, (date, offset, instant) => {
+    fc.property(dateArbitrary, fc.integer({ min: -3, max: 3 }), nowArbitrary, (date, offset, instant) => {
       const todayDate = getToday(instant)
-      for (const due of [date, formatIsoDate(parseUtcMs(todayDate) + offset * 86_400_000)]) {
+      for (const due of [date, formatIsoDate(parseUtcMilliseconds(todayDate) + offset * 86_400_000)]) {
         const result = formatDueDate(due, instant)
         expect(Object.values(labels).find((label) => label === result)).toBe(labels[countDaysBetween(todayDate, due)])
       }
@@ -87,7 +88,7 @@ test('formatDueDate labels exactly yesterday, today and tomorrow', () => {
 
 test('isOverdue iff due is before today', () => {
   fc.assert(
-    fc.property(dateArb, nowArb, (due, instant) => {
+    fc.property(dateArbitrary, nowArbitrary, (due, instant) => {
       expect(isOverdue(due, instant)).toBe(countDaysBetween(getToday(instant), due) < 0)
     }),
   )

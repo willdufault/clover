@@ -49,14 +49,14 @@ test('ties keep the unsorted order, newest first', () => {
 test('property: sortByOrder sorts ascending, keeps every item, and keeps equal orders in place', () => {
   fc.assert(
     fc.property(fc.array(fc.integer({ min: -3, max: 3 })), (orders) => {
-      const items = orders.map((order, i) => ({ id: i, order }))
+      const items = orders.map((order, index) => ({ id: index, order }))
       const sorted = sortByOrder(items)
 
-      expect(sorted.toSorted((a, b) => a.id - b.id)).toEqual(items)
-      sorted.slice(1).forEach((item, i) => {
-        const prev = sorted[i]
-        if (!prev) throw new Error('No item')
-        expect(prev.order < item.order || (prev.order === item.order && prev.id < item.id)).toBe(true)
+      expect(sorted.toSorted((first, second) => first.id - second.id)).toEqual(items)
+      sorted.slice(1).forEach((item, index) => {
+        const previous = sorted[index]
+        if (!previous) throw new Error('No item')
+        expect(previous.order < item.order || (previous.order === item.order && previous.id < item.id)).toBe(true)
       })
     }),
   )
