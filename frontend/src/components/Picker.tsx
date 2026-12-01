@@ -2,15 +2,15 @@ import { useState } from 'react'
 import type { Label } from '../labels'
 import { DISABLED_CLASS, PROPERTY_ROW_CLASS } from '../styles'
 import { MenuOption } from './MenuOption'
-import { Popover, rem } from './Popover'
+import { Popover, convertRemToPx } from './Popover'
 
-const MENU_WIDTH = 13
+const PICKER_WIDTH = 13
 
-export type Anchor = { rect: DOMRect; keyboard: boolean }
+export type PickerAnchor = { rect: DOMRect; isKeyboard: boolean }
 
-export const anchorOf = (event: React.MouseEvent<HTMLElement>): Anchor => ({
+export const getAnchor = (event: React.MouseEvent<HTMLElement>): PickerAnchor => ({
   rect: event.currentTarget.getBoundingClientRect(),
-  keyboard: event.detail === 0,
+  isKeyboard: event.detail === 0,
 })
 
 export function Picker({
@@ -18,8 +18,8 @@ export function Picker({
   title = `Set ${name.toLowerCase()}`,
   value,
   options,
-  labelOf,
-  showIcons = true,
+  getLabel,
+  shouldShowIcons = true,
   disabled = false,
   onChange,
   children,
@@ -28,22 +28,23 @@ export function Picker({
   title?: string
   value: string
   options: string[]
-  labelOf: (option: string) => Label
-  showIcons?: boolean
+  getLabel: (option: string) => Label
+  shouldShowIcons?: boolean
   disabled?: boolean
   onChange: (option: string) => void
   children: React.ReactNode
 }) {
-  const [anchor, setAnchor] = useState<Anchor | null>(null)
+  const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
   const close = () => setAnchor(null)
+
   return (
     <>
       <button
-        aria-label={`${name}: ${labelOf(value).text}`}
+        aria-label={`${name}: ${getLabel(value).text}`}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
         disabled={disabled}
-        onClick={(event) => setAnchor(anchorOf(event))}
+        onClick={(event) => setAnchor(getAnchor(event))}
         className={PROPERTY_ROW_CLASS + DISABLED_CLASS}
       >
         {children}
@@ -52,18 +53,18 @@ export function Picker({
         <Popover
           x={anchor.rect.left}
           y={anchor.rect.bottom + 4}
-          above={anchor.rect.top - 4}
-          width={Math.max(rem(MENU_WIDTH), anchor.rect.width)}
+          anchorTop={anchor.rect.top - 4}
+          width={Math.max(convertRemToPx(PICKER_WIDTH), anchor.rect.width)}
           title={title}
-          focusFirst={anchor.keyboard}
+          shouldFocusFirst={anchor.isKeyboard}
           onClose={close}
         >
           {options.map((option) => {
-            const label = labelOf(option)
+            const label = getLabel(option)
             return (
               <MenuOption
                 key={option}
-                icon={showIcons ? label : undefined}
+                icon={shouldShowIcons ? label : undefined}
                 label={label.text}
                 checked={option === value}
                 onClick={() => {

@@ -1,6 +1,6 @@
-export const stubViewport = (width: number, coarse = false) =>
+export const stubViewport = (width: number, isCoarse = false) =>
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('coarse') ? coarse : width >= Number(/\d+/.exec(query)?.[0]),
+    matches: query.includes('coarse') ? isCoarse : width >= Number(/\d+/.exec(query)?.[0]),
     addEventListener: () => {},
     removeEventListener: () => {},
   }))

@@ -6,6 +6,7 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+
     archive = {
       source  = "hashicorp/archive"
       version = "~> 2.0"
@@ -25,9 +26,9 @@ provider "aws" {
 }
 
 locals {
-  function_name  = "clover-api"
-  app_urls       = formatlist("%s/clover/", var.app_origins)
-  cognito_issuer = "https://${aws_cognito_user_pool.users.endpoint}"
+  function_name      = "clover-api"
+  auth_redirect_urls = formatlist("%s/clover/", var.app_origins)
+  cognito_issuer     = "https://${aws_cognito_user_pool.users.endpoint}"
 }
 
 resource "aws_dynamodb_table" "tasks" {
@@ -76,8 +77,8 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_scopes                 = ["openid", "email"]
   supported_identity_providers         = ["COGNITO"]
   prevent_user_existence_errors        = "ENABLED"
-  callback_urls                        = local.app_urls
-  logout_urls                          = local.app_urls
+  callback_urls                        = local.auth_redirect_urls
+  logout_urls                          = local.auth_redirect_urls
   id_token_validity                    = 12
 }
 
@@ -85,6 +86,7 @@ data "archive_file" "api" {
   type        = "zip"
   source_dir  = "${path.module}/../backend"
   output_path = "${path.module}/build/api.zip"
+
   excludes = [
     ".venv",
     "tests",
@@ -99,6 +101,7 @@ data "archive_file" "api" {
 
 resource "aws_iam_role" "api" {
   name = "clover-api-lambda-role"
+
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -116,6 +119,7 @@ resource "aws_iam_role_policy_attachment" "api_logs_policy" {
 
 resource "aws_iam_role_policy" "api_table_policy" {
   role = aws_iam_role.api.id
+
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -188,7 +192,8 @@ resource "aws_apigatewayv2_integration" "api" {
 }
 
 resource "aws_apigatewayv2_route" "api" {
-  for_each             = jsondecode(file("${path.module}/../backend/routes.json"))
+  for_each = jsondecode(file("${path.module}/../backend/routes.json"))
+
   api_id               = aws_apigatewayv2_api.api.id
   route_key            = each.key
   target               = "integrations/${aws_apigatewayv2_integration.api.id}"

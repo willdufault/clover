@@ -4,21 +4,22 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons'
 import { faBars, faEllipsis, faPen, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS, META_TEXT_CLASS } from '../styles'
-import type { SortCriteria } from '../sort'
+import type { SortField } from '../sort'
 import type { Task } from '../types'
 import { SMART_LIST_ICONS } from '../smartLists'
 import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { EditableText } from './EditableText'
 import type { OpenContextMenu } from './ContextMenu'
-import { Popover, rem } from './Popover'
-import { anchorOf, type Anchor } from './Picker'
+import { Popover, convertRemToPx } from './Popover'
+import { getAnchor, type PickerAnchor } from './Picker'
 import { TaskRow } from './TaskRow'
 import { SortMenu } from './SortMenu'
 import { MenuOption } from './MenuOption'
 
 function TitleIcon({ listId }: { listId: string }) {
   const icon = SMART_LIST_ICONS[listId]
+
   return (
     icon && (
       <span className="mr-[calc(var(--spacing-icon)-0.25rem)] flex h-10 items-center text-3xl text-clover sm:text-4xl">
@@ -42,6 +43,7 @@ function Progress({
 }) {
   const doneCount = tasks.filter((task) => task.stage === 'done').length
   const countedTotal = tasks.filter((task) => task.stage !== 'cancelled').length
+
   return (
     <div className={'mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 px-2 ' + META_TEXT_CLASS}>
       <span className="text-base lining-nums tabular-nums">
@@ -72,11 +74,11 @@ function Progress({
 export default function TaskPane({
   selectedListId,
   listName,
-  renamable,
-  reorderable,
+  isRenamable,
+  isReorderable,
   tasks,
   selectedIds,
-  menuIds,
+  menuTargetIds,
   dragIds,
   sort,
   onAddTask,
@@ -89,19 +91,19 @@ export default function TaskPane({
   onDeleteList,
   onOpenLists,
   inert,
-  wide,
+  isWide,
 }: {
   selectedListId: string
   listName: string | undefined
-  renamable: boolean
-  reorderable: boolean
+  isRenamable: boolean
+  isReorderable: boolean
   tasks: Task[]
   selectedIds: string[]
-  menuIds: string[]
+  menuTargetIds: string[]
   dragIds: string[]
-  sort: SortCriteria | null
+  sort: SortField | null
   onAddTask: (text: string) => void
-  onSort: (criteria: SortCriteria | null) => void
+  onSort: (criteria: SortField | null) => void
   onSelectTask: (id: string, event: React.MouseEvent) => void
   onClearSelection: () => void
   onToggleDone: (task: Task) => void
@@ -110,12 +112,12 @@ export default function TaskPane({
   onDeleteList: (id: string) => void
   onOpenLists: () => void
   inert: boolean
-  wide: boolean
+  isWide: boolean
 }) {
-  const [listMenu, setListMenu] = useState<Anchor | null>(null)
+  const [listMenuAnchor, setListMenuAnchor] = useState<PickerAnchor | null>(null)
   const [renameRequest, setRenameRequest] = useState(0)
-  const closeListMenu = () => setListMenu(null)
-  const columnClass = 'mx-auto w-full max-w-3xl ' + (wide ? 'xl:max-w-5xl' : '2xl:max-w-4xl')
+  const closeListMenu = () => setListMenuAnchor(null)
+  const columnClass = 'mx-auto w-full max-w-3xl ' + (isWide ? 'xl:max-w-5xl' : '2xl:max-w-4xl')
 
   return (
     <main inert={inert} className={MAIN_CLASS}>
@@ -134,33 +136,33 @@ export default function TaskPane({
             editRequest={renameRequest}
             tag="h1"
             text={listName ?? ''}
-            maxLength={limits.listNameMax}
-            editable={renamable}
+            maxLength={limits.list_name_max}
+            isEditable={isRenamable}
             onCommit={(name) => onRenameList(selectedListId, name)}
             className={
               '-mx-1.5 w-fit min-w-0 max-w-full break-words rounded-md px-1.5 font-serif text-3xl/10 font-medium text-moss sm:text-4xl/10' +
-              (renamable ? ' transition hover:bg-moss/5' : '')
+              (isRenamable ? ' transition hover:bg-moss/5' : '')
             }
             inputClassName={TITLE_RENAME_CLASS + ' text-3xl sm:text-4xl'}
           />
-          {renamable && (
+          {isRenamable && (
             <button
               aria-label="List actions"
               aria-haspopup="menu"
-              aria-expanded={!!listMenu}
-              onClick={(event) => setListMenu(anchorOf(event))}
+              aria-expanded={!!listMenuAnchor}
+              onClick={(event) => setListMenuAnchor(getAnchor(event))}
               className={ICON_BUTTON_CLASS + ' size-10 text-lg text-lichen'}
             >
               <FontAwesomeIcon icon={faEllipsis} />
             </button>
           )}
-          {listMenu && (
+          {listMenuAnchor && (
             <Popover
-              x={listMenu.rect.left}
-              y={listMenu.rect.bottom + 4}
-              width={rem(12)}
+              x={listMenuAnchor.rect.left}
+              y={listMenuAnchor.rect.bottom + 4}
+              width={convertRemToPx(12)}
               title={listName}
-              focusFirst={listMenu.keyboard}
+              shouldFocusFirst={listMenuAnchor.isKeyboard}
               onClose={closeListMenu}
             >
               <MenuOption
@@ -174,7 +176,7 @@ export default function TaskPane({
               <MenuOption
                 icon={{ icon: faTrashCan }}
                 label="Delete list"
-                danger
+                isDanger
                 onClick={() => {
                   closeListMenu()
                   onDeleteList(selectedListId)
@@ -192,18 +194,18 @@ export default function TaskPane({
           <Progress tasks={tasks} selectedCount={selectedIds.length} onClearSelection={onClearSelection} />
         )}
 
-        <AddInput placeholder="Add a task" maxLength={limits.titleMax} onAdd={onAddTask} className="mt-4" />
+        <AddInput placeholder="Add a task" maxLength={limits.title_max} onAdd={onAddTask} className="mt-4" />
 
-        <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !reorderable }}>
+        <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !isReorderable }}>
           {tasks.length > 0 && (
             <ul className="mt-1 flex flex-col gap-0.5">
               {tasks.map((task) => (
                 <TaskRow
                   key={task.id}
                   task={task}
-                  selected={selectedIds.includes(task.id)}
-                  menuOpen={menuIds.includes(task.id)}
-                  hidden={dragIds.includes(task.id)}
+                  isSelected={selectedIds.includes(task.id)}
+                  isMenuTarget={menuTargetIds.includes(task.id)}
+                  isDragged={dragIds.includes(task.id)}
                   onSelect={(event) => onSelectTask(task.id, event)}
                   onToggleDone={() => onToggleDone(task)}
                   onContextMenu={onContextMenu}

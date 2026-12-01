@@ -2,15 +2,23 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg-icons'
 import { faArrowLeft, faChevronRight, faListUl, faSun } from '@fortawesome/free-solid-svg-icons'
-import { formatDueDate, nextMonday, today, tomorrow } from '../dates'
-import { dueIcon, PRIORITIES, priorityLabel, REPEATS, repeatLabel, STAGES, stageLabel } from '../labels'
+import { formatDueDate, getNextMonday, getToday, getTomorrow } from '../dates'
+import {
+  getDueLabel,
+  PRIORITIES,
+  getPriorityLabel,
+  REPEAT_FREQUENCIES,
+  getRepeatLabel,
+  STAGES,
+  getStageLabel,
+} from '../labels'
 import { DISABLED_CLASS, MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
-import { fit, Popover, rem } from './Popover'
+import { clampToViewport, Popover, convertRemToPx } from './Popover'
 import { IconSlot } from './IconSlot'
 import { MenuOption, type MenuIcon } from './MenuOption'
 
-export const MENU_WIDTH = 16
+export const CONTEXT_MENU_WIDTH = 16
 
 type MenuItem = {
   key?: string
@@ -18,7 +26,7 @@ type MenuItem = {
   icon?: MenuIcon
   action?: () => void
   checked?: boolean
-  pickDate?: boolean
+  isDatePicker?: boolean
   disabled?: boolean
   value?: React.ReactNode
   submenu?: MenuItem[]
@@ -26,6 +34,7 @@ type MenuItem = {
 
 function PickDateItem({ onPick }: { onPick: (date: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
+
   return (
     <div className="relative">
       <button role="menuitem" onClick={() => inputRef.current?.showPicker()} className={MENU_ITEM_CLASS}>
@@ -51,7 +60,7 @@ function SubmenuRow({
   disabled,
   isTouch,
   open,
-  setOpen,
+  onOpenChange,
   renderItem,
 }: {
   label: string
@@ -61,28 +70,31 @@ function SubmenuRow({
   submenu: MenuItem[]
   isTouch: boolean
   open: boolean
-  setOpen: (open: boolean) => void
+  onOpenChange: (open: boolean) => void
   renderItem: (item: MenuItem) => React.ReactNode
 }) {
-  const [openLeft, setOpenLeft] = useState(false)
+  const [shouldOpenLeft, setShouldOpenLeft] = useState(false)
   const [topOffset, setTopOffset] = useState(0)
   const panelRef = useRef<HTMLDivElement>(null)
+
   useLayoutEffect(() => {
     if (!open || !panelRef.current) return setTopOffset(0)
     const rect = panelRef.current.getBoundingClientRect()
-    setTopOffset(fit(rect.top, rect.height, window.innerHeight) - rect.top)
+    setTopOffset(clampToViewport(rect.top, rect.height, window.innerHeight) - rect.top)
   }, [open])
+
   const openPanel = (row: HTMLElement) => {
-    setOpenLeft(row.getBoundingClientRect().right + rem(MENU_WIDTH) + 18 > window.innerWidth)
-    setOpen(true)
+    setShouldOpenLeft(row.getBoundingClientRect().right + convertRemToPx(CONTEXT_MENU_WIDTH) + 18 > window.innerWidth)
+    onOpenChange(true)
   }
+
   return (
     <div
       className="relative"
       onPointerEnter={(event) =>
         !disabled && !isTouch && event.pointerType === 'mouse' && openPanel(event.currentTarget)
       }
-      onPointerLeave={(event) => !isTouch && event.pointerType === 'mouse' && setOpen(false)}
+      onPointerLeave={(event) => !isTouch && event.pointerType === 'mouse' && onOpenChange(false)}
     >
       <button
         role="menuitem"
@@ -90,7 +102,7 @@ function SubmenuRow({
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={disabled}
-        onClick={(event) => (open ? setOpen(false) : openPanel(event.currentTarget))}
+        onClick={(event) => (open ? onOpenChange(false) : openPanel(event.currentTarget))}
         className={MENU_ITEM_CLASS + DISABLED_CLASS}
       >
         {icon && <IconSlot icon={icon.icon} color={icon.color} />}
@@ -102,9 +114,13 @@ function SubmenuRow({
         <div
           ref={panelRef}
           style={{ top: topOffset }}
-          className={'absolute top-0 ' + (openLeft ? 'right-full pr-2' : 'left-full pl-2')}
+          className={'absolute top-0 ' + (shouldOpenLeft ? 'right-full pr-2' : 'left-full pl-2')}
         >
-          <div role="menu" style={{ width: rem(MENU_WIDTH) }} className={'max-h-96 overflow-y-auto ' + MENU_CLASS}>
+          <div
+            role="menu"
+            style={{ width: convertRemToPx(CONTEXT_MENU_WIDTH) }}
+            className={'max-h-96 overflow-y-auto ' + MENU_CLASS}
+          >
             {submenu.map(renderItem)}
           </div>
         </div>
@@ -113,7 +129,7 @@ function SubmenuRow({
   )
 }
 
-const moveItems = (lists: TaskList[], onUpdate: (patch: TaskPatch) => void): MenuItem[] =>
+const buildMoveItems = (lists: TaskList[], onUpdate: (patch: TaskPatch) => void): MenuItem[] =>
   lists.length
     ? [
         {
@@ -128,48 +144,49 @@ const moveItems = (lists: TaskList[], onUpdate: (patch: TaskPatch) => void): Men
       ]
     : []
 
-const dueItems = (menu: ContextMenuState, onUpdate: (patch: TaskPatch) => void): MenuItem[] => {
+const buildDueItems = (menu: ContextMenuState, onUpdate: (patch: TaskPatch) => void): MenuItem[] => {
   const presets: [string, string][] = [
-    ['Today', today()],
-    ['Tomorrow', tomorrow()],
-    ['Next week', nextMonday()],
+    ['Today', getToday()],
+    ['Tomorrow', getTomorrow()],
+    ['Next week', getNextMonday()],
   ]
+
   const custom = menu.due && !presets.some(([, due]) => due === menu.due) ? [menu.due] : []
   return [
     ...presets.map(([label, due]) => ({ label, checked: due === menu.due, action: () => onUpdate({ due }) })),
     ...custom.map((due) => ({ label: formatDueDate(due), checked: true })),
-    { label: 'Pick a date…', pickDate: true },
-    ...(menu.anyHasDue ? [{ label: 'Remove due date', action: () => onUpdate({ due: null }) }] : []),
+    { label: 'Pick a date…', isDatePicker: true },
+    ...(menu.hasAnyDue ? [{ label: 'Remove due date', action: () => onUpdate({ due: null }) }] : []),
   ]
 }
 
 export type ContextMenuState = {
   x: number
   y: number
-  above?: number
+  anchorTop?: number
   kind: RowKind
   ids: string[]
   title?: string
   moveTargets: TaskList[]
-  anyHasDue: boolean
-  allHaveDue: boolean
-  allInToday: boolean
+  hasAnyDue: boolean
+  hasAllDue: boolean
+  isAllInToday: boolean
   stage?: string
   priority?: string
   due?: string | null
   repeat?: string | null
 }
 
-export type MenuAnchor = { clientX: number; clientY: number; above?: number }
+export type MenuAnchor = { clientX: number; clientY: number; anchorTop?: number }
 
 export type OpenContextMenu = (kind: RowKind, id: string) => (event: MenuAnchor) => void
 
-const stageItem = (current: string | undefined, onSet: (stage: string) => void): MenuItem => ({
+const buildStageItem = (current: string | undefined, onSet: (stage: string) => void): MenuItem => ({
   label: 'Set stage',
-  icon: stageLabel(current ?? 'open'),
+  icon: getStageLabel(current ?? 'open'),
   submenu: STAGES.map((stage) => ({
-    label: stageLabel(stage).text,
-    icon: stageLabel(stage),
+    label: getStageLabel(stage).text,
+    icon: getStageLabel(stage),
     checked: stage === current,
     action: () => onSet(stage),
   })),
@@ -198,12 +215,15 @@ export default function ContextMenu({
   useEffect(() => {
     const content = contentRef.current
     if (!content) return
+
     const panel = content.parentElement
     if (panel) panel.scrollTop = 0
+
     const items = [...content.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     const previous = items.find((item) => prevSheetLabel.current && item.ariaLabel === prevSheetLabel.current)
     if (previous) previous.focus()
     else if (prevSheetLabel.current === null && sheet) panel?.focus()
+
     prevSheetLabel.current = sheet?.label ?? null
   }, [sheet])
 
@@ -213,53 +233,53 @@ export default function ContextMenu({
   }
 
   const taskItems: MenuItem[] = [
-    stageItem(menu.stage, (stage) => onUpdateTasks({ stage })),
-    menu.allInToday
+    buildStageItem(menu.stage, (stage) => onUpdateTasks({ stage })),
+    menu.isAllInToday
       ? {
           label: 'Remove from Today',
           icon: { icon: faSun, color: 'text-clover' },
-          action: () => onUpdateTasks({ addedToToday: false }),
+          action: () => onUpdateTasks({ isAddedToToday: false }),
         }
       : {
           label: 'Add to Today',
           icon: { icon: faSunRegular, color: 'text-lichen' },
-          action: () => onUpdateTasks({ addedToToday: true }),
+          action: () => onUpdateTasks({ isAddedToToday: true }),
         },
     {
       label: 'Set due date',
-      icon: dueIcon(menu.due ?? null),
+      icon: getDueLabel(menu.due ?? null),
       value: menu.due && <span className="truncate text-sm text-moss/80">{formatDueDate(menu.due)}</span>,
-      submenu: dueItems(menu, onUpdateTasks),
+      submenu: buildDueItems(menu, onUpdateTasks),
     },
     {
       label: 'Set repeat',
-      icon: repeatLabel(menu.repeat ?? null),
-      disabled: !menu.allHaveDue,
-      submenu: REPEATS.map((repeat) => ({
-        label: repeatLabel(repeat).text,
+      icon: getRepeatLabel(menu.repeat ?? null),
+      disabled: !menu.hasAllDue,
+      submenu: REPEAT_FREQUENCIES.map((repeat) => ({
+        label: getRepeatLabel(repeat).text,
         checked: repeat === (menu.repeat ?? ''),
         action: () => onUpdateTasks({ repeat: repeat || null }),
       })),
     },
     {
       label: 'Set priority',
-      icon: priorityLabel(menu.priority ?? 'medium'),
+      icon: getPriorityLabel(menu.priority ?? 'medium'),
       submenu: PRIORITIES.map((priority) => ({
-        label: priorityLabel(priority).text,
-        icon: priorityLabel(priority),
+        label: getPriorityLabel(priority).text,
+        icon: getPriorityLabel(priority),
         checked: priority === menu.priority,
         action: () => onUpdateTasks({ priority }),
       })),
     },
-    ...moveItems(menu.moveTargets, onUpdateTasks),
+    ...buildMoveItems(menu.moveTargets, onUpdateTasks),
   ]
 
-  const stepItems: MenuItem[] = [stageItem(menu.stage, onSetStepsStage)]
+  const stepItems: MenuItem[] = [buildStageItem(menu.stage, onSetStepsStage)]
 
   const kindItems = { [RowKind.List]: [], [RowKind.Task]: taskItems, [RowKind.Step]: stepItems }[menu.kind]
 
   const renderItem = (item: MenuItem) => {
-    if (item.pickDate)
+    if (item.isDatePicker)
       return (
         <PickDateItem
           key={item.label}
@@ -269,6 +289,7 @@ export default function ContextMenu({
           }}
         />
       )
+
     const submenu = item.submenu
     if (submenu)
       return (
@@ -281,12 +302,13 @@ export default function ContextMenu({
           disabled={item.disabled}
           isTouch={isTouch}
           open={!isTouch && openSubmenuLabel === item.label}
-          setOpen={(open) =>
+          onOpenChange={(open) =>
             isTouch ? setSheet({ label: item.label, submenu }) : setOpenSubmenuLabel(open ? item.label : null)
           }
           renderItem={renderItem}
         />
       )
+
     return (
       <MenuOption
         key={item.key ?? item.label}
@@ -305,8 +327,8 @@ export default function ContextMenu({
     <Popover
       x={menu.x}
       y={menu.y}
-      above={menu.above}
-      width={rem(MENU_WIDTH)}
+      anchorTop={menu.anchorTop}
+      width={convertRemToPx(CONTEXT_MENU_WIDTH)}
       title={sheet ? undefined : menu.title}
       onClose={onClose}
       onEscape={() => (sheet ? goBack() : onClose())}
@@ -331,7 +353,7 @@ export default function ContextMenu({
             <MenuOption
               icon={{ icon: faTrashCan }}
               label="Delete"
-              danger
+              isDanger
               onClick={() => {
                 onDelete()
                 onClose()

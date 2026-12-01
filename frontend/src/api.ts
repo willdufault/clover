@@ -12,11 +12,12 @@ const userManager = new UserManager({
   revokeTokenTypes: ['refresh_token'],
 })
 
-let justSignedIn = false
+let didJustSignIn = false
 
 export const logout = async () => {
   await userManager.revokeTokens().catch(() => {})
   await userManager.removeUser()
+
   const params = new URLSearchParams({ client_id: CLIENT_ID, logout_uri: APP_URL })
   window.location.assign(`${import.meta.env.VITE_COGNITO_URL}/logout?${params}`)
 }
@@ -24,7 +25,8 @@ export const logout = async () => {
 export const handleRedirect = async () => {
   const params = new URLSearchParams(window.location.search)
   if (!params.has('code') && !params.has('error')) return
-  justSignedIn = true
+
+  didJustSignIn = true
   await userManager.signinCallback().catch(() => {})
   window.history.replaceState(null, '', window.location.pathname)
 }
@@ -35,7 +37,7 @@ const getAccessToken = async () => {
   return (await userManager.signinSilent().catch(() => null))?.access_token
 }
 
-export const api = async <T>(method: string, path: string, body?: object): Promise<T> => {
+export const requestApi = async <T>(method: string, path: string, body?: object): Promise<T> => {
   const response = await fetch(import.meta.env.VITE_API_URL + path, {
     method,
     headers: {
@@ -44,12 +46,14 @@ export const api = async <T>(method: string, path: string, body?: object): Promi
     },
     body: body && JSON.stringify(body),
   })
+
   if (response.status === 401) {
-    if (justSignedIn) throw new Error('Sign-in failed')
+    if (didJustSignIn) throw new Error('Sign-in failed')
     await userManager.signinRedirect()
     throw new Error('Session expired')
   }
-  justSignedIn = false
+
+  didJustSignIn = false
   const data = (await response.json()) as { error?: string }
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`)
   return data as T

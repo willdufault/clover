@@ -8,13 +8,13 @@ export type Task = {
   priority: string
   stage: string
   listId: string | null
-  addedToToday: boolean
+  isAddedToToday: boolean
   order: number
 }
 export type TaskList = { id: string; name: string; order: number }
 export type TaskPatch = Partial<Omit<Task, 'id' | 'steps'>>
 export type Changes = { lists: TaskList[]; tasks: Omit<Task, 'steps'>[]; steps: Step[] }
-export type Removed = { lists: string[]; tasks: string[]; steps: string[] }
+export type RemovedIds = { lists: string[]; tasks: string[]; steps: string[] }
 
 export const RowKind = {
   List: 'list',

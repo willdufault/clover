@@ -1,12 +1,15 @@
 import { useEffect, useRef } from 'react'
 
-export const useModalFocus = <T extends HTMLElement>(active: boolean) => {
+export const useModalFocus = <T extends HTMLElement>(isActive: boolean) => {
   const ref = useRef<T>(null)
+
   useEffect(() => {
-    if (!active) return
+    if (!isActive) return
+
     const previous = document.activeElement as HTMLElement | null
     ref.current?.focus()
     return () => previous?.focus()
-  }, [active])
+  }, [isActive])
+
   return ref
 }

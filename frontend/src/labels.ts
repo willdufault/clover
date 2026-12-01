@@ -27,7 +27,7 @@ export const STAGES = enums.stages
 
 export const isCompleted = (stage: string) => stage === 'done' || stage === 'cancelled'
 
-export const stageLabel = (stage: string) =>
+export const getStageLabel = (stage: string) =>
   STAGE_LABELS[stage] ?? { icon: faCircle, color: 'text-lichen', text: stage }
 
 const PRIORITY_LABELS: Record<string, Label> = {
@@ -38,23 +38,23 @@ const PRIORITY_LABELS: Record<string, Label> = {
 
 export const PRIORITIES = enums.priorities
 
-export const priorityLabel = (priority: string) =>
+export const getPriorityLabel = (priority: string) =>
   PRIORITY_LABELS[priority] ?? { icon: faMinus, color: 'text-lichen', text: priority }
 
 const REPEAT_TEXT: Record<string, string> = { '': 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 
-export const REPEATS = ['', ...enums.repeats]
+export const REPEAT_FREQUENCIES = ['', ...enums.repeat_frequencies]
 
-export const repeatLabel = (repeat: string | null): Label => ({
+export const getRepeatLabel = (repeat: string | null): Label => ({
   icon: faArrowsRotate,
   color: 'text-lichen',
   text: REPEAT_TEXT[repeat ?? ''] ?? '',
 })
 
-export const repeatText = (repeat: string | null) =>
-  repeat ? `Repeats ${repeatLabel(repeat).text.toLowerCase()}` : 'Does not repeat'
+export const describeRepeat = (repeat: string | null) =>
+  repeat ? `Repeats ${getRepeatLabel(repeat).text.toLowerCase()}` : 'Does not repeat'
 
-export const dueIcon = (due: string | null): Label =>
+export const getDueLabel = (due: string | null): Label =>
   due && isOverdue(due)
     ? { icon: faCalendarXmark, color: 'text-rosehip', text: 'Overdue' }
     : { icon: faCalendar, color: 'text-lichen', text: 'Due' }

@@ -6,7 +6,7 @@ export function EditableText({
   tag: Tag,
   text,
   maxLength,
-  editable = true,
+  isEditable = true,
   editRequest = 0,
   className,
   inputClassName,
@@ -15,7 +15,7 @@ export function EditableText({
   tag: 'h1' | 'h2' | 'span'
   text: string
   maxLength: number
-  editable?: boolean
+  isEditable?: boolean
   editRequest?: number
   className: string
   inputClassName: string
@@ -23,18 +23,22 @@ export function EditableText({
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [seenRequest, setSeenRequest] = useState(editRequest)
+
   if (editRequest !== seenRequest) {
     setSeenRequest(editRequest)
     setDraft(text)
   }
-  const editing = draft !== null
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => {
-    if (editing) inputRef.current?.focus()
-  }, [editing])
 
-  if (editing) {
+  const isEditing = draft !== null
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (isEditing) inputRef.current?.focus()
+  }, [isEditing])
+
+  if (isEditing) {
     const cancel = () => setDraft(null)
+
     return (
       <textarea
         rows={1}
@@ -63,11 +67,11 @@ export function EditableText({
   return (
     <Tag
       onClick={(event) => {
-        if (!editable || hasModifier(event)) return
+        if (!isEditable || hasModifier(event)) return
         event.stopPropagation()
         setDraft(text)
       }}
-      className={className + (editable ? ' cursor-text' : '')}
+      className={className + (isEditable ? ' cursor-text' : '')}
     >
       {text}
     </Tag>
