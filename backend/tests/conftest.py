@@ -46,7 +46,7 @@ def call(mock_table: Table) -> Callable:
         if raw is not None:
             event["body"] = raw
         res = index.handler(event, None)
-        return res["statusCode"], json.loads(res["body"]) if "body" in res else None
+        return res["statusCode"], json.loads(res["body"])
 
     return call
 

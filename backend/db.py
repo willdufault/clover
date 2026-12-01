@@ -131,13 +131,17 @@ def update_many(user_id: str, kind: str, patches: list, items: list, checks: Ite
     return [to_api({**found[i], **data}) for i, data in patches]
 
 
-def update_each(user_id: str, kind: str, item_ids: list, data: dict) -> None:
+def update_each(user_id: str, kind: str, item_ids: list, data: dict) -> list:
+    updated = []
     for item_id in item_ids:
         try:
-            table.meta.client.update_item(**update_write(user_id, kind, item_id, data)["Update"])
+            result = table.update_item(**update_write(user_id, kind, item_id, data)["Update"], ReturnValues="ALL_NEW")
         except ClientError as e:
             if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
                 raise
+        else:
+            updated.append(to_api(result["Attributes"]))
+    return updated
 
 
 def delete(*groups: list) -> None:

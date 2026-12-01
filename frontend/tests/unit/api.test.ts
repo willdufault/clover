@@ -124,11 +124,8 @@ test('handleRedirect strips a Cognito error and blocks a second redirect', async
 
 test('api refreshes an expired token before the request', async () => {
   storeUser(1)
-  const fetch = mockCognito(
-    json({ access_token: 'new', token_type: 'Bearer', expires_in: 3600 }),
-    new Response(null, { status: 204 }),
-  )
-  await expect(api('GET', '/data')).resolves.toBeNull()
+  const fetch = mockCognito(json({ access_token: 'new', token_type: 'Bearer', expires_in: 3600 }), json({}))
+  await expect(api('GET', '/data')).resolves.toEqual({})
   expect(bodies(fetch, discovery.token_endpoint)).toEqual([
     expect.objectContaining({ grant_type: 'refresh_token', refresh_token: 'r' }),
   ])
@@ -140,7 +137,7 @@ test('api refreshes an expired token before the request', async () => {
 
 test('api does not refresh a valid token', async () => {
   storeUser(9999999999)
-  const fetch = mockCognito(json({}), new Response(null, { status: 204 }))
+  const fetch = mockCognito(json({}), json({}))
   await api('GET', '/data')
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fetch).toHaveBeenCalledWith(
@@ -158,7 +155,7 @@ test('api redirects to login when the refresh fails', async () => {
 
 test('logout revokes only the refresh token and redirects to Cognito logout', async () => {
   storeUser(9999999999)
-  const fetch = mockCognito(json({}), new Response(null, { status: 204 }))
+  const fetch = mockCognito(json({}), json({}))
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
   await logout()
@@ -182,7 +179,7 @@ test('api redirects on a later 401 once a request after the callback succeeds', 
   redirectTo('?code=c')
   vi.spyOn(UserManager.prototype, 'signinCallback').mockResolvedValue(undefined)
   await handleRedirect()
-  vi.stubGlobal('fetch', async () => ({ status: 204, ok: true }))
+  vi.stubGlobal('fetch', async () => ({ status: 200, ok: true, json: async () => ({}) }))
   await api('GET', '/data')
   vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
   await expect(api('GET', '/data')).rejects.toThrow('Session expired')

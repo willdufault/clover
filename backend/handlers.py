@@ -49,6 +49,14 @@ def next_occurrence(task: dict, data: dict, today: date) -> dict:
     return {**data, "due": due.isoformat(), "stage": "open"}
 
 
+def changes(**groups: list) -> dict:
+    return {"lists": [], "tasks": [], "steps": [], **groups}
+
+
+def ids_of(items: list) -> list:
+    return [db.id_of(i) for i in items]
+
+
 def get_data(event: dict, user_id: str) -> dict:
     data = {"lists": [], "tasks": [], "steps": []}
     names = {"LIST": "lists", "TASK": "tasks", "STEP": "steps"}
@@ -63,12 +71,12 @@ def create_list(event: dict, user_id: str) -> dict:
     data = schema.validate(schema.LIST_FIELDS, api.parse_body(event))
     items = db.load_all(user_id)
     check_user_limit(items, "LIST")
-    return api.response(201, db.create(user_id, "LIST", data, items))
+    return api.response(201, changes(lists=[db.create(user_id, "LIST", data, items)]))
 
 
 def update_list(event: dict, user_id: str) -> dict:
     patches = schema.parse_patches(event, schema.LIST_FIELDS)
-    return api.response(200, db.update_many(user_id, "LIST", patches, db.load_all(user_id)))
+    return api.response(200, changes(lists=db.update_many(user_id, "LIST", patches, db.load_all(user_id))))
 
 
 def delete_list(event: dict, user_id: str) -> dict:
@@ -76,10 +84,10 @@ def delete_list(event: dict, user_id: str) -> dict:
     items = db.load_all(user_id)
     lists = db.matching(items, "LIST", ids)
     tasks = db.children(items, "TASK", "listId", ids)
-    task_ids = {db.id_of(t) for t in tasks}
+    task_ids = ids_of(tasks)
     steps = db.children(items, "STEP", "taskId", task_ids)
     db.delete_parents(user_id, items, lists, tasks, steps)
-    return api.response(204)
+    return api.response(200, changes(lists=ids_of(lists), tasks=ids_of(tasks), steps=ids_of(steps)))
 
 
 def create_task(event: dict, user_id: str) -> dict:
@@ -88,7 +96,7 @@ def create_task(event: dict, user_id: str) -> dict:
     check_user_limit(items, "TASK")
     if data["listId"] is not None:
         check_parent(items, "LIST", data["listId"], "listId", schema.TASKS_PER_LIST)
-    return api.response(201, db.create(user_id, "TASK", data, items))
+    return api.response(201, changes(tasks=[db.create(user_id, "TASK", data, items)]))
 
 
 def update_task(event: dict, user_id: str) -> dict:
@@ -120,8 +128,8 @@ def update_task(event: dict, user_id: str) -> dict:
     closed_step_ids = [
         db.id_of(step) for step in db.children(items, "STEP", "taskId", reset_task_ids) if step["stage"] != "open"
     ]
-    db.update_each(user_id, "STEP", closed_step_ids, {"stage": "open"})
-    return api.response(200, updated)
+    reopened = db.update_each(user_id, "STEP", closed_step_ids, {"stage": "open"})
+    return api.response(200, changes(tasks=updated, steps=reopened))
 
 
 def delete_task(event: dict, user_id: str) -> dict:
@@ -130,7 +138,7 @@ def delete_task(event: dict, user_id: str) -> dict:
     tasks = db.matching(items, "TASK", ids)
     steps = db.children(items, "STEP", "taskId", ids)
     db.delete_parents(user_id, items, tasks, steps)
-    return api.response(204)
+    return api.response(200, changes(tasks=ids_of(tasks), steps=ids_of(steps)))
 
 
 def create_step(event: dict, user_id: str) -> dict:
@@ -138,16 +146,17 @@ def create_step(event: dict, user_id: str) -> dict:
     items = db.load_all(user_id)
     check_user_limit(items, "STEP")
     check_parent(items, "TASK", data["taskId"], "taskId", schema.STEPS_PER_TASK)
-    return api.response(201, db.create(user_id, "STEP", data, items))
+    return api.response(201, changes(steps=[db.create(user_id, "STEP", data, items)]))
 
 
 def update_step(event: dict, user_id: str) -> dict:
     patches = schema.parse_patches(event, schema.STEP_EDITABLE)
-    return api.response(200, db.update_many(user_id, "STEP", patches, db.load_all(user_id)))
+    return api.response(200, changes(steps=db.update_many(user_id, "STEP", patches, db.load_all(user_id))))
 
 
 def delete_step(event: dict, user_id: str) -> dict:
     ids = schema.parse_ids(event)
     items = db.load_all(user_id)
-    db.delete(db.matching(items, "STEP", ids) + db.orphan_steps(items))
-    return api.response(204)
+    steps = db.matching(items, "STEP", ids) + db.orphan_steps(items)
+    db.delete(steps)
+    return api.response(200, changes(steps=ids_of(steps)))

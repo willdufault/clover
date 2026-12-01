@@ -7,6 +7,7 @@ from hypothesis import strategies as st
 
 import recurrence
 from schema import ENUMS, load_shared
+from tests.helpers import changes
 
 REPEAT_CASES = load_shared("test/repeat_cases.json")
 
@@ -58,18 +59,26 @@ def test_next_due_properties(due: date, today: date, repeat: str, reference_date
 
 
 def recurring(call: Callable, repeat: str = "weekly", due: str = "2026-11-23") -> dict:
-    return call("POST /tasks", {"title": "T", "due": due, "repeat": repeat, "order": 0})[1]
+    return call("POST /tasks", {"title": "T", "due": due, "repeat": repeat, "order": 0})[1]["tasks"][0]
 
 
 def test_done_advances_recurring_task(call: Callable) -> None:
     task = recurring(call, "monthly", "2026-10-31")
-    done = call("POST /steps", {"title": "A", "taskId": task["id"], "stage": "done", "order": 0})[1]
-    cancelled = call("POST /steps", {"title": "B", "taskId": task["id"], "stage": "cancelled", "order": 1})[1]
-    other = call("POST /tasks", {"title": "O", "order": 0})[1]
-    other_step = call("POST /steps", {"title": "C", "taskId": other["id"], "stage": "done", "order": 0})[1]
+    done = call("POST /steps", {"title": "A", "taskId": task["id"], "stage": "done", "order": 0})[1]["steps"][0]
+    cancelled = call("POST /steps", {"title": "B", "taskId": task["id"], "stage": "cancelled", "order": 1})[1]["steps"][
+        0
+    ]
+    other = call("POST /tasks", {"title": "O", "order": 0})[1]["tasks"][0]
+    other_step = call("POST /steps", {"title": "C", "taskId": other["id"], "stage": "done", "order": 0})[1]["steps"][0]
     status, updated = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-02-10"})
     assert (task["repeatDay"], task["repeatEndOfMonth"]) == (31, True)
-    assert (status, updated) == (200, [{**task, "due": "2027-02-28", "stage": "open"}])
+    assert (status, updated) == (
+        200,
+        changes(
+            tasks=[{**task, "due": "2027-02-28", "stage": "open"}],
+            steps=[{**done, "stage": "open"}, {**cancelled, "stage": "open"}],
+        ),
+    )
     assert call("GET /data")[1]["steps"] == [
         {**done, "stage": "open"},
         {**cancelled, "stage": "open"},
@@ -79,26 +88,29 @@ def test_done_advances_recurring_task(call: Callable) -> None:
 
 def test_clamped_month_returns_to_repeat_day(call: Callable) -> None:
     task = recurring(call, "monthly", "2027-01-30")
-    first = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-01-30"})[1][0]
-    second = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-02-28"})[1][0]
+    first = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-01-30"})[1]["tasks"][0]
+    second = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-02-28"})[1]["tasks"][0]
     assert (first["due"], second["due"]) == ("2027-02-28", "2027-03-30")
 
 
 def test_done_on_non_recurring_task_is_unchanged(call: Callable) -> None:
-    task = call("POST /tasks", {"title": "T", "due": "2026-11-23", "order": 0})[1]
-    step = call("POST /steps", {"title": "S", "taskId": task["id"], "stage": "done", "order": 0})[1]
-    assert call("PATCH /tasks", [{"id": task["id"], "stage": "done"}]) == (200, [{**task, "stage": "done"}])
+    task = call("POST /tasks", {"title": "T", "due": "2026-11-23", "order": 0})[1]["tasks"][0]
+    step = call("POST /steps", {"title": "S", "taskId": task["id"], "stage": "done", "order": 0})[1]["steps"][0]
+    assert call("PATCH /tasks", [{"id": task["id"], "stage": "done"}]) == (
+        200,
+        changes(tasks=[{**task, "stage": "done"}]),
+    )
     assert call("GET /data")[1]["steps"] == [step]
 
 
 def test_cancelled_does_not_advance(call: Callable) -> None:
     task = recurring(call)
     status, updated = call("PATCH /tasks", [{"id": task["id"], "stage": "cancelled"}], query=TODAY)
-    assert (status, updated) == (200, [{**task, "stage": "cancelled"}])
+    assert (status, updated) == (200, changes(tasks=[{**task, "stage": "cancelled"}]))
 
 
 def test_repeat_requires_due(call: Callable) -> None:
-    task = call("POST /tasks", {"title": "T", "order": 0})[1]
+    task = call("POST /tasks", {"title": "T", "order": 0})[1]["tasks"][0]
     error = (400, {"error": "Repeat requires a due date"})
     assert call("PATCH /tasks", [{"id": task["id"], "repeat": "daily"}]) == error
     assert call("POST /tasks", {"title": "T", "repeat": "daily", "order": 0}) == error
@@ -109,25 +121,25 @@ def test_repeat_requires_due(call: Callable) -> None:
 def test_clearing_due_clears_repeat(call: Callable) -> None:
     task = recurring(call)
     cleared = {"due": None, "repeat": None, "repeatDay": None, "repeatEndOfMonth": None}
-    assert call("PATCH /tasks", [{"id": task["id"], "due": None}]) == (200, [{**task, **cleared}])
+    assert call("PATCH /tasks", [{"id": task["id"], "due": None}]) == (200, changes(tasks=[{**task, **cleared}]))
 
 
 def test_clearing_repeat_clears_repeat_fields(call: Callable) -> None:
     task = recurring(call)
     cleared = {"repeat": None, "repeatDay": None, "repeatEndOfMonth": None}
-    assert call("PATCH /tasks", [{"id": task["id"], "repeat": None}]) == (200, [{**task, **cleared}])
+    assert call("PATCH /tasks", [{"id": task["id"], "repeat": None}]) == (200, changes(tasks=[{**task, **cleared}]))
     assert call("GET /data")[1]["tasks"] == [{**task, **cleared}]
 
 
 def test_setting_due_rederives_repeat_fields(call: Callable) -> None:
     task = recurring(call, "monthly", "2027-01-15")
-    assert call("PATCH /tasks", [{"id": task["id"], "due": "2027-04-30"}])[1] == [
-        {**task, "due": "2027-04-30", "repeatDay": 30, "repeatEndOfMonth": True}
-    ]
-    plain = call("POST /tasks", {"title": "P", "due": "2027-02-28", "order": 0})[1]
-    assert call("PATCH /tasks", [{"id": plain["id"], "repeat": "monthly"}])[1] == [
-        {**plain, "repeat": "monthly", "repeatDay": 28, "repeatEndOfMonth": True}
-    ]
+    assert call("PATCH /tasks", [{"id": task["id"], "due": "2027-04-30"}])[1] == changes(
+        tasks=[{**task, "due": "2027-04-30", "repeatDay": 30, "repeatEndOfMonth": True}]
+    )
+    plain = call("POST /tasks", {"title": "P", "due": "2027-02-28", "order": 0})[1]["tasks"][0]
+    assert call("PATCH /tasks", [{"id": plain["id"], "repeat": "monthly"}])[1] == changes(
+        tasks=[{**plain, "repeat": "monthly", "repeatDay": 28, "repeatEndOfMonth": True}]
+    )
 
 
 def test_repeat_fields_survive_reload(call: Callable) -> None:
@@ -154,25 +166,28 @@ def test_client_cannot_set_repeat_fields(call: Callable, field: str) -> None:
 def test_bulk_done_mixed_tasks(call: Callable) -> None:
     daily = recurring(call, "daily", "2026-11-23")
     weekly = recurring(call, "weekly", "2026-11-23")
-    plain = call("POST /tasks", {"title": "P", "due": "2026-11-23", "order": 0})[1]
+    plain = call("POST /tasks", {"title": "P", "due": "2026-11-23", "order": 0})[1]["tasks"][0]
     body = [{"id": t["id"], "stage": "done"} for t in (daily, weekly, plain)]
     assert call("PATCH /tasks", body, query=TODAY) == (
         200,
-        [
-            {**daily, "due": "2026-11-26", "stage": "open"},
-            {**weekly, "due": "2026-11-30", "stage": "open"},
-            {**plain, "stage": "done"},
-        ],
+        changes(
+            tasks=[
+                {**daily, "due": "2026-11-26", "stage": "open"},
+                {**weekly, "due": "2026-11-30", "stage": "open"},
+                {**plain, "stage": "done"},
+            ]
+        ),
     )
 
 
 def test_bulk_done_reopens_all_steps(call: Callable) -> None:
     tasks = [recurring(call) for _ in range(10)]
     steps = [
-        call("POST /steps", {"title": f"S{i}", "taskId": task["id"], "stage": "done", "order": i})[1]
+        call("POST /steps", {"title": f"S{i}", "taskId": task["id"], "stage": "done", "order": i})[1]["steps"][0]
         for task in tasks
         for i in range(10)
     ]
     body = [{"id": t["id"], "stage": "done"} for t in tasks]
-    assert call("PATCH /tasks", body, query=TODAY)[0] == 200
-    assert call("GET /data")[1]["steps"] == [{**step, "stage": "open"} for step in steps]
+    reopened = [{**step, "stage": "open"} for step in steps]
+    assert call("PATCH /tasks", body, query=TODAY)[1]["steps"] == reopened
+    assert call("GET /data")[1]["steps"] == reopened

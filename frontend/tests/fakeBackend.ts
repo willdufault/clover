@@ -82,6 +82,10 @@ const resolveTaskPatch = (current: Item, rawPatch: Item, today: string | null) =
   return { patch: { ...patch, due, stage: 'open' }, restarted: true }
 }
 
+const changes = (groups: Partial<Record<Kind, Item[]>>) => ({ lists: [], tasks: [], steps: [], ...groups })
+
+const idsGone = (before: Item[], after: Item[]) => before.filter((item) => !after.includes(item)).map((item) => item.id)
+
 const BAD_REQUEST = { status: 400, body: { error: 'Bad request' } }
 
 const NOT_FOUND = { status: 404, body: { error: 'Not found' } }
@@ -91,14 +95,8 @@ const batchSizeOk = (size: number) => size >= 1 && size <= limits.batchMax
 const hasMissing = (items: Item[], patches: Item[]) =>
   patches.some((patch) => !items.some((item) => item.id === patch.id))
 
-const applyAll = (items: Item[], patches: Item[]) => ({
-  status: 200,
-  body: patches.flatMap((patch) =>
-    items.filter((item) => item.id === patch.id).map((item) => Object.assign(item, patch)),
-  ),
-})
-
-const update = (items: Item[], patches: Item[]) => (hasMissing(items, patches) ? NOT_FOUND : applyAll(items, patches))
+const applyAll = (items: Item[], patches: Item[]) =>
+  patches.flatMap((patch) => items.filter((item) => item.id === patch.id).map((item) => Object.assign(item, patch)))
 
 export const createFakeBackend = (data = seed()) => {
   let nextId = 1
@@ -119,7 +117,11 @@ export const createFakeBackend = (data = seed()) => {
     return method === 'PATCH' ? applyPatches(kind, items as Item[], searchParams.get('today')) : remove(kind, ids)
   }
   const applyPatches = (kind: Kind, patches: Item[], today: string | null) =>
-    kind === 'tasks' ? updateTasks(patches, today) : update(data[kind], patches)
+    kind === 'tasks' ? updateTasks(patches, today) : update(kind, patches)
+  const update = (kind: Kind, patches: Item[]) =>
+    hasMissing(data[kind], patches)
+      ? NOT_FOUND
+      : { status: 200, body: changes({ [kind]: applyAll(data[kind], patches) }) }
   const updateTasks = (patches: Item[], today: string | null) => {
     if (hasMissing(data.tasks, patches)) return NOT_FOUND
 
@@ -131,14 +133,15 @@ export const createFakeBackend = (data = seed()) => {
       resolved.push(result)
     }
 
-    for (const { patch, restarted } of resolved) {
-      if (restarted) data.steps.filter((step) => step.taskId === patch.id).forEach((step) => (step.stage = 'open'))
-    }
+    const restartedIds = resolved.filter(({ restarted }) => restarted).map(({ patch }) => patch.id)
+    const reopened = data.steps.filter((step) => restartedIds.includes(step.taskId as string) && step.stage !== 'open')
+    reopened.forEach((step) => (step.stage = 'open'))
 
-    return applyAll(
+    const tasks = applyAll(
       data.tasks,
       resolved.map(({ patch }) => patch),
     )
+    return { status: 200, body: changes({ tasks, steps: reopened }) }
   }
   const create = (kind: Kind, body: unknown) => {
     const item: Item = { id: `new-${nextId++}`, ...DEFAULTS[kind], ...(body as object) }
@@ -148,14 +151,22 @@ export const createFakeBackend = (data = seed()) => {
       else Object.assign(item, repeatFields(item.due))
     }
     data[kind].push(item)
-    return { status: 201, body: item }
+    return { status: 201, body: changes({ [kind]: [item] }) }
   }
   const remove = (kind: Kind, ids: unknown[]) => {
+    const before = { ...data }
     data[kind] = data[kind].filter((item) => !ids.includes(item.id))
     if (kind === 'lists') data.tasks = data.tasks.filter((t) => !ids.includes(t.listId))
     const taskIds = new Set(data.tasks.map((t) => t.id))
     data.steps = data.steps.filter((step) => taskIds.has(step.taskId as string))
-    return { status: 204 }
+    return {
+      status: 200,
+      body: {
+        lists: idsGone(before.lists, data.lists),
+        tasks: idsGone(before.tasks, data.tasks),
+        steps: idsGone(before.steps, data.steps),
+      },
+    }
   }
   return { data, handle }
 }

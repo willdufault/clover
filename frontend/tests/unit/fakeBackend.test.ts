@@ -15,7 +15,7 @@ test.each(repeatCases)('$repeat due $due checked off $today', ({ repeat, due, to
   let now = today
   const results = expected.map(() => {
     const { body } = checkOff(backend, now)
-    now = (body as { due: string }[])[0]?.due ?? ''
+    now = (body as { tasks: { due: string }[] }).tasks[0]?.due ?? ''
     return now
   })
   expect(results).toEqual(expected)
@@ -39,11 +39,17 @@ test('restarting a recurring task reopens its steps and keeps the repeat day', (
       { id: 's2', taskId: 't', title: 'B', stage: 'cancelled', order: 1 },
     ],
   })
-  expect(checkOff(backend, '2027-01-30').body).toEqual([
-    expect.objectContaining({ due: '2027-02-28', stage: 'open', repeatDay: 30, repeatEndOfMonth: false }),
-  ])
+  expect(checkOff(backend, '2027-01-30').body).toEqual({
+    lists: [],
+    tasks: [expect.objectContaining({ due: '2027-02-28', stage: 'open', repeatDay: 30, repeatEndOfMonth: false })],
+    steps: [expect.objectContaining({ id: 's1', stage: 'open' }), expect.objectContaining({ id: 's2', stage: 'open' })],
+  })
   expect(backend.data.steps.map((step) => step.stage)).toEqual(['open', 'open'])
-  expect(checkOff(backend, '2027-02-28').body).toEqual([expect.objectContaining({ due: '2027-03-30' })])
+  expect(checkOff(backend, '2027-02-28').body).toEqual({
+    lists: [],
+    tasks: [expect.objectContaining({ due: '2027-03-30' })],
+    steps: [],
+  })
 })
 
 test('the fake backend mirrors repeat validation', () => {
@@ -77,8 +83,25 @@ test('clearing repeat or creating without it leaves no repeat fields', () => {
     steps: [],
   })
   const noRepeat = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
-  expect(backend.handle('PATCH', `${URL_BASE}/tasks`, [{ id: 't', repeat: null }]).body).toEqual([
-    expect.objectContaining({ due: '2026-11-30', ...noRepeat }),
-  ])
-  expect(backend.handle('POST', `${URL_BASE}/tasks`, { title: 'N', order: 0 }).body).toMatchObject(noRepeat)
+  expect(backend.handle('PATCH', `${URL_BASE}/tasks`, [{ id: 't', repeat: null }]).body).toEqual({
+    lists: [],
+    tasks: [expect.objectContaining({ due: '2026-11-30', ...noRepeat })],
+    steps: [],
+  })
+  expect(backend.handle('POST', `${URL_BASE}/tasks`, { title: 'N', order: 0 }).body).toEqual({
+    lists: [],
+    tasks: [expect.objectContaining(noRepeat)],
+    steps: [],
+  })
+})
+
+test('deletes return every removed id including cascaded children', () => {
+  const backend = createFakeBackend()
+  const remove = (kind: string, ids: string[]) => backend.handle('DELETE', `${URL_BASE}/${kind}`, { ids })
+  expect(remove('lists', ['groceries'])).toEqual({
+    status: 200,
+    body: { lists: ['groceries'], tasks: ['g1', 'g2'], steps: ['g1a'] },
+  })
+  expect(remove('tasks', ['w1'])).toEqual({ status: 200, body: { lists: [], tasks: ['w1'], steps: [] } })
+  expect(remove('steps', ['missing'])).toEqual({ status: 200, body: { lists: [], tasks: [], steps: [] } })
 })

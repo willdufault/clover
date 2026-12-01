@@ -177,6 +177,19 @@ test('deleting the selected list sends one batch request and selects the list be
   expect(backend.data.tasks.some((task) => task.listId === 'work')).toBe(false)
 })
 
+test('deleting a list removes only the tasks the server returns', async () => {
+  const user = await setup()
+  const handle = backend.handle
+  backend.handle = (method, url, body) =>
+    method === 'DELETE'
+      ? { status: 200, body: { lists: ['groceries'], tasks: ['g1'], steps: ['g1a'] } }
+      : handle(method, url, body)
+  await deleteViaMenu(user, within(nav()).getByText('Groceries'))
+  await user.click(within(nav()).getByText('All'))
+  expect(tasks()).toContain('Eggs')
+  expect(tasks()).not.toContain('Milk')
+})
+
 test('a list created while a delete is in flight survives and stays selected', async () => {
   const user = await setup()
   let release!: () => void
@@ -807,6 +820,19 @@ test('checking off a non-recurring task leaves its steps alone', async () => {
   expect(taskById('g1')?.stage).toBe('done')
   expect(within(row('Milk')).getByText('1/1')).toBeInTheDocument()
   expect(stepStage('2% lactose free')).toBe('done')
+})
+
+test('the UI reopens only the steps the server returns', async () => {
+  withRecurringMilk()
+  const user = await setup()
+  const handle = backend.handle
+  backend.handle = (method, url, body) => {
+    const response = handle(method, url, body)
+    return method === 'PATCH' ? { ...response, body: { ...response.body, steps: [] } } : response
+  }
+  await toggleDone(user, 'Milk')
+  expect(within(row('Milk')).getByText('Mon Nov 30')).toBeInTheDocument()
+  expect(within(row('Milk')).getByText('1/1')).toBeInTheDocument()
 })
 
 test('the repeat submenu needs a due date on every task and sets repeat in bulk', async () => {
