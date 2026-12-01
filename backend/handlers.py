@@ -125,10 +125,9 @@ def update_task(event: dict, user_id: str) -> dict:
             raise api.ApiError(409, "List is full")
     checks = [db.bump(user_id, items)] if targets else []
     updated = db.update_many(user_id, "TASK", resolved, items, checks)
-    closed_step_ids = [
-        db.id_of(step) for step in db.children(items, "STEP", "taskId", reset_task_ids) if step["stage"] != "open"
-    ]
-    reopened = db.update_each(user_id, "STEP", closed_step_ids, {"stage": "open"})
+
+    closed_steps = [step for step in db.children(items, "STEP", "taskId", reset_task_ids) if step["stage"] != "open"]
+    reopened = db.update_each(user_id, "STEP", ids_of(closed_steps), {"stage": "open"})
     return api.response(200, changes(tasks=updated, steps=reopened))
 
 

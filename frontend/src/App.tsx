@@ -79,21 +79,18 @@ const isReorderable = (list: TaskList | undefined, sort: SortCriteria | null) =>
 
 const toggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
 
-const mergeById = <T extends { id: string }>(items: T[], updated: T[]) =>
-  items.map((item) => ({ ...item, ...updated.find((other) => other.id === item.id) }))
-
 const upsertById = <T extends { id: string }>(items: T[], changed: T[]) => [
-  ...mergeById(items, changed),
+  ...items.map((item) => changed.find((other) => other.id === item.id) ?? item),
   ...changed.filter((item) => !items.some((other) => other.id === item.id)),
 ]
 
-const withStepsOf = (tasks: Task[]) => (task: Omit<Task, 'steps'>) => ({
-  ...task,
-  steps: tasks.find((other) => other.id === task.id)?.steps ?? [],
-})
-
 const tasksWithChanges = (tasks: Task[], changes: Changes) =>
-  byOrder(upsertById(tasks, changes.tasks.map(withStepsOf(tasks)))).map((task) => ({
+  byOrder(
+    upsertById(
+      tasks,
+      changes.tasks.map((task) => ({ ...task, steps: tasks.find((other) => other.id === task.id)?.steps ?? [] })),
+    ),
+  ).map((task) => ({
     ...task,
     steps: byOrder(
       upsertById(

@@ -35,3 +35,7 @@ def fill(call: Callable, list_id: str, n: int) -> None:
 
 def changes(**groups: list) -> dict:
     return {"lists": [], "tasks": [], "steps": [], **groups}
+
+
+def created(call: Callable, route: str, body: dict) -> dict:
+    return call(route, body)[1][route.split("/")[1]][0]
