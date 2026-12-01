@@ -14,6 +14,7 @@ const renderRow = (onContextMenu = vi.fn()) => {
       </SortableContext>
     </DndContext>,
   )
+
   return screen.getByText('Row')
 }
 
@@ -29,19 +30,23 @@ describe('SortableRow long press', () => {
     fireEvent.touchStart(row, buildTouch(0, 0))
     expect(row).toHaveClass('motion-safe:scale-98')
   })
+
   test('clears pressing state when the touch moves away', () => {
     const row = renderRow()
     fireEvent.touchStart(row, buildTouch(0, 0))
     fireEvent.touchMove(row, buildTouch(20, 0))
     expect(row).not.toHaveClass('motion-safe:scale-98')
   })
+
   test('clears pressing state when the long press fires', () => {
     const onContextMenu = vi.fn()
     const row = renderRow(onContextMenu)
+
     fireEvent.touchStart(row, buildTouch(5, 6))
     act(() => {
       vi.advanceTimersByTime(500)
     })
+
     expect(onContextMenu).toHaveBeenCalledWith({ clientX: 5, clientY: 4, anchorTop: -4 })
     expect(row).not.toHaveClass('motion-safe:scale-98')
   })

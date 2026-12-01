@@ -65,6 +65,7 @@ test('getNextMonday is a Monday within 1 to 7 days after today', () => {
     fc.property(nowArb, (instant) => {
       const monday = getNextMonday(instant)
       const days = countDaysBetween(getToday(instant), monday)
+
       expect(new Date(parseUtcMs(monday)).getUTCDay()).toBe(1)
       expect(days).toBeGreaterThanOrEqual(1)
       expect(days).toBeLessThanOrEqual(7)

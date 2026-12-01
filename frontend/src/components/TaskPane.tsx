@@ -19,6 +19,7 @@ import { MenuOption } from './MenuOption'
 
 function TitleIcon({ listId }: { listId: string }) {
   const icon = SMART_LIST_ICONS[listId]
+
   return (
     icon && (
       <span className="mr-[calc(var(--spacing-icon)-0.25rem)] flex h-10 items-center text-3xl text-clover sm:text-4xl">
@@ -42,6 +43,7 @@ function Progress({
 }) {
   const doneCount = tasks.filter((task) => task.stage === 'done').length
   const countedTotal = tasks.filter((task) => task.stage !== 'cancelled').length
+
   return (
     <div className={'mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 px-2 ' + META_TEXT_CLASS}>
       <span className="text-base lining-nums tabular-nums">

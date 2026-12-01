@@ -23,18 +23,22 @@ export function EditableText({
 }) {
   const [draft, setDraft] = useState<string | null>(null)
   const [seenRequest, setSeenRequest] = useState(editRequest)
+
   if (editRequest !== seenRequest) {
     setSeenRequest(editRequest)
     setDraft(text)
   }
+
   const isEditing = draft !== null
   const inputRef = useRef<HTMLTextAreaElement>(null)
+
   useEffect(() => {
     if (isEditing) inputRef.current?.focus()
   }, [isEditing])
 
   if (isEditing) {
     const cancel = () => setDraft(null)
+
     return (
       <textarea
         rows={1}

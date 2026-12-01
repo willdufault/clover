@@ -18,6 +18,7 @@ const compare = <T>(a: T, b: T) => Number(a > b) - Number(a < b)
 export const sortTasks = (tasks: Task[], sort: SortField | null) => {
   const newestFirst = tasks.toReversed()
   if (!sort) return newestFirst
+
   const key = SORT_KEYS[sort]
   return newestFirst.toSorted((a, b) => compare(isCompleted(a.stage), isCompleted(b.stage)) || compare(key(a), key(b)))
 }

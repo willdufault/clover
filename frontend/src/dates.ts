@@ -20,6 +20,7 @@ export const isOverdue = (due: string, now = new Date()) => due < getToday(now)
 
 export const getRelativeDayLabel = (due: string, now = new Date()) => {
   const todayDate = getToday(now)
+
   if (due === addDays(todayDate, -1)) return 'Yesterday'
   if (due === todayDate) return 'Today'
   if (due === addDays(todayDate, 1)) return 'Tomorrow'

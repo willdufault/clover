@@ -5,6 +5,7 @@ const moveById = <T extends { id: string }>(items: T[], ids: string[], overId: s
   const over = items.find((item) => item.id === overId)
   const moved = items.filter((item) => ids.includes(item.id))
   if (!over || moved.length === 0 || ids.includes(overId)) return items
+
   const rest = items.filter((item) => !ids.includes(item.id))
   const to = rest.indexOf(over) + (isAfter ? 1 : 0)
   return [...rest.slice(0, to), ...moved, ...rest.slice(to)]
@@ -34,8 +35,10 @@ export const applyDrop = (
     { kind: RowKind.Task, items: filterTasksInList(tasks, selectedListId), ids: dragIds, isAfter: !isAfter },
     { kind: RowKind.Step, items: detailTask?.steps ?? [], ids: [activeId], isAfter },
   ]
+
   const group = groups.find(({ items }) => hasId(items, activeId) && hasId(items, overId))
   if (!group) return null
+
   const items = moveById(group.items, group.ids, overId, group.isAfter)
   return items === group.items ? null : { kind: group.kind, items }
 }

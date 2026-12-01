@@ -51,6 +51,7 @@ test('property: sortByOrder sorts ascending, keeps every item, and keeps equal o
     fc.property(fc.array(fc.integer({ min: -3, max: 3 })), (orders) => {
       const items = orders.map((order, i) => ({ id: i, order }))
       const sorted = sortByOrder(items)
+
       expect(sorted.toSorted((a, b) => a.id - b.id)).toEqual(items)
       sorted.slice(1).forEach((item, i) => {
         const prev = sorted[i]

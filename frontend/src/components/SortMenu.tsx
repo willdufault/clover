@@ -20,6 +20,7 @@ export function SortMenu({ sort, onSort }: { sort: SortField | null; onSort: (cr
   const sortButtonRef = useRef<HTMLButtonElement>(null)
   const close = () => setAnchor(null)
   const label = OPTIONS.find(([key]) => key === sort)?.[1]
+
   return (
     <div className="-mr-2 flex items-center">
       <button

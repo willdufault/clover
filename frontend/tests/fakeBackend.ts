@@ -50,6 +50,7 @@ const advanceMonth = (current: string, { repeatDay, repeatEndOfMonth }: RepeatFi
   const [currentYear, currentMonth] = splitDate(current)
   const [year, month] = currentMonth === 12 ? [currentYear + 1, 1] : [currentYear, currentMonth + 1]
   const length = getMonthLength(year, month)
+
   return `${year}-${pad(month)}-${pad(repeatEndOfMonth ? length : Math.min(repeatDay, length))}`
 }
 
@@ -77,12 +78,16 @@ const clearRepeat = (patch: Item): Item => {
 const resolveTaskPatch = (current: Item, rawPatch: Item, today: string | null) => {
   const cleared = clearRepeat(rawPatch)
   const merged = { ...current, ...cleared }
+
   if (typeof merged.repeat !== 'string') return { patch: cleared }
   if (typeof merged.due !== 'string') return null
+
   const needsRepeatFields = 'due' in cleared || 'repeat' in cleared
   const patch = needsRepeatFields ? { ...cleared, ...deriveRepeatFields(merged.due) } : cleared
+
   if (patch.stage !== 'done') return { patch }
   if (!today || !isDate(today)) return null
+
   const due = computeNextDue(merged.due, today, merged.repeat, { ...current, ...patch } as Item & RepeatFields)
   return { patch: { ...patch, due, stage: 'open' }, wasRestarted: true }
 }
@@ -106,28 +111,37 @@ const applyAll = (items: Item[], patches: Item[]) =>
 
 export const createFakeBackend = (store = createSeed()) => {
   let nextId = 1
+
   const handle = (method: string, url: string, body?: unknown) => {
     const { status, body: response } = route(method, url, body)
     return { status, body: response && structuredClone(response) }
   }
+
   const route = (method: string, url: string, body?: unknown): { status: number; body?: object } => {
     const { pathname, searchParams } = new URL(url)
     const kind = pathname.split('/')[1] as Kind | 'data'
+
     if (kind === 'data') return { status: 200, body: store }
     if (method === 'POST') return create(kind, body)
+
     const batch = method === 'PATCH' ? body : (body as { ids?: unknown } | undefined)?.ids
     if (!Array.isArray(batch) || !isBatchSizeOk(batch.length)) return BAD_REQUEST
+
     const items: unknown[] = batch
     const ids = method === 'PATCH' ? items.map((patch) => (patch as Item | null)?.id) : items
     if (ids.some((id) => typeof id !== 'string')) return BAD_REQUEST
+
     return method === 'PATCH' ? applyPatches(kind, items as Item[], searchParams.get('today')) : remove(kind, ids)
   }
+
   const applyPatches = (kind: Kind, patches: Item[], today: string | null) =>
     kind === 'tasks' ? updateTasks(patches, today) : update(kind, patches)
+
   const update = (kind: Kind, patches: Item[]) =>
     hasMissingItem(store[kind], patches)
       ? NOT_FOUND
       : { status: 200, body: buildChanges({ [kind]: applyAll(store[kind], patches) }) }
+
   const updateTasks = (patches: Item[], today: string | null) => {
     if (hasMissingItem(store.tasks, patches)) return NOT_FOUND
 
@@ -147,24 +161,31 @@ export const createFakeBackend = (store = createSeed()) => {
       store.tasks,
       resolved.map(({ patch }) => patch),
     )
+
     return { status: 200, body: buildChanges({ tasks, steps: reopened }) }
   }
+
   const create = (kind: Kind, body: unknown) => {
     const item: Item = { id: `new-${nextId++}`, ...DEFAULTS[kind], ...(body as object) }
+
     if (kind === 'tasks') {
       if (!item.repeat) Object.assign(item, NO_REPEAT)
       else if (typeof item.due !== 'string') return BAD_REQUEST
       else Object.assign(item, deriveRepeatFields(item.due))
     }
+
     store[kind].push(item)
     return { status: 201, body: buildChanges({ [kind]: [item] }) }
   }
+
   const remove = (kind: Kind, ids: unknown[]) => {
     const before = { ...store }
     store[kind] = store[kind].filter((item) => !ids.includes(item.id))
+
     if (kind === 'lists') store.tasks = store.tasks.filter((t) => !ids.includes(t.listId))
     const taskIds = new Set(store.tasks.map((t) => t.id))
     store.steps = store.steps.filter((step) => taskIds.has(step.taskId as string))
+
     return {
       status: 200,
       body: {
@@ -174,5 +195,6 @@ export const createFakeBackend = (store = createSeed()) => {
       },
     }
   }
+
   return { store, handle }
 }

@@ -26,6 +26,7 @@ type MenuItem = {
 
 function PickDateItem({ onPick }: { onPick: (date: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
+
   return (
     <div className="relative">
       <button role="menuitem" onClick={() => inputRef.current?.showPicker()} className={MENU_ITEM_CLASS}>
@@ -67,15 +68,18 @@ function SubmenuRow({
   const [shouldOpenLeft, setShouldOpenLeft] = useState(false)
   const [topOffset, setTopOffset] = useState(0)
   const panelRef = useRef<HTMLDivElement>(null)
+
   useLayoutEffect(() => {
     if (!open || !panelRef.current) return setTopOffset(0)
     const rect = panelRef.current.getBoundingClientRect()
     setTopOffset(clampToViewport(rect.top, rect.height, window.innerHeight) - rect.top)
   }, [open])
+
   const openPanel = (row: HTMLElement) => {
     setShouldOpenLeft(row.getBoundingClientRect().right + convertRemToPx(CONTEXT_MENU_WIDTH) + 18 > window.innerWidth)
     onOpenChange(true)
   }
+
   return (
     <div
       className="relative"
@@ -138,6 +142,7 @@ const buildDueItems = (menu: ContextMenuState, onUpdate: (patch: TaskPatch) => v
     ['Tomorrow', getTomorrow()],
     ['Next week', getNextMonday()],
   ]
+
   const custom = menu.due && !presets.some(([, due]) => due === menu.due) ? [menu.due] : []
   return [
     ...presets.map(([label, due]) => ({ label, checked: due === menu.due, action: () => onUpdate({ due }) })),
@@ -202,12 +207,15 @@ export default function ContextMenu({
   useEffect(() => {
     const content = contentRef.current
     if (!content) return
+
     const panel = content.parentElement
     if (panel) panel.scrollTop = 0
+
     const items = [...content.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     const previous = items.find((item) => prevSheetLabel.current && item.ariaLabel === prevSheetLabel.current)
     if (previous) previous.focus()
     else if (prevSheetLabel.current === null && sheet) panel?.focus()
+
     prevSheetLabel.current = sheet?.label ?? null
   }, [sheet])
 
@@ -273,6 +281,7 @@ export default function ContextMenu({
           }}
         />
       )
+
     const submenu = item.submenu
     if (submenu)
       return (
@@ -291,6 +300,7 @@ export default function ContextMenu({
           renderItem={renderItem}
         />
       )
+
     return (
       <MenuOption
         key={item.key ?? item.label}

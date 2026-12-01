@@ -12,12 +12,14 @@ test.each(repeatCases)('$repeat due $due checked off $today', ({ repeat, due, to
     tasks: [{ ...makeSeedTask('t', 'T', null), due, repeat, ...deriveRepeatFields(due) }],
     steps: [],
   })
+
   let now = today
   const results = expected.map(() => {
     const { body } = checkOff(backend, now)
     now = (body as { tasks: { due: string }[] }).tasks[0]?.due ?? ''
     return now
   })
+
   expect(results).toEqual(expected)
 })
 
@@ -39,6 +41,7 @@ test('restarting a recurring task reopens its steps and keeps the repeat day', (
       { id: 's2', taskId: 't', title: 'B', stage: 'cancelled', order: 1 },
     ],
   })
+
   expect(checkOff(backend, '2027-01-30').body).toEqual({
     lists: [],
     tasks: [expect.objectContaining({ due: '2027-02-28', stage: 'open', repeatDay: 30, repeatEndOfMonth: false })],
@@ -61,8 +64,10 @@ test('the fake backend mirrors repeat validation', () => {
     ],
     steps: [],
   })
+
   const getPatchStatus = (body: object[], query = '') =>
     backend.handle('PATCH', `${URL_BASE}/tasks${query}`, body).status
+
   expect(getPatchStatus([{ id: 'plain', repeat: 'daily' }])).toBe(400)
   expect(getPatchStatus([{ id: 't', stage: 'done' }])).toBe(400)
   expect(getPatchStatus([{ id: 't', stage: 'done' }], '?today=tomorrow')).toBe(400)
@@ -85,6 +90,7 @@ test('clearing repeat or creating without it leaves no repeat fields', () => {
     ],
     steps: [],
   })
+
   const noRepeat = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
   expect(backend.handle('PATCH', `${URL_BASE}/tasks`, [{ id: 't', repeat: null }]).body).toEqual({
     lists: [],
@@ -101,6 +107,7 @@ test('clearing repeat or creating without it leaves no repeat fields', () => {
 test('deletes return every removed id including cascaded children', () => {
   const backend = createFakeBackend()
   const remove = (kind: string, ids: string[]) => backend.handle('DELETE', `${URL_BASE}/${kind}`, { ids })
+
   expect(remove('lists', ['groceries'])).toEqual({
     status: 200,
     body: { lists: ['groceries'], tasks: ['g1', 'g2'], steps: ['g1a'] },

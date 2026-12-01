@@ -33,6 +33,7 @@ export const getRowStateClass = (isSelected: boolean, isMenuTarget: boolean) => 
 export const getSidebarRowClass = (isSelected: boolean, isDragOver: boolean, isMenuTarget = false) => {
   const base =
     'flex cursor-pointer select-none items-center justify-between gap-2 rounded-lg px-3 py-3 text-base pointer-fine:py-1.5 '
+
   if (isDragOver) return base + 'bg-clover/25 outline-2 outline-clover text-moss'
   if (isSelected) return base + 'bg-selection font-semibold text-moss'
   return base + 'text-moss/80 hover:text-moss ' + (isMenuTarget ? 'bg-selection' : 'pointer-fine:hover:bg-moss/5')

@@ -13,6 +13,7 @@ export function StageButton({
   className?: string
 }) {
   const stageLabel = getStageLabel(stage)
+
   return (
     <button
       {...ignoreRowEvents}

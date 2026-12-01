@@ -15,6 +15,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await page.getByPlaceholder('Add a list').fill('📚 Reading')
   await page.getByPlaceholder('Add a list').press('Enter')
   await expect(main.getByRole('heading', { name: '📚 Reading' })).toBeVisible()
+
   await main.getByRole('heading', { name: '📚 Reading' }).click()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('📚 Books')
@@ -50,6 +51,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await page.keyboard.press('Enter')
   const steps = aside.locator('[data-kind="step"]')
   await expect(steps).toHaveText(['Chapter 1', 'Chapter 2', 'Chapter 3'])
+
   await steps.getByText('Chapter 2').click()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Chapter Two')
@@ -59,6 +61,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
     .getByRole('button', { name: /^Delete step/ })
     .click()
   await expect(steps).toHaveText(['Chapter 1', 'Chapter Two'])
+
   const chapterOne = aside.locator('[data-kind="step"]', { hasText: 'Chapter 1' })
   await chapterOne.getByRole('button', { name: 'Mark done' }).click()
   await expect(chapterOne.getByRole('button', { name: 'Mark open' })).toHaveAttribute('title', 'Done')
@@ -67,8 +70,10 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await pick(page, getStageButton(aside), 'In progress')
   await aside.locator('input[type="date"]').fill('2030-01-02')
   await expect(getNavRow(page, 'Today')).toHaveText('Today')
+
   await aside.getByRole('button', { name: 'Add to Today' }).click()
   await expect(getNavRow(page, 'Today')).toHaveText('Today1')
+
   await pick(page, aside.getByRole('button', { name: /^Priority: / }), 'High')
   await expect(task.getByTitle('In Today')).toHaveText('Today')
   await expect(task).toContainText('Wed Jan 2')
@@ -94,9 +99,11 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await aside.getByRole('button', { name: 'Clear due date' }).click()
   await expect(task).not.toContainText('Wed Jan 2')
   await expect.poll(() => backend.store.tasks.find((t) => t.title === 'Dune Messiah')?.due).toBeNull()
+
   await aside.getByRole('button', { name: 'Remove from Today' }).click()
   await expect(getNavRow(page, 'Today')).toHaveText('Today')
   await expect(task.getByTitle('In Today')).toHaveCount(0)
+
   await page.keyboard.press('Escape')
   await expect(aside).toHaveCount(0)
 
@@ -104,6 +111,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await page.getByText('Delete', { exact: true }).click()
   await expect(nav.getByText('📚 Books')).toHaveCount(0)
   await expect(main.getByRole('heading', { name: 'Home' })).toBeVisible()
+
   await nav.getByText('All', { exact: true }).click()
   await expect(main.getByText('Dune Messiah')).toHaveCount(0)
   expect(backend.store.tasks.some((t) => t.title === 'Dune Messiah')).toBe(false)
@@ -140,6 +148,7 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   await expect(rows.first()).toContainText('Water plants')
   await expect(getNavRow(page, 'Today')).toHaveText('Today1')
   await expect(getNavRow(page, 'All')).toHaveText('All7')
+
   await getNavRow(page, 'All').click()
   const water = rows.filter({ hasText: 'Water plants' })
   await expect(water).toBeVisible()
@@ -151,12 +160,14 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   const call = rows.filter({ hasText: 'Call mom' })
   await call.click()
   await expect(page.locator('aside')).toBeVisible()
+
   await call.click({ button: 'right' })
   await page.getByText('Delete', { exact: true }).click()
   await expect(call).toHaveCount(0)
   await expect(page.locator('aside')).toHaveCount(0)
   await expect(getNavRow(page, 'All')).toHaveText('All5')
   expect(backend.store.tasks.some((t) => t.title === 'Call mom')).toBe(false)
+
   await rows.filter({ hasText: 'Review PR' }).click()
   await page.locator('aside').getByRole('button', { name: 'Delete task' }).click()
   await expect(rows.filter({ hasText: 'Review PR' })).toHaveCount(0)
@@ -168,10 +179,12 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   await page.getByRole('menuitem', { name: 'Stage', exact: true }).click()
   await expect(rows.last()).toContainText('Water plants')
   await expect(rows.first()).toContainText('Update docs')
+
   await page.screenshot({ path: 'test-results/add-sort.png' })
   await page.getByRole('button', { name: 'Sort: Stage', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Priority', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Clear sort: Stage' })).toHaveCount(0)
+
   await page.getByRole('button', { name: 'Clear sort: Priority' }).click()
   await expect(page.getByRole('button', { name: 'Sort', exact: true })).toBeVisible()
   await expect(rows.first()).toContainText('Water plants')
@@ -197,12 +210,15 @@ test('bulk range select, menu actions and delete each send one request', async (
   const getGroceryTasks = () => backend.store.tasks.filter((t) => t.listId === 'groceries')
   await milk.click()
   await expect(page.locator('aside')).toBeVisible()
+
   await bread.click({ modifiers: ['Shift'] })
   await expect(main.getByText('3 selected')).toBeVisible()
   await expect(page.locator('aside')).toHaveCount(0)
+
   await eggs.click({ modifiers: ['ControlOrMeta'] })
   await expect(main.getByText('2 selected')).toBeVisible()
   await expect(page.locator('aside')).toHaveCount(0)
+
   await eggs.click({ modifiers: ['ControlOrMeta'] })
   await expect(main.getByText('3 selected')).toBeVisible()
 
@@ -256,6 +272,7 @@ test('a partly cleared due date is not saved, and a failed save shows the saved 
   await input.press('ArrowRight')
   await input.press('Backspace')
   expect(await input.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true)
+
   await input.blur()
   await expect(input).toHaveValue('2030-01-02')
   expect(backend.store.tasks.find((t) => t.id === 'g1')?.due).toBe('2030-01-02')
@@ -267,8 +284,10 @@ test('a partly cleared due date is not saved, and a failed save shows the saved 
   await input.press('Enter')
   await expect(page.getByRole('alert')).toHaveText(/Boom/)
   await expect(input).toHaveValue('2030-01-02')
+
   await page.screenshot({ path: 'test-results/due-failed-save.png' })
   expect(backend.store.tasks.find((t) => t.id === 'g1')?.due).toBe('2030-01-02')
+
   await page.getByRole('button', { name: 'Dismiss error' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([])
@@ -345,6 +364,7 @@ test('steps multi-select and the step menu sets stages and deletes them in one r
     'request',
     (r) => ['PATCH', 'DELETE'].includes(r.method()) && writes.push(`${r.method()} ${new URL(r.url()).pathname}`),
   )
+
   await page.goto('./')
   await page.locator('main [data-kind="task"]', { hasText: 'Milk' }).click()
 
@@ -355,13 +375,16 @@ test('steps multi-select and the step menu sets stages and deletes them in one r
   const getStages = () => backend.store.steps.map((s) => s.stage)
   await getStep('Skim').click({ modifiers: ['ControlOrMeta'] })
   await expect.poll(getSelectedFlags).toEqual([false, true, false])
+
   await getStep('2% lactose free').click({ modifiers: ['Shift'] })
   await expect.poll(getSelectedFlags).toEqual([true, true, false])
+
   await getStep('Oat').click({ modifiers: ['ControlOrMeta'] })
   await expect.poll(getSelectedFlags).toEqual([true, true, true])
 
   await getStep('Oat').click({ button: 'right' })
   await expect(page.getByText('3 steps')).toHaveCount(1)
+
   await page.getByRole('menuitem', { name: 'Set stage' }).hover()
   await page.getByRole('menuitemradio', { name: 'Done' }).click()
   await expect(steps.getByRole('button', { name: 'Mark open' })).toHaveCount(3)

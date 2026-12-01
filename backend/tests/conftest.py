@@ -27,6 +27,7 @@ def mock_table(monkeypatch: pytest.MonkeyPatch) -> Iterator[Table]:
             ],
             BillingMode="PAY_PER_REQUEST",
         )
+
         monkeypatch.setattr(db, "table", mock_table)
         yield mock_table
 
@@ -41,10 +42,12 @@ def call(mock_table: Table) -> Callable:
             "requestContext": {"authorizer": {"jwt": {"claims": {"sub": user}}}},
             "queryStringParameters": query,
         }
+
         if body is not None:
             event["body"] = json.dumps(body)
         if raw is not None:
             event["body"] = raw
+
         response = index.handler(event, None)
         return response["statusCode"], json.loads(response["body"])
 

@@ -24,13 +24,16 @@ const makeState = (): ListsAndTasks => ({
     makeTask('c1', { listId: 'C', steps: [makeStep('z1')] }),
   ],
 })
+
 const baseDrop = { selectedListId: 'A', detailTask: undefined as Task | undefined, isAfter: true }
 const getIds = (items: { id: string }[]) => items.map((item) => item.id)
+
 const getDropResult = (state: ListsAndTasks, drop: DropInput) => {
   const result = applyDrop(state, drop)
   if (!result) throw new Error('No drop')
   return { kind: result.kind, ids: getIds(result.items) }
 }
+
 const getListOrder = (state: ListsAndTasks, drop: DropInput) => getIds(applyDrop(state, drop)?.items ?? state.lists)
 const getShownOrder = (state: ListsAndTasks, drop: DropInput) =>
   getIds(applyDrop(state, drop)?.items ?? filterTasksInList(state.tasks, drop.selectedListId)).toReversed()
@@ -96,6 +99,7 @@ test('mismatched ids are no-ops', () => {
     expect(
       applyDrop(state, { ...baseDrop, detailTask: state.tasks[0], activeId: 'a1', overId: 'a2', ...drop }),
     ).toBeNull()
+
   expectNoop({ activeId: 's1', overId: 'a2' })
   expectNoop({ activeId: 'a1', overId: 's1' })
   expectNoop({ activeId: 's1', overId: 'x1' })
@@ -139,6 +143,7 @@ const caseArb = stateArb.chain((state) => {
 })
 
 const hasId = (items: { id: string }[], id: string) => items.some((item) => item.id === id)
+
 const getGroupsByKind = (state: ListsAndTasks, drop: DropInput) => ({
   [RowKind.List]: state.lists,
   [RowKind.Task]: filterTasksInList(state.tasks, drop.selectedListId),
@@ -150,6 +155,7 @@ test('property: the dropped group keeps the same items, unchanged', () => {
     fc.property(caseArb, ({ state, drop }) => {
       const result = applyDrop(state, drop)
       if (!result) return fc.pre(false)
+
       const group: { id: string }[] = getGroupsByKind(state, drop)[result.kind]
       expect(getIds(result.items).toSorted()).toEqual(getIds(group).toSorted())
       for (const item of result.items) expect(group).toContain(item)
@@ -183,11 +189,14 @@ const orderArb = fc.integer({ min: 2, max: 8 }).chain((count) =>
     isAfter: fc.boolean(),
   }),
 )
+
 const buildListState = (order: string[]): ListsAndTasks => ({ lists: order.map(makeList), tasks: [] })
+
 const buildTaskState = (order: string[]): ListsAndTasks => ({
   lists: [makeList('A')],
   tasks: order.toReversed().map((id) => makeTask(id, { listId: 'A' })),
 })
+
 const views = [
   [buildListState, getListOrder],
   [buildTaskState, getShownOrder],
@@ -198,6 +207,7 @@ test('property: dropping into the original gap leaves the order unchanged', () =
     fc.property(orderArb, ({ order, from, isAfter }) => {
       const overIndex = isAfter ? from - 1 : from + 1
       fc.pre(overIndex >= 0 && overIndex < order.length)
+
       for (const [build, getView] of views) {
         const drop = { ...baseDrop, activeId: order[from] ?? '', overId: order[overIndex] ?? '', isAfter }
         expect(getView(build(order), drop)).toEqual(order)
@@ -210,8 +220,10 @@ test('property: a drop lands before or after the hovered item and keeps the othe
   fc.assert(
     fc.property(orderArb, ({ order, from, over, isAfter }) => {
       fc.pre(from !== over)
+
       const activeId = order[from] ?? ''
       const overId = order[over] ?? ''
+
       for (const [build, getView] of views) {
         const result = getView(build(order), { ...baseDrop, activeId, overId, isAfter })
         expect(result.indexOf(activeId)).toBe(result.indexOf(overId) + (isAfter ? 1 : -1))
@@ -252,8 +264,10 @@ test('property: dragged tasks land as one block next to the hovered task in thei
       const overId = order[over] ?? ''
       const activeId = dragIds[0] ?? ''
       fc.pre(!dragIds.includes(overId))
+
       const result = getShownOrder(buildTaskState(order), { ...baseDrop, activeId, dragIds, overId, isAfter })
       expect(result.toSorted()).toEqual(order.toSorted())
+
       const moved = order.filter((id) => dragIds.includes(id))
       const start = result.indexOf(overId) + (isAfter ? 1 : -moved.length)
       expect(result.slice(start, start + moved.length)).toEqual(moved)
@@ -291,6 +305,7 @@ test('property: applying order patches numbers the items 0..n-1', () => {
     fc.property(orderedArb, (items) => {
       const patches = buildOrderPatches(items)
       const patched = items.map((item) => ({ ...item, ...patches.find((patch) => patch.id === item.id) }))
+
       expect(patched.map((item) => item.order)).toEqual(items.map((_, i) => i))
       expect(buildOrderPatches(patched)).toEqual([])
     }),

@@ -49,6 +49,7 @@ def test_check_ids_accepts_only_unique_string_batches(ids: object) -> None:
     is_ok, _ = try_validate(schema.check_ids, ids)
     if not is_ok:
         return
+
     assert isinstance(ids, list)
     assert 1 <= len(ids) <= schema.BATCH_MAX
     assert all(isinstance(i, str) for i in ids)
@@ -60,6 +61,7 @@ def test_parse_patches_returns_valid_patches_or_400(fields: dict, value: object)
     is_ok, result = try_validate(schema.parse_patches, {"body": json.dumps(value)}, fields)
     if not is_ok:
         return
+
     assert isinstance(value, list)
     assert result == [(p["id"], {k: v for k, v in p.items() if k != "id"}) for p in value]
     for _, data in result:
@@ -78,6 +80,7 @@ def test_validate_returns_valid_data_or_400(case: tuple, is_partial: bool) -> No
     is_ok, data = try_validate(schema.validate, fields, body, is_partial=is_partial)
     if not is_ok:
         return
+
     assert set(body) <= set(data) <= set(fields)
     if not is_partial:
         assert set(data) == set(fields)
@@ -90,6 +93,7 @@ def test_validate_returns_valid_data_or_400(case: tuple, is_partial: bool) -> No
 def test_text_fields_respect_limits(name: str, value: str) -> None:
     fields = schema.LIST_FIELDS if name == "name" else schema.TASK_FIELDS
     is_ok, _ = try_validate(schema.validate, fields, {name: value}, is_partial=True)
+
     if is_ok:
         assert value.strip() != ""
         assert len(value) <= (schema.LIST_NAME_MAX if name == "name" else schema.TITLE_MAX)

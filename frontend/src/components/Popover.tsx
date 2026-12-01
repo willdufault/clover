@@ -38,6 +38,7 @@ export function Popover({
   useLayoutEffect(() => {
     const panel = panelRef.current
     if (!panel) return
+
     const height = panel.offsetHeight
     const top = y + height <= window.innerHeight - MARGIN ? y : anchorTop - height
     panel.style.top = clampToViewport(top, height, window.innerHeight) + 'px'
@@ -55,6 +56,7 @@ export function Popover({
       event.preventDefault()
       onEscape()
     }
+
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   })

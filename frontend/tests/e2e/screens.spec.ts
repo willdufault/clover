@@ -89,6 +89,7 @@ for (const [width, height, isTouch] of VIEWPORTS)
         if (!shouldKeepMouse && !isTouch) await page.mouse.move(width - 1, height - 1)
         await page.screenshot({ path: join(dir ?? '', `${width}-${name}.png`) })
       }
+
       const press = (target: Locator) => (isTouch ? target.tap() : target.click())
       const dismiss = () => (isTouch ? page.touchscreen.tap(width / 2, 4) : page.mouse.click(width / 2, 4))
       const openMenuOn = (target: Locator) => (isTouch ? longPress(page, target) : target.click({ button: 'right' }))
@@ -108,6 +109,7 @@ for (const [width, height, isTouch] of VIEWPORTS)
 
       await press(page.getByLabel('List actions'))
       await expect(page.getByRole('menuitem', { name: 'Rename list' })).toBeVisible()
+
       await takeShot('list-menu')
       await dismiss()
 
@@ -117,28 +119,34 @@ for (const [width, height, isTouch] of VIEWPORTS)
         await takeShot('row-hover', true)
         await mend.getByLabel('Task actions').click()
         await expect(page.getByRole('menu')).toBeVisible()
+
         await takeShot('row-hover-menu', true)
         await dismiss()
       }
 
       await openMenuOn(rows.filter({ hasText: 'Mend the gap' }))
       await expect(page.getByRole('menu')).toBeVisible()
+
       await takeShot('context-menu')
       const dueItem = page.getByRole('menuitem', { name: /^Set due date/ })
       await (isTouch ? dueItem.tap() : dueItem.hover())
       await expect(page.getByRole('menuitem', { name: 'Pick a date…' })).toBeVisible()
+
       await takeShot('context-submenu', true)
       await dismiss()
 
       if (isNarrow) await press(page.getByLabel('Open lists'))
       await expect(page.locator('nav')).toBeInViewport({ ratio: 1 })
+
       await takeShot('sidebar')
       await press(page.locator('nav').getByText('Today'))
       await expect(main.getByRole('heading', { name: 'Today' })).toBeVisible()
+
       await takeShot('today-list')
       if (isNarrow) await press(page.getByLabel('Open lists'))
       await press(page.locator('nav').getByText('All', { exact: true }))
       await expect(main.getByRole('heading', { name: 'All' })).toBeVisible()
+
       await takeShot('all-list')
       if (isNarrow) await press(page.getByLabel('Open lists'))
       await press(page.locator('nav').getByText('Someday'))
@@ -150,11 +158,13 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await press(compost.getByText('Turn the compost heap'))
       const aside = page.locator('aside')
       await expect(aside.getByText('Water if dry')).toBeVisible()
+
       await takeShot('detail')
       await openMenuOn(aside.locator('[data-kind="step"]').filter({ hasText: 'Water if dry' }))
       const buildStageItem = page.getByRole('menuitem', { name: 'Set stage' })
       await (isTouch ? buildStageItem.tap() : buildStageItem.hover())
       await expect(page.getByRole('menuitemradio', { name: 'Cancelled' })).toBeVisible()
+
       await takeShot('step-stage-menu', true)
       await dismiss()
       await press(aside.getByRole('button', { name: /^Priority: / }))
@@ -165,6 +175,7 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await dismiss()
       await press(aside.getByRole('button', { name: /^List: / }))
       await expect(page.getByRole('menuitemradio', { name: /Errands/ })).toBeVisible()
+
       await takeShot('move-to-list')
       await dismiss()
       expect(errors).toEqual([])

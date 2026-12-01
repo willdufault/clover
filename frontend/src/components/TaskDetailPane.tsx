@@ -56,9 +56,11 @@ const describeDue = (due: string | null) => {
 
 function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatch) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
+
   const due = draft ?? task.due
   const dueLabel = getDueLabel(due)
   const dueDisplay = describeDue(due)
+
   return (
     <div className={PROPERTY_ROW_CLASS + ' relative has-focus-visible:outline-2 has-focus-visible:outline-clover'}>
       <span className={ICON_SLOT_CLASS + ' ' + dueLabel.color}>
@@ -99,6 +101,7 @@ function TodayField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatc
         Add to Today
       </button>
     )
+
   return (
     <div className={STATIC_ROW_CLASS}>
       <IconSlot icon={faSun} color="text-clover" />
@@ -146,15 +149,18 @@ export default function TaskDetailPane({
   onContextMenu: OpenContextMenu
 }) {
   const closeRef = useModalFocus<HTMLButtonElement>(isModal)
+
   const getListLabel = (id: string): Label => ({
     icon: faListUl,
     color: 'text-lichen',
     text: lists.find((list) => list.id === id)?.name ?? 'No list',
   })
+
   const stageLabel = getStageLabel(task.stage)
   const priorityLabel = getPriorityLabel(task.priority)
   const listLabel = getListLabel(task.listId ?? '')
   const repeatLabel = getRepeatLabel(task.repeat)
+
   const renderStepRow = (step: Step) => (
     <SortableRow
       key={step.id}

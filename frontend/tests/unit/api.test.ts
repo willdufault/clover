@@ -40,6 +40,7 @@ const mockCognito = (token: Response, other: Response) => {
     if (url === discovery.revocation_endpoint) return new Response(null, { status: 200 })
     return other
   })
+
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
@@ -56,6 +57,7 @@ beforeEach(async () => {
   localStorage.clear()
   vi.restoreAllMocks()
   vi.resetModules()
+
   signinRedirect = vi.spyOn(UserManager.prototype, 'signinRedirect').mockResolvedValue()
   ;({ requestApi, handleRedirect, logout } = await import('../../src/api'))
 })
@@ -67,6 +69,7 @@ test('requestApi sends the access token and throws the server error message', as
   )
   const fetch = vi.fn(async () => ({ status: 409, ok: false, json: async () => ({ error: 'List limit reached' }) }))
   vi.stubGlobal('fetch', fetch)
+
   await expect(requestApi('POST', '/lists', { name: 'x' })).rejects.toThrow('List limit reached')
   expect(fetch).toHaveBeenCalledWith(
     expect.stringMatching(/\/lists$/),
@@ -79,6 +82,7 @@ test('requestApi sends the access token and throws the server error message', as
 test('handleRedirect does nothing without a code', async () => {
   const signinCallback = vi.spyOn(UserManager.prototype, 'signinCallback')
   const replaceState = vi.spyOn(window.history, 'replaceState')
+
   await handleRedirect()
   expect(signinCallback).not.toHaveBeenCalled()
   expect(replaceState).not.toHaveBeenCalled()
@@ -94,6 +98,7 @@ test('handleRedirect swallows a failed callback and strips the code', async () =
 test('requestApi throws instead of redirecting after a failed callback', async () => {
   redirectTo('?code=c')
   await handleRedirect()
+
   vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
   await expect(requestApi('GET', '/data')).rejects.toThrow('Sign-in failed')
   expect(signinRedirect).not.toHaveBeenCalled()
@@ -108,6 +113,7 @@ test('requestApi throws instead of redirecting after a successful callback', asy
   redirectTo('?code=c')
   vi.spyOn(UserManager.prototype, 'signinCallback').mockResolvedValue(undefined)
   await handleRedirect()
+
   vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
   await expect(requestApi('GET', '/data')).rejects.toThrow('Sign-in failed')
   expect(signinRedirect).not.toHaveBeenCalled()
@@ -117,6 +123,7 @@ test('handleRedirect strips a Cognito error and blocks a second redirect', async
   const replaceState = redirectTo('?error=access_denied')
   await handleRedirect()
   expect(replaceState).toHaveBeenCalledWith(null, '', '/')
+
   vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
   await expect(requestApi('GET', '/data')).rejects.toThrow('Sign-in failed')
   expect(signinRedirect).not.toHaveBeenCalled()
@@ -128,6 +135,7 @@ test('requestApi refreshes an expired token before the request', async () => {
     buildJsonResponse({ access_token: 'new', token_type: 'Bearer', expires_in: 3600 }),
     buildJsonResponse({}),
   )
+
   await expect(requestApi('GET', '/data')).resolves.toEqual({})
   expect(getRequestBodies(fetch, discovery.token_endpoint)).toEqual([
     expect.objectContaining({ grant_type: 'refresh_token', refresh_token: 'r' }),
@@ -141,6 +149,7 @@ test('requestApi refreshes an expired token before the request', async () => {
 test('requestApi does not refresh a valid token', async () => {
   storeUser(9999999999)
   const fetch = mockCognito(buildJsonResponse({}), buildJsonResponse({}))
+
   await requestApi('GET', '/data')
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(fetch).toHaveBeenCalledWith(
@@ -161,6 +170,7 @@ test('logout revokes only the refresh token and redirects to Cognito logout', as
   const fetch = mockCognito(buildJsonResponse({}), buildJsonResponse({}))
   const assign = vi.fn()
   vi.stubGlobal('location', { ...window.location, assign })
+
   await logout()
   expect(getRequestBodies(fetch, discovery.revocation_endpoint)).toEqual([
     expect.objectContaining({ token: 'r', token_type_hint: 'refresh_token' }),
@@ -172,6 +182,7 @@ test('logout revokes only the refresh token and redirects to Cognito logout', as
 test('requestApi redirects to login without a stored user and never tries a silent sign-in', async () => {
   const fetch = mockCognito(buildJsonResponse({}), new Response(null, { status: 401 }))
   const signinSilent = vi.spyOn(UserManager.prototype, 'signinSilent').mockResolvedValue(null)
+
   await expect(requestApi('GET', '/data')).rejects.toThrow('Session expired')
   expect(signinSilent).not.toHaveBeenCalled()
   expect(signinRedirect).toHaveBeenCalled()
@@ -182,8 +193,10 @@ test('requestApi redirects on a later 401 once a request after the callback succ
   redirectTo('?code=c')
   vi.spyOn(UserManager.prototype, 'signinCallback').mockResolvedValue(undefined)
   await handleRedirect()
+
   vi.stubGlobal('fetch', async () => ({ status: 200, ok: true, json: async () => ({}) }))
   await requestApi('GET', '/data')
+
   vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
   await expect(requestApi('GET', '/data')).rejects.toThrow('Session expired')
   expect(signinRedirect).toHaveBeenCalled()

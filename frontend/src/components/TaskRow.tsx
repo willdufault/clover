@@ -12,6 +12,7 @@ import { StageButton } from './StageButton'
 
 const renderMetaItems = (task: Task) => {
   const items = []
+
   if (task.addedToToday)
     items.push(
       <span key="today" title="In Today" className="flex items-center gap-icon">
@@ -19,6 +20,7 @@ const renderMetaItems = (task: Task) => {
         Today
       </span>,
     )
+
   if (task.due) {
     const dueLabel = getDueLabel(task.due)
     items.push(
@@ -33,6 +35,7 @@ const renderMetaItems = (task: Task) => {
       </span>,
     )
   }
+
   if (task.priority !== 'medium') {
     const priorityLabel = getPriorityLabel(task.priority)
     items.push(
@@ -42,6 +45,7 @@ const renderMetaItems = (task: Task) => {
       </span>,
     )
   }
+
   if (task.steps.length > 0)
     items.push(
       <span key="steps" className="flex items-center gap-icon">
@@ -50,6 +54,7 @@ const renderMetaItems = (task: Task) => {
         {task.steps.filter((step) => step.stage !== 'cancelled').length}
       </span>,
     )
+
   return items
 }
 
@@ -76,6 +81,7 @@ export function TaskRow({
   onContextMenu: OpenContextMenu
 }) {
   const meta = renderMetaItems(task)
+
   return (
     <SortableRow
       id={task.id}

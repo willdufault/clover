@@ -16,7 +16,9 @@ def handler(event: dict, context: object) -> dict:
     route_handler = ROUTES.get(event["routeKey"])
     if route_handler is None:
         return api.build_response(404, {"error": "Not found"})
+
     user_id = event["requestContext"]["authorizer"]["jwt"]["claims"]["sub"]
+
     try:
         for attempt in range(STALE_RETRIES):
             try:

@@ -16,25 +16,30 @@ type Press = { x: number; y: number; timer: number; hasFired: boolean }
 const useLongPress = (onLongPress: (event: MenuAnchor) => void, isDragging: boolean) => {
   const press = useRef<Press | null>(null)
   const [isPressing, setIsPressing] = useState(false)
+
   const cancel = () => {
     if (press.current) clearTimeout(press.current.timer)
     press.current = null
     setIsPressing(false)
   }
+
   return {
     isPressing,
     onTouchStart: (event: React.TouchEvent) => {
       const touch = event.touches[0]
       if (!touch || event.touches.length > 1) return cancel()
+
       const { clientX, clientY } = touch
       const rect = event.currentTarget.getBoundingClientRect()
       const state: Press = { x: clientX, y: clientY, hasFired: false, timer: 0 }
+
       state.timer = window.setTimeout(() => {
         state.hasFired = true
         setIsPressing(false)
         document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
         onLongPress({ clientX, clientY: rect.bottom + 4, anchorTop: rect.top - 4 })
       }, 500)
+
       press.current = state
       setIsPressing(true)
     },
@@ -80,6 +85,7 @@ export function SortableRow({
 }) {
   const rowClass = 'touch-manipulation [-webkit-touch-callout:none] ' + className
   const Wrapper = Tag === 'li' ? 'ul' : 'div'
+
   const clone = (
     <Wrapper
       inert
@@ -89,18 +95,22 @@ export function SortableRow({
       <Tag className={rowClass}>{children}</Tag>
     </Wrapper>
   )
+
   const { attributes, listeners, setNodeRef, isDragging, isOver, activeIndex } = useSortable({
     id,
     data: { kind, clone },
   })
+
   const isDropAfter = useContext(DropAfterContext)
   const dropIndicator =
     !isOver || activeIndex === -1
       ? ''
       : 'relative before:absolute before:inset-x-1 before:h-0.5 before:rounded-full before:bg-clover ' +
         (isDropAfter ? 'before:bottom-0 ' : 'before:top-0 ')
+
   const { isPressing, onTouchStart: onPressStart, ...longPressHandlers } = useLongPress(onContextMenu, isDragging)
   const hideClass = isPressing ? 'invisible ' : 'hidden! '
+
   return (
     <Tag
       ref={setNodeRef}

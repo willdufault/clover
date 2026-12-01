@@ -12,6 +12,7 @@ export const mockApi = async (page: Page, data = createSeed()) => {
     profile: { sub: 'u' },
     expires_at: 9999999999,
   })
+
   await page.addInitScript(({ k, v }) => localStorage.setItem(k, v), { k: key, v: user })
   await page.route(
     (url) => url.hostname.endsWith('.amazonaws.com'),
@@ -22,11 +23,14 @@ export const mockApi = async (page: Page, data = createSeed()) => {
         'access-control-allow-headers': '*',
         'access-control-allow-methods': '*',
       }
+
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+
       const { status, body } = backend.handle(request.method(), request.url(), request.postDataJSON() ?? undefined)
       await route.fulfill({ status, headers, json: body })
     },
   )
+
   return backend
 }
 
@@ -34,12 +38,14 @@ export const captureErrors = (page: Page) => {
   const errors: string[] = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
+
   return errors
 }
 
 export const getBox = async (locator: Locator) => {
   const bounds = await locator.boundingBox()
   if (!bounds) throw new Error('Element is not visible')
+
   return bounds
 }
 
@@ -75,6 +81,7 @@ export const sweep = async (rows: Locator, start: Point, moveTo: (to: Point) => 
     ...Array.from({ length: 26 }, (_, i) => start.y - 27 - 6 * i),
     ...Array.from({ length: 60 }, (_, i) => start.y - 177 + 6 * i),
   ]
+
   for (const y of ys) {
     await moveTo({ x: start.x, y })
     await expect
@@ -87,6 +94,7 @@ export const grab = async (page: Page, from: Locator) => {
   const start = await getCenter(from)
   await page.mouse.move(start.x, start.y)
   await page.mouse.down()
+
   return start
 }
 
@@ -118,6 +126,7 @@ export const startTouch = async (page: Page, from: Point) => {
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   let at = from
   await send('touchStart', [from])
+
   return {
     move: async (to: Point, steps = 10) => {
       for (let i = 1; i <= steps; i++)

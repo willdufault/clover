@@ -45,6 +45,7 @@ export default function ListSidebar({
 }) {
   const { setNodeRef: setTodayRef } = useDroppable({ id: TODAY_LIST_ID })
   const closeRef = useModalFocus<HTMLButtonElement>(isDrawerOpen)
+
   return (
     <>
       {isDrawerOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-moss/30 lg:hidden" />}

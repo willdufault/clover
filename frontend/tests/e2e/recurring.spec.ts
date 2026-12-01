@@ -41,6 +41,7 @@ test('sets repeat from the detail pane and the context menu, then restarts on ch
   await pick(page, aside.getByRole('button', { name: /^Repeat: / }), 'Weekly')
   await expect(aside.getByRole('button', { name: 'Repeat: Weekly' })).toHaveText('Repeats weekly')
   await expect(getTaskRow(page, 'Water plants').getByTitle('Repeats weekly')).toBeVisible()
+
   await setRepeatFromMenu(page, 'Pay rent', 'Monthly')
   await setRepeatFromMenu(page, 'Stretch', 'Daily')
   await expect(getTaskRow(page, 'Pay rent').getByTitle('Repeats monthly')).toBeVisible()
@@ -59,6 +60,7 @@ test('sets repeat from the detail pane and the context menu, then restarts on ch
 
   await getTaskRow(page, 'Stretch').getByRole('button', { name: 'Mark done' }).click()
   await expect(getTaskRow(page, 'Stretch')).toContainText('Tomorrow')
+
   await getTaskRow(page, 'Pay rent').getByRole('button', { name: 'Mark done' }).click()
   await expect(getTaskRow(page, 'Pay rent')).toContainText('Mon Nov 30')
 
@@ -79,11 +81,13 @@ test('clearing the due date turns repeat off', async ({ page }) => {
 
   await setRepeatFromMenu(page, 'Water plants', 'Weekly')
   await expect(getTaskRow(page, 'Water plants').getByTitle('Repeats weekly')).toBeVisible()
+
   await getTaskRow(page, 'Water plants').click()
   await aside.getByRole('button', { name: 'Clear due date' }).click()
   await expect(getTaskRow(page, 'Water plants').getByTitle(/^Repeats /)).toHaveCount(0)
   await expect(aside.getByRole('button', { name: /^Repeat: / })).toBeDisabled()
   await expect(aside.getByRole('button', { name: /^Repeat: / })).toHaveText('Does not repeat')
+
   await getTaskRow(page, 'Water plants').click({ button: 'right' })
   await expect(page.getByRole('menuitem', { name: 'Set repeat' })).toBeDisabled()
   expect(backend.store.tasks[0]).toMatchObject({ due: null, repeat: null })

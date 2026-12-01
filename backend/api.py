@@ -23,6 +23,7 @@ def build_response(status: int, body: object) -> dict:
 
 def parse_json(event: dict) -> object:
     raw = event.get("body") or "{}"
+
     try:
         if event.get("isBase64Encoded"):
             raw = base64.b64decode(raw)
@@ -35,4 +36,5 @@ def parse_body(event: dict) -> dict:
     body = parse_json(event)
     if not isinstance(body, dict):
         raise ApiError(400, "Body must be an object")
+
     return body

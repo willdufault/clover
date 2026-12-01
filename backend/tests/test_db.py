@@ -28,6 +28,7 @@ def test_transaction_conflict_is_retried(mock_table: Table, monkeypatch: pytest.
         return real(TransactItems=TransactItems)
 
     monkeypatch.setattr(mock_table.meta.client, "transact_write_items", fail_once)
+
     db.transact([build_put(mock_table)])
     assert "Item" in mock_table.get_item(Key={"PK": "user-1", "SK": "LIST#a"})
 
@@ -40,6 +41,7 @@ def test_transaction_conflict_gives_up_with_409(mock_table: Table, monkeypatch: 
         raise build_cancelled_error("TransactionConflict")
 
     monkeypatch.setattr(mock_table.meta.client, "transact_write_items", always_fail)
+
     with pytest.raises(ApiError) as e:
         db.transact([build_put(mock_table)])
     assert (e.value.status, e.value.message) == (409, "Concurrent update")
@@ -57,6 +59,7 @@ def test_transaction_other_error_is_raised_without_retry(mock_table: Table, monk
         raise build_cancelled_error("ValidationError")
 
     monkeypatch.setattr(mock_table.meta.client, "transact_write_items", always_fail)
+
     with pytest.raises(ClientError):
         db.transact([build_put(mock_table)])
     assert sleeps == []

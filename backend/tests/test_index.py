@@ -27,9 +27,11 @@ def test_cannot_modify_other_users_data(call: Callable) -> None:
     task = call("POST /tasks", {"title": "T", "listId": task_list["id"], "order": 0}, user="a")[1]["tasks"][0]
     step = call("POST /steps", {"title": "S", "taskId": task["id"], "order": 0}, user="a")[1]["steps"][0]
     before = call("GET /data", user="a")
+
     for kind, item, field in [("lists", task_list, "name"), ("tasks", task, "title"), ("steps", step, "title")]:
         assert call(f"PATCH /{kind}", [{"id": item["id"], field: "X"}], user="b")[0] == 404
         assert call(f"DELETE /{kind}", {"ids": [item["id"]]}, user="b") == (200, build_changes())
+
     assert call("GET /data", user="a") == before
 
 
@@ -53,6 +55,7 @@ def test_first_write_after_stale_read_retries(
         return real(TransactItems=TransactItems)
 
     monkeypatch.setattr(mock_table.meta.client, "transact_write_items", count_transact)
+
     assert call("POST /lists", {"name": "B", "order": 0})[0] == 201
     assert len(call("GET /data")[1]["lists"]) == 2
     assert get_meta_version(mock_table) == 2
@@ -73,6 +76,7 @@ def test_exhausted_stale_retries_is_409(call: Callable, mock_table: Table, monke
         return real(TransactItems=TransactItems)
 
     monkeypatch.setattr(mock_table.meta.client, "transact_write_items", count_transact)
+
     assert call("POST /lists", {"name": "B", "order": 0}) == (409, {"error": "Concurrent update"})
     assert len(attempts) == 3
     assert sleeps == list(range(index.STALE_RETRIES))

@@ -19,10 +19,12 @@ def compute_due_chain(repeat: str, due: str, today: str, count: int) -> list:
     derived = recurrence.derive_repeat_fields(date.fromisoformat(due))
     results = []
     current, now = date.fromisoformat(due), date.fromisoformat(today)
+
     for _ in range(count):
         current = recurrence.compute_next_due(current, now, repeat, derived["repeatDay"], derived["repeatEndOfMonth"])
         results.append(current.isoformat())
         now = current
+
     return results
 
 
@@ -34,6 +36,7 @@ def test_next_due_matches_shared_cases(case: dict) -> None:
 @given(dates)
 def test_repeat_fields_end_of_month_only_on_last_day(day: date) -> None:
     derived = recurrence.derive_repeat_fields(day)
+
     assert derived["repeatDay"] == day.day
     assert derived["repeatEndOfMonth"] == ((day + timedelta(days=1)).month != day.month)
 
@@ -43,8 +46,10 @@ def test_next_due_properties(due: date, today: date, repeat: str, reference_date
     derived = recurrence.derive_repeat_fields(reference_date)
     repeat_day, is_end_of_month = derived["repeatDay"], derived["repeatEndOfMonth"]
     result = recurrence.compute_next_due(due, today, repeat, repeat_day, is_end_of_month)
+
     assert result > today
     assert result > due
+
     latest = max(today, due)
     if repeat == "daily":
         assert result <= latest + timedelta(days=1)
@@ -68,7 +73,9 @@ def test_done_advances_recurring_task(call: Callable) -> None:
     ]
     other = create_item(call, "POST /tasks", {"title": "O", "order": 0})
     other_step = create_item(call, "POST /steps", {"title": "C", "taskId": other["id"], "stage": "done", "order": 0})
+
     status, updated = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-02-10"})
+
     assert (task["repeatDay"], task["repeatEndOfMonth"]) == (31, True)
     assert (status, updated) == (
         200,
@@ -86,14 +93,17 @@ def test_done_advances_recurring_task(call: Callable) -> None:
 
 def test_clamped_month_returns_to_repeat_day(call: Callable) -> None:
     task = create_recurring_task(call, "monthly", "2027-01-30")
+
     first = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-01-30"})[1]["tasks"][0]
     second = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-02-28"})[1]["tasks"][0]
+
     assert (first["due"], second["due"]) == ("2027-02-28", "2027-03-30")
 
 
 def test_done_on_non_recurring_task_is_unchanged(call: Callable) -> None:
     task = create_item(call, "POST /tasks", {"title": "T", "due": "2026-11-23", "order": 0})
     step = create_item(call, "POST /steps", {"title": "S", "taskId": task["id"], "stage": "done", "order": 0})
+
     assert call("PATCH /tasks", [{"id": task["id"], "stage": "done"}]) == (
         200,
         build_changes(tasks=[{**task, "stage": "done"}]),
@@ -110,8 +120,10 @@ def test_cancelled_does_not_advance(call: Callable) -> None:
 def test_repeat_requires_due(call: Callable) -> None:
     task = create_item(call, "POST /tasks", {"title": "T", "order": 0})
     error = (400, {"error": "Repeat requires a due date"})
+
     assert call("PATCH /tasks", [{"id": task["id"], "repeat": "daily"}]) == error
     assert call("POST /tasks", {"title": "T", "repeat": "daily", "order": 0}) == error
+
     recurring_task = create_recurring_task(call)
     assert call("PATCH /tasks", [{"id": recurring_task["id"], "due": None, "repeat": "daily"}]) == error
 
@@ -125,6 +137,7 @@ def test_clearing_due_clears_repeat(call: Callable) -> None:
 def test_clearing_repeat_clears_repeat_fields(call: Callable) -> None:
     task = create_recurring_task(call)
     cleared = {"repeat": None, "repeatDay": None, "repeatEndOfMonth": None}
+
     assert call("PATCH /tasks", [{"id": task["id"], "repeat": None}]) == (
         200,
         build_changes(tasks=[{**task, **cleared}]),
@@ -137,6 +150,7 @@ def test_setting_due_rederives_repeat_fields(call: Callable) -> None:
     assert call("PATCH /tasks", [{"id": task["id"], "due": "2027-04-30"}])[1] == build_changes(
         tasks=[{**task, "due": "2027-04-30", "repeatDay": 30, "repeatEndOfMonth": True}]
     )
+
     plain = create_item(call, "POST /tasks", {"title": "P", "due": "2027-02-28", "order": 0})
     assert call("PATCH /tasks", [{"id": plain["id"], "repeat": "monthly"}])[1] == build_changes(
         tasks=[{**plain, "repeat": "monthly", "repeatDay": 28, "repeatEndOfMonth": True}]
@@ -168,6 +182,7 @@ def test_bulk_done_mixed_tasks(call: Callable) -> None:
     daily = create_recurring_task(call, "daily", "2026-11-23")
     weekly = create_recurring_task(call, "weekly", "2026-11-23")
     plain = create_item(call, "POST /tasks", {"title": "P", "due": "2026-11-23", "order": 0})
+
     body = [{"id": t["id"], "stage": "done"} for t in (daily, weekly, plain)]
     assert call("PATCH /tasks", body, query=TODAY_QUERY) == (
         200,
@@ -188,7 +203,9 @@ def test_bulk_done_reopens_all_steps(call: Callable) -> None:
         for task in tasks
         for i in range(10)
     ]
+
     body = [{"id": t["id"], "stage": "done"} for t in tasks]
     reopened = [{**step, "stage": "open"} for step in steps]
+
     assert call("PATCH /tasks", body, query=TODAY_QUERY)[1]["steps"] == reopened
     assert call("GET /data")[1]["steps"] == reopened

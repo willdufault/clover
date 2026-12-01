@@ -30,12 +30,14 @@ test('dragging a task onto the last sidebar list moves it, and onto Today adds i
   await drag(page, main.getByText('Eggs', { exact: true }), nav.getByText('Today', { exact: true }))
   await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g2')?.addedToToday).toBe(true)
   await expect(main.locator('[data-kind="task"]', { hasText: 'Eggs' }).getByTitle('In Today')).toBeVisible()
+
   await waitForDropAnimation(page)
   const patches: string[] = []
   page.on('request', (request) => request.method() === 'PATCH' && patches.push(request.url()))
   await drag(page, main.getByText('Eggs', { exact: true }), nav.getByText('Today', { exact: true }))
   await waitForDropAnimation(page)
   expect(patches).toEqual([])
+
   await page.screenshot({ path: 'test-results/drag-task.png' })
   expect(errors).toEqual([])
 })
@@ -53,6 +55,7 @@ test('dragging a task into a full list shows the limit error and keeps it in pla
   await expect(page.getByRole('alert')).toContainText('List is full')
   expect(backend.store.tasks.find((t) => t.id === 'g1')?.listId).toBe('groceries')
   await expect(page.locator('main [data-kind="task"]', { hasText: 'Milk' })).toBeVisible()
+
   await waitForDropAnimation(page)
   await page.screenshot({ path: 'test-results/limit-banner.png' })
   expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([])
@@ -95,21 +98,25 @@ const dragAndCheck = async (page: Page, rows: Locator, row: Locator, to: Locator
   const start = await grab(page, row)
   await page.mouse.move(start.x, start.y + 10)
   await expect(row).toBeHidden()
+
   const settled = await getBoxes(rows)
   await glide(page, start, to, side === 'below' ? 0.75 : 0.25)
   await expect(getDragOverlay(page)).toHaveCount(1)
+
   const overlay = await getBox(getDragOverlay(page))
   expect(overlay.width).toBeCloseTo(before.width, 0)
   expect(overlay.height).toBeCloseTo(before.height, 0)
   await expect(getDragOverlay(page)).toHaveText(text)
   await expect(row).toBeHidden()
   expect(await getBoxes(rows)).toEqual(settled)
+
   const sides = await getDropLineSides(rows)
   expect(sides.filter(Boolean)).toEqual(side ? [side] : [])
   if (side) expect(await getDropLineSide(to)).toBe(side)
   await page.mouse.up()
   await waitForDropAnimation(page)
   await expect(getDragOverlay(page)).toHaveCount(0)
+
   if (!side) return
   const texts = await rows.allTextContents()
   expect(texts.indexOf(text)).toBe(texts.indexOf(targetText ?? '') + (side === 'below' ? 1 : -1))
@@ -145,6 +152,7 @@ test('dropping a task back in its gap keeps the order and the hovered half picks
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(5)
+
   const before = await rows.allTextContents()
   const start = await grab(page, rows.nth(2))
   await page.mouse.move(start.x, start.y + 10)
@@ -152,6 +160,7 @@ test('dropping a task back in its gap keeps the order and the hovered half picks
     await glide(page, start, rows.nth(index), at)
     await expect.poll(() => getDropLineSides(rows)).toEqual(before.map((_, i) => (i === index ? side : null)))
   }
+
   await hover(4, 0.25, 'above')
   await hover(4, 0.75, 'below')
   await hover(1, 0.75, 'below')
@@ -170,6 +179,7 @@ test('a slow drag keeps the drop line at the gap under the pointer', async ({ pa
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(7)
+
   const start = await grab(page, rows.nth(2))
   await page.mouse.move(start.x, start.y - 6)
   await sweep(rows, start, (to) => page.mouse.move(to.x, to.y))
@@ -202,6 +212,7 @@ test('new tasks show first and a dragged order sticks', async ({ page }) => {
   await getNavRow(page, 'Work').click()
   await getNavRow(page, 'Groceries').click()
   await expect.poll(() => getTitles(rows)).toEqual(['Eggs', 'Milk', 'Bread'])
+
   await getNavRow(page, 'All').click()
   const all = await getTitles(rows)
   expect(all.filter((t) => ['Eggs', 'Milk', 'Bread'].includes(t))).toEqual(['Eggs', 'Milk', 'Bread'])
@@ -231,6 +242,7 @@ test('a dragged list order survives a reload', async ({ page }) => {
 
   await dropOn(page, lists.first(), lists.last(), 0.75)
   await expect.poll(getNames).toEqual(['Work3', 'Home', 'Groceries2'])
+
   await page.reload()
   await expect.poll(getNames).toEqual(['Work3', 'Home', 'Groceries2'])
   await expect(page.locator('main').getByRole('heading', { name: 'Work' })).toBeVisible()
@@ -253,6 +265,7 @@ test('a dragged step order survives a reload', async ({ page }) => {
 
   await dropOn(page, steps.last(), steps.first(), 0.25)
   await expect.poll(() => getTexts(steps)).toEqual(['bbb', '2% lactose free', 'aaa'])
+
   await page.reload()
   await milk.click()
   await expect.poll(() => getTexts(steps)).toEqual(['bbb', '2% lactose free', 'aaa'])
@@ -267,12 +280,15 @@ test('a task dragged to another list shows at its bottom', async ({ page }) => {
 
   await drag(page, rows.filter({ hasText: 'Milk' }), page.locator('nav').getByText('Work'))
   await expect(rows.filter({ hasText: 'Milk' })).toHaveCount(0)
+
   await waitForDropAnimation(page)
   await getNavRow(page, 'Work').click()
   await expect.poll(() => getTitles(rows)).toEqual(['Review PR', 'Update docs', 'Reply to emails', 'Milk'])
+
   await page.reload()
   await getNavRow(page, 'Work').click()
   await expect.poll(() => getTitles(rows)).toEqual(['Review PR', 'Update docs', 'Reply to emails', 'Milk'])
+
   await page.screenshot({ path: 'test-results/drag-to-list-bottom.png' })
   expect(errors).toEqual([])
 })
@@ -328,12 +344,15 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
 
   await selectBoth('Milk', 'Eggs')
   await expect(main.getByText('2 selected')).toBeVisible()
+
   const start = await grab(page, getRow('Milk'))
   await page.mouse.move(start.x, start.y + 10)
   await expect(getRow('Milk')).toBeHidden()
   await expect(getRow('Eggs')).toBeHidden()
+
   await page.mouse.move(start.x, start.y + 80)
   await expect(getDragOverlay(page)).toHaveCount(1)
+
   await page.screenshot({ path: 'test-results/drag-multi-overlay.png' })
   await glide(page, start, nav.getByText('Home'))
   await page.mouse.up()
@@ -359,6 +378,7 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
   await page.mouse.move(again.x, again.y + 10)
   await expect(getRow('Bread')).toBeHidden()
   await expect(getRow('Butter')).toBeHidden()
+
   await glide(page, again, nav.getByText('Today', { exact: true }))
   await page.mouse.up()
   await waitForDropAnimation(page)
@@ -370,6 +390,7 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
   const cancelled = await grab(page, getRow('Bread'))
   await page.mouse.move(cancelled.x, cancelled.y + 10)
   await expect(getRow('Butter')).toBeHidden()
+
   await page.keyboard.press('Escape')
   await page.mouse.up()
   await waitForDropAnimation(page)
@@ -393,6 +414,7 @@ test('dragging selected tasks within the list moves them together and the order 
     makeSeedTask('g4', 'Butter', 'groceries'),
     makeSeedTask('g5', 'Jam', 'groceries'),
   )
+
   await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
@@ -404,8 +426,10 @@ test('dragging selected tasks within the list moves them together and the order 
   const start = await grab(page, getRow('Eggs'))
   await page.mouse.move(start.x, start.y - 10)
   await expect(getRow('Butter')).toBeHidden()
+
   await glide(page, start, rows.first(), 0.25)
   expect((await getDropLineSides(rows)).filter(Boolean)).toEqual(['above'])
+
   await page.mouse.up()
   await expect.poll(() => getTitles(rows)).toEqual(['Butter', 'Eggs', 'Jam', 'Bread', 'Milk'])
   await waitForDropAnimation(page)
@@ -430,8 +454,10 @@ test('dragging a task in a smart list does not reorder but still moves it to a l
     await getNavRow(page, smartList).click()
     await expect(page.locator('main').getByRole('heading', { name: smartList })).toBeVisible()
     await expect(rows).toHaveCount(5)
+
     const before = await getTitles(rows)
     expect(await dragFirstToLast(page, rows)).toEqual([])
+
     await waitForDropAnimation(page)
     await expect.poll(() => getTitles(rows)).toEqual(before)
   }

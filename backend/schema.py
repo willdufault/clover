@@ -35,6 +35,7 @@ def check_ids(ids: object) -> list:
         and len(set(ids)) == len(ids)
     ):
         raise ApiError(400, f"IDs must be 1-{BATCH_MAX} unique strings")
+
     return ids
 
 
@@ -46,6 +47,7 @@ def parse_today(event: dict) -> date:
     today = (event.get("queryStringParameters") or {}).get("today")
     if today is None or not is_optional_date(today):
         raise ApiError(400, "Invalid today")
+
     return date.fromisoformat(today)
 
 
@@ -53,6 +55,7 @@ def parse_patches(event: dict, fields: dict) -> list:
     body = parse_json(event)
     if not isinstance(body, list) or not all(isinstance(p, dict) for p in body):
         raise ApiError(400, "Body must be an array of objects")
+
     check_ids([p.get("id") for p in body])
     return [(p["id"], validate(fields, {k: v for k, v in p.items() if k != "id"}, is_partial=True)) for p in body]
 
@@ -126,6 +129,7 @@ def validate(fields: dict, body: dict, is_partial: bool = False) -> dict:
     for name in body:
         if name not in fields:
             raise ApiError(400, f"Unknown field: {name}")
+
     data = {}
     for name, (check, default) in fields.items():
         if name in body:
@@ -136,4 +140,5 @@ def validate(fields: dict, body: dict, is_partial: bool = False) -> dict:
             if default is REQUIRED:
                 raise ApiError(400, f"Missing {name}")
             data[name] = default
+
     return data

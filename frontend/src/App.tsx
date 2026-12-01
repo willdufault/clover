@@ -56,9 +56,11 @@ const useStepSelection = (task: Task | undefined) => {
   const taskId = task?.id
   const [selection, setSelection] = useState({ taskId, ids: [] as string[] })
   if (selection.taskId !== taskId) setSelection({ taskId, ids: [] })
+
   const steps = task?.steps ?? []
   const ids = selection.ids.filter((id) => steps.some((step) => step.id === id))
   const select = (next: string[]) => setSelection({ taskId, ids: next })
+
   return [steps, ids, select] as const
 }
 
@@ -110,6 +112,7 @@ export default function App() {
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 10 } }),
   )
+
   const [lists, setLists] = useState<TaskList[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -197,6 +200,7 @@ export default function App() {
       if (hasStepSelection) return setSelectedStepIds([])
       setSelectedTaskIds([])
     }
+
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isDrawerOpen, setIsDrawerOpen, hasStepSelection, setSelectedStepIds])
@@ -258,6 +262,7 @@ export default function App() {
       [RowKind.Task]: menuTasks[0]?.title,
       [RowKind.Step]: menuSteps[0]?.title,
     }
+
     setContextMenu({
       x: event.clientX,
       y: event.clientY,
@@ -300,6 +305,7 @@ export default function App() {
 
   const getDropListId = (over: Over | null) => {
     if (!over || activeDrag?.kind !== RowKind.Task || activeDrag.isTouch) return null
+
     const id = String(over.id)
     return id === TODAY_LIST_ID || lists.some((list) => list.id === id) ? id : null
   }
@@ -318,6 +324,7 @@ export default function App() {
   const handleDragStart = ({ active, activatorEvent }: DragStartEvent) => {
     const drag = active.data.current as DragInfo
     const isTouch = activatorEvent.type === 'touchstart'
+
     setActiveDrag({ ...drag, isTouch })
     setDragIds(isTouch || drag.kind === RowKind.Step ? [String(active.id)] : getActionIds(drag.kind, String(active.id)))
   }
@@ -326,14 +333,17 @@ export default function App() {
     const { active, over } = event
     resetDragState()
     if (!over) return
+
     const targetListId = getDropListId(over)
     if (targetListId) {
       setSelectedTaskIds([])
       const ids = filterIdsToMove(tasks, dragIds, targetListId)
       if (ids.length === 0) return
+
       if (targetListId === TODAY_LIST_ID) return updateTasks(ids, { addedToToday: true })
       return runReportingErrors(() => patchTasks(buildMovePatches(tasks, ids, targetListId)))
     }
+
     const drop = applyDrop(
       { lists, tasks },
       {
@@ -346,8 +356,10 @@ export default function App() {
       },
     )
     if (!drop) return
+
     const patches = buildOrderPatches(drop.items)
     if (patches.length === 0) return
+
     const patchers = { [RowKind.List]: patchLists, [RowKind.Task]: patchTasks, [RowKind.Step]: patchSteps }
     runReportingErrors(() => patchers[drop.kind](patches))
   }

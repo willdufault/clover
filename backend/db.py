@@ -48,6 +48,7 @@ def get_by_ids(items: list, kind: str, ids: list) -> dict:
     found = {get_id(item): item for item in items if get_kind(item) == kind}
     if any(item_id not in found for item_id in ids):
         raise ApiError(404, f"{kind.capitalize()} not found")
+
     return {item_id: found[item_id] for item_id in ids}
 
 
@@ -97,10 +98,13 @@ def transact(writes: list) -> None:
                     if key["SK"] == "META":
                         raise StaleError() from e
                     raise ApiError(404, f"{get_kind(key).capitalize()} not found") from e
+
             if "TransactionConflict" not in reasons:
                 raise
+
             if attempt == TRANSACTION_RETRIES:
                 raise ApiError(409, "Concurrent update") from e
+
             sleep_backoff(attempt)
 
 
@@ -126,13 +130,16 @@ def build_update(user_id: str, kind: str, item_id: str, data: dict) -> dict:
 def update_atomic(user_id: str, kind: str, patches: list, items: list, extra_writes: Iterable = ()) -> list:
     found = get_by_ids(items, kind, [i for i, _ in patches])
     writes = list(extra_writes) + [build_update(user_id, kind, item_id, data) for item_id, data in patches if data]
+
     if writes:
         transact(writes)
+
     return [serialize_item({**found[i], **data}) for i, data in patches]
 
 
 def update_existing(user_id: str, kind: str, item_ids: list, data: dict) -> list:
     updated = []
+
     for item_id in item_ids:
         try:
             result = table.update_item(**build_update(user_id, kind, item_id, data)["Update"], ReturnValues="ALL_NEW")
@@ -141,6 +148,7 @@ def update_existing(user_id: str, kind: str, item_ids: list, data: dict) -> list
                 raise
         else:
             updated.append(serialize_item(result["Attributes"]))
+
     return updated
 
 
