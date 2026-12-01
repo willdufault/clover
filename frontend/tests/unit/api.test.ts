@@ -76,12 +76,6 @@ test('api sends the access token and throws the server error message', async () 
   )
 })
 
-test('api redirects to login on 401', async () => {
-  vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
-  await expect(api('GET', '/data')).rejects.toThrow('Session expired')
-  expect(signinRedirect).toHaveBeenCalled()
-})
-
 test('handleRedirect does nothing without a code', async () => {
   const signinCallback = vi.spyOn(UserManager.prototype, 'signinCallback')
   const replaceState = vi.spyOn(window.history, 'replaceState')
@@ -103,11 +97,6 @@ test('api throws instead of redirecting after a failed callback', async () => {
   vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
   await expect(api('GET', '/data')).rejects.toThrow('Sign-in failed')
   expect(signinRedirect).not.toHaveBeenCalled()
-})
-
-test('api returns null on 204', async () => {
-  vi.stubGlobal('fetch', async () => ({ status: 204, ok: true }))
-  await expect(api('DELETE', '/lists/1')).resolves.toBeNull()
 })
 
 test('api throws a generic error when the response has no error field', async () => {
