@@ -63,9 +63,7 @@ def create_recurring_task(call: Callable, repeat: str = "weekly", due: str = "20
 def test_done_advances_recurring_task(call: Callable) -> None:
     task = create_recurring_task(call, "monthly", "2026-10-31")
     done = create_item(call, "POST /steps", {"title": "A", "taskId": task["id"], "stage": "done", "order": 0})
-    cancelled = call("POST /steps", {"title": "B", "taskId": task["id"], "stage": "cancelled", "order": 1})[1]["steps"][
-        0
-    ]
+    cancelled = create_item(call, "POST /steps", {"title": "B", "taskId": task["id"], "stage": "cancelled", "order": 1})
 
     status, updated = call("PATCH /tasks", [{"id": task["id"], "stage": "done"}], query={"today": "2027-02-10"})
 
