@@ -35,23 +35,6 @@ def resolve_repeat(task: dict, data: dict) -> dict:
     return data
 
 
-def is_completing_occurrence(task: dict, data: dict) -> bool:
-    return data.get("stage") == "done" and bool({**task, **data}.get("repeat"))
-
-
-def advance_occurrence(task: dict, data: dict, today: date) -> dict:
-    merged = {**task, **data}
-    due = recurrence.compute_next_due(
-        date.fromisoformat(merged["due"]),
-        today,
-        merged["repeat"],
-        int(merged["repeatDay"]),
-        merged["repeatEndOfMonth"],
-    )
-
-    return {**data, "due": due.isoformat(), "stage": "open"}
-
-
 def build_changes(**groups: list) -> dict:
     return {"lists": [], "tasks": [], "steps": [], **groups}
 
@@ -123,8 +106,16 @@ def update_task(event: dict, user_id: str) -> dict:
     for task_id, data in patches:
         task = tasks[task_id]
         data = resolve_repeat(task, data)
-        if is_completing_occurrence(task, data):
-            data = advance_occurrence(task, data, schema.parse_today(event))
+        merged = {**task, **data}
+        if data.get("stage") == "done" and merged.get("repeat"):
+            due = recurrence.compute_next_due(
+                date.fromisoformat(merged["due"]),
+                schema.parse_today(event),
+                merged["repeat"],
+                int(merged["repeatDay"]),
+                merged["repeatEndOfMonth"],
+            )
+            data = {**data, "due": due.isoformat(), "stage": "open"}
             reset_task_ids.add(task_id)
         resolved.append((task_id, data))
 

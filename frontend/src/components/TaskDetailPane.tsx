@@ -63,8 +63,8 @@ function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPa
 
   return (
     <div className={PROPERTY_ROW_CLASS + ' relative has-focus-visible:outline-2 has-focus-visible:outline-clover'}>
-      <span className={ICON_SLOT_CLASS + ' ' + dueLabel.color}>
-        <FontAwesomeIcon icon={dueLabel.icon} title={due ? dueLabel.text : undefined} />
+      <span title={due ? dueLabel.text : undefined} className={ICON_SLOT_CLASS + ' ' + dueLabel.color}>
+        <FontAwesomeIcon icon={dueLabel.icon} />
       </span>
       <span className={'flex-1 ' + dueDisplay.color}>{dueDisplay.text}</span>
       <input

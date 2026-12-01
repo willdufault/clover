@@ -25,7 +25,9 @@ const renderMetaItems = (task: Task) => {
     const dueLabel = getDueLabel(task.due)
     items.push(
       <span key="due" className={'flex items-center gap-icon' + (isOverdue(task.due) ? ' text-rosehip' : '')}>
-        <FontAwesomeIcon icon={dueLabel.icon} title={dueLabel.text} className={dueLabel.color} />
+        <span title={dueLabel.text} className="flex">
+          <FontAwesomeIcon icon={dueLabel.icon} className={dueLabel.color} />
+        </span>
         {formatDueDate(task.due)}
         {task.repeat && (
           <span title={describeRepeat(task.repeat)} className="flex">

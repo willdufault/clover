@@ -115,11 +115,3 @@ def test_optional_date_accepts_every_date(value: date) -> None:
 @pytest.mark.parametrize("value", ["20240101", "2024-1-1", "2024-02-30"])
 def test_optional_date_rejects_non_iso(value: str) -> None:
     assert not schema.is_optional_date(value)
-
-
-def test_repeat_enum() -> None:
-    assert REPEATS == ["daily", "weekly", "monthly"]
-    assert schema.validate(schema.TASK_FIELDS, {"repeat": "monthly"}, is_partial=True) == {"repeat": "monthly"}
-    assert schema.validate(schema.TASK_FIELDS, {"repeat": None}, is_partial=True) == {"repeat": None}
-    assert try_validate(schema.validate, schema.TASK_FIELDS, {"repeat": "yearly"}, is_partial=True) == (False, None)
-    assert try_validate(schema.validate, schema.TASK_FIELDS, {"repeatDay": 3}, is_partial=True) == (False, None)

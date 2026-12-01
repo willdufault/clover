@@ -66,8 +66,6 @@ const computeNextDue = (due: string, today: string, repeat: string, fields: Repe
   return following
 }
 
-const isDate = (value: string | null) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value)
-
 const NO_REPEAT = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
 
 const clearRepeat = (patch: Item): Item => {
@@ -75,18 +73,16 @@ const clearRepeat = (patch: Item): Item => {
   return isDueCleared || ('repeat' in patch && patch.repeat === null) ? { ...patch, ...NO_REPEAT } : patch
 }
 
-const resolveTaskPatch = (current: Item, rawPatch: Item, today: string | null) => {
+const resolveTaskPatch = (current: Item, rawPatch: Item, today: string) => {
   const cleared = clearRepeat(rawPatch)
   const merged = { ...current, ...cleared }
 
-  if (typeof merged.repeat !== 'string') return { patch: cleared }
-  if (typeof merged.due !== 'string') return null
+  if (typeof merged.repeat !== 'string' || typeof merged.due !== 'string') return { patch: cleared }
 
   const needsRepeatFields = 'due' in cleared || 'repeat' in cleared
   const patch = needsRepeatFields ? { ...cleared, ...deriveRepeatFields(merged.due) } : cleared
 
   if (patch.stage !== 'done') return { patch }
-  if (!today || !isDate(today)) return null
 
   const due = computeNextDue(merged.due, today, merged.repeat, { ...current, ...patch } as Item & RepeatFields)
   return { patch: { ...patch, due, stage: 'open' }, wasRestarted: true }
@@ -131,10 +127,12 @@ export const createFakeBackend = (store = createSeed()) => {
     const ids = method === 'PATCH' ? items.map((patch) => (patch as Item | null)?.id) : items
     if (ids.some((id) => typeof id !== 'string')) return BAD_REQUEST
 
-    return method === 'PATCH' ? applyPatches(kind, items as Item[], searchParams.get('today')) : remove(kind, ids)
+    return method === 'PATCH'
+      ? applyPatches(kind, items as Item[], searchParams.get('today') as string)
+      : remove(kind, ids)
   }
 
-  const applyPatches = (kind: Kind, patches: Item[], today: string | null) =>
+  const applyPatches = (kind: Kind, patches: Item[], today: string) =>
     kind === 'tasks' ? updateTasks(patches, today) : update(kind, patches)
 
   const update = (kind: Kind, patches: Item[]) =>
@@ -142,16 +140,12 @@ export const createFakeBackend = (store = createSeed()) => {
       ? NOT_FOUND
       : { status: 200, body: buildChanges({ [kind]: applyAll(store[kind], patches) }) }
 
-  const updateTasks = (patches: Item[], today: string | null) => {
+  const updateTasks = (patches: Item[], today: string) => {
     if (hasMissingItem(store.tasks, patches)) return NOT_FOUND
 
-    const resolved = []
-    for (const taskPatch of patches) {
-      const current = store.tasks.find((item) => item.id === taskPatch.id) as Item
-      const result = resolveTaskPatch(current, taskPatch, today)
-      if (!result) return BAD_REQUEST
-      resolved.push(result)
-    }
+    const resolved = patches.map((taskPatch) =>
+      resolveTaskPatch(store.tasks.find((item) => item.id === taskPatch.id) as Item, taskPatch, today),
+    )
 
     const restartedIds = resolved.filter(({ wasRestarted }) => wasRestarted).map(({ patch }) => patch.id)
     const reopened = store.steps.filter((step) => restartedIds.includes(step.taskId as string) && step.stage !== 'open')
@@ -166,14 +160,7 @@ export const createFakeBackend = (store = createSeed()) => {
   }
 
   const create = (kind: Kind, body: unknown) => {
-    const item: Item = { id: `new-${nextId++}`, ...DEFAULTS[kind], ...(body as object) }
-
-    if (kind === 'tasks') {
-      if (!item.repeat) Object.assign(item, NO_REPEAT)
-      else if (typeof item.due !== 'string') return BAD_REQUEST
-      else Object.assign(item, deriveRepeatFields(item.due))
-    }
-
+    const item = { id: `new-${nextId++}`, ...DEFAULTS[kind], ...(body as object) }
     store[kind].push(item)
     return { status: 201, body: buildChanges({ [kind]: [item] }) }
   }

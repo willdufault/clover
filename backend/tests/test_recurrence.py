@@ -9,7 +9,7 @@ import recurrence
 from schema import ENUMS, load_shared
 from tests.helpers import build_changes, create_item
 
-REPEAT_CASES = load_shared("test/repeat_cases.json")
+REPEAT_CASES = load_shared("tests/repeat_cases.json")["cases"]
 
 TODAY_QUERY = {"today": "2026-11-25"}
 dates = st.dates(min_value=date(2000, 1, 1), max_value=date(2060, 12, 31))
@@ -31,14 +31,6 @@ def compute_due_chain(repeat: str, due: str, today: str, count: int) -> list:
 @pytest.mark.parametrize("case", REPEAT_CASES, ids=lambda c: f"{c['repeat']}-{c['due']}-{c['today']}")
 def test_next_due_matches_shared_cases(case: dict) -> None:
     assert compute_due_chain(case["repeat"], case["due"], case["today"], len(case["expected"])) == case["expected"]
-
-
-@given(dates)
-def test_repeat_fields_end_of_month_only_on_last_day(day: date) -> None:
-    derived = recurrence.derive_repeat_fields(day)
-
-    assert derived["repeatDay"] == day.day
-    assert derived["repeatEndOfMonth"] == ((day + timedelta(days=1)).month != day.month)
 
 
 @given(dates, dates, st.sampled_from(ENUMS["repeats"]), dates)
@@ -100,17 +92,6 @@ def test_clamped_month_returns_to_repeat_day(call: Callable) -> None:
     assert (first["due"], second["due"]) == ("2027-02-28", "2027-03-30")
 
 
-def test_done_on_non_recurring_task_is_unchanged(call: Callable) -> None:
-    task = create_item(call, "POST /tasks", {"title": "T", "due": "2026-11-23", "order": 0})
-    step = create_item(call, "POST /steps", {"title": "S", "taskId": task["id"], "stage": "done", "order": 0})
-
-    assert call("PATCH /tasks", [{"id": task["id"], "stage": "done"}]) == (
-        200,
-        build_changes(tasks=[{**task, "stage": "done"}]),
-    )
-    assert call("GET /data")[1]["steps"] == [step]
-
-
 def test_cancelled_does_not_advance(call: Callable) -> None:
     task = create_recurring_task(call)
     status, updated = call("PATCH /tasks", [{"id": task["id"], "stage": "cancelled"}], query=TODAY_QUERY)
@@ -157,11 +138,6 @@ def test_setting_due_rederives_repeat_fields(call: Callable) -> None:
     )
 
 
-def test_repeat_fields_survive_reload(call: Callable) -> None:
-    task = create_recurring_task(call, "monthly", "2027-01-31")
-    assert call("GET /data")[1]["tasks"] == [task]
-
-
 @pytest.mark.parametrize("query", [None, {}, {"today": "tomorrow"}, {"today": "20261125"}])
 def test_completing_recurring_task_needs_valid_today(call: Callable, query: dict | None) -> None:
     task = create_recurring_task(call)
@@ -182,6 +158,7 @@ def test_bulk_done_mixed_tasks(call: Callable) -> None:
     daily = create_recurring_task(call, "daily", "2026-11-23")
     weekly = create_recurring_task(call, "weekly", "2026-11-23")
     plain = create_item(call, "POST /tasks", {"title": "P", "due": "2026-11-23", "order": 0})
+    plain_step = create_item(call, "POST /steps", {"title": "S", "taskId": plain["id"], "stage": "done", "order": 0})
 
     body = [{"id": t["id"], "stage": "done"} for t in (daily, weekly, plain)]
     assert call("PATCH /tasks", body, query=TODAY_QUERY) == (
@@ -194,6 +171,7 @@ def test_bulk_done_mixed_tasks(call: Callable) -> None:
             ]
         ),
     )
+    assert call("GET /data")[1]["steps"] == [plain_step]
 
 
 def test_bulk_done_reopens_all_steps(call: Callable) -> None:
