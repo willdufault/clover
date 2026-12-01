@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowDownWideShort, faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { SortCriteria } from '../sort'
@@ -23,11 +23,13 @@ export function SortMenu({
   onSort: (criteria: SortCriteria | null) => void
 }) {
   const [anchor, setAnchor] = useState<Anchor | null>(null)
+  const sortButtonRef = useRef<HTMLButtonElement>(null)
   const close = () => setAnchor(null)
   const label = OPTIONS.find(([key]) => key === sort)?.[1]
   return (
     <div className="-mr-2 flex items-center">
       <button
+        ref={sortButtonRef}
         aria-label={label ? `Sort: ${label}` : 'Sort'}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
@@ -43,7 +45,10 @@ export function SortMenu({
       {label && (
         <button
           aria-label={`Clear sort: ${label}`}
-          onClick={() => onSort(null)}
+          onClick={() => {
+            onSort(null)
+            sortButtonRef.current?.focus()
+          }}
           className={ICON_BUTTON_CLASS + ' text-sm text-moss/80'}
         >
           <FontAwesomeIcon icon={faXmark} />

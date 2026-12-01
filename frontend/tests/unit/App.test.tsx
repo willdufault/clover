@@ -654,6 +654,7 @@ test('sorting by stage sinks done tasks', async () => {
   expect(tasks().at(-1)).toBe('Milk')
   await user.click(screen.getByRole('button', { name: 'Clear sort: Stage' }))
   expect(tasks()).toEqual(before)
+  expect(screen.getByRole('button', { name: 'Sort' })).toHaveFocus()
 })
 
 test('the due submenu picks a date and removes it', async () => {
