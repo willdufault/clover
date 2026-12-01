@@ -41,6 +41,13 @@ def parse_ids(event: dict) -> list:
     return check_ids(parse_body(event).get("ids"))
 
 
+def parse_today(event: dict) -> date:
+    today = (event.get("queryStringParameters") or {}).get("today")
+    if today is None or not optional_date(today):
+        raise ApiError(400, "Invalid today")
+    return date.fromisoformat(today)
+
+
 def parse_patches(event: dict, fields: dict) -> list:
     body = parse_json(event)
     if not isinstance(body, list) or not all(isinstance(p, dict) for p in body):
@@ -56,7 +63,7 @@ def text(max_len: int) -> Callable:
     return lambda v: isinstance(v, str) and v.strip() != "" and len(v) <= max_len
 
 
-def one_of(*options: str) -> Callable:
+def one_of(*options: str | None) -> Callable:
     return lambda v: v in options
 
 
@@ -91,6 +98,7 @@ TASK_FIELDS = {
     "title": (text(TITLE_MAX), REQUIRED),
     "stage": (one_of(*ENUMS["stages"]), "open"),
     "due": (optional_date, None),
+    "repeat": (one_of(None, *ENUMS["repeats"]), None),
     "priority": (one_of(*ENUMS["priorities"]), "medium"),
     "addedToToday": (is_bool, False),
     "listId": (optional_str, None),

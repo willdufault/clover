@@ -33,10 +33,13 @@ def mock_table(monkeypatch: pytest.MonkeyPatch) -> Iterator[Table]:
 
 @pytest.fixture
 def call(mock_table: Table) -> Callable:
-    def call(route_key: str, body: object = None, user: str = "user-1", raw: str | None = None) -> tuple:
+    def call(
+        route_key: str, body: object = None, user: str = "user-1", raw: str | None = None, query: dict | None = None
+    ) -> tuple:
         event = {
             "routeKey": route_key,
             "requestContext": {"authorizer": {"jwt": {"claims": {"sub": user}}}},
+            "queryStringParameters": query,
         }
         if body is not None:
             event["body"] = json.dumps(body)

@@ -15,6 +15,7 @@ import {
 } from '@dnd-kit/core'
 import { getEventCoordinates } from '@dnd-kit/utilities'
 import { api } from './api'
+import { today } from './dates'
 import { applyDrop, idsToMove, movedToList, orderPatches } from './drop'
 import { hasModifier, nextSelection } from './selection'
 import { byOrder, nextOrder, sortTasks, type SortCriteria } from './sort'
@@ -77,6 +78,13 @@ const DragStack = ({ stacked, children }: { stacked: boolean; children: React.Re
 const isReorderable = (list: TaskList | undefined, sort: SortCriteria | null) => !!list && !sort
 
 const toggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
+
+const reopenStepsOfCompletedRecurringTasks = (tasks: Task[], patches: (TaskPatch & { id: string })[]) =>
+  tasks.map((task) =>
+    task.repeat && patches.some((patch) => patch.id === task.id && patch.stage === 'done')
+      ? { ...task, steps: task.steps.map((step) => ({ ...step, stage: 'open' })) }
+      : task,
+  )
 
 const mergeById = <T extends { id: string }>(items: T[], updated: (Partial<T> & { id: string })[]) =>
   items.map((item) => ({ ...item, ...updated.find((other) => other.id === item.id) }))
@@ -169,8 +177,8 @@ export default function App() {
   }
 
   const patchTasks = async (patches: (TaskPatch & { id: string })[]) => {
-    const updated = await api<Omit<Task, 'steps'>[]>('PATCH', '/tasks', patches)
-    setTasks((prev) => byOrder(mergeById(prev, updated)))
+    const updated = await api<Omit<Task, 'steps'>[]>('PATCH', `/tasks?today=${today()}`, patches)
+    setTasks((prev) => byOrder(mergeById(reopenStepsOfCompletedRecurringTasks(prev, patches), updated)))
   }
 
   const patchLists = async (patches: Partial<TaskList>[]) => {
@@ -247,10 +255,12 @@ export default function App() {
       title: ids.length > 1 ? `${ids.length} ${kind}s` : names[kind],
       moveTargets: lists.filter((list) => !menuTasks.every((task) => task.listId === list.id)),
       anyHasDue: menuTasks.some((task) => task.due),
+      allHaveDue: menuTasks.every((task) => task.due),
       allInToday: menuTasks.every((task) => task.addedToToday),
       stage: shared((kind === RowKind.Step ? menuSteps : menuTasks).map((item) => item.stage)),
       priority: shared(menuTasks.map((task) => task.priority)),
       due: shared(menuTasks.map((task) => task.due)),
+      repeat: shared(menuTasks.map((task) => task.repeat)),
     })
   }
 

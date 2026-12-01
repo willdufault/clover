@@ -15,10 +15,13 @@ def test_create_defaults(call: Callable) -> None:
         "title": "T",
         "stage": "open",
         "due": None,
+        "repeat": None,
         "priority": "medium",
         "addedToToday": False,
         "listId": None,
         "order": 0,
+        "repeatDay": None,
+        "repeatEndOfMonth": None,
     }
 
 
@@ -28,6 +31,7 @@ def test_create_all_fields(call: Callable) -> None:
         "title": "T",
         "stage": "waiting",
         "due": "2026-12-01",
+        "repeat": "weekly",
         "priority": "high",
         "addedToToday": True,
         "listId": lst["id"],
@@ -35,7 +39,7 @@ def test_create_all_fields(call: Callable) -> None:
     }
     status, task = call("POST /tasks", body)
     assert status == 201
-    assert task == {"id": task["id"], **body}
+    assert task == {"id": task["id"], **body, "repeatDay": 1, "repeatEndOfMonth": False}
 
 
 def test_create_validation(call: Callable) -> None:

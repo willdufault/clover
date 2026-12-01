@@ -1,4 +1,5 @@
 {
   "stages": ["open", "inProgress", "waiting", "done", "cancelled"],
-  "priorities": ["high", "medium", "low"]
+  "priorities": ["high", "medium", "low"],
+  "repeats": ["daily", "weekly", "monthly"]
 }

@@ -12,12 +12,13 @@ field_sets = st.sampled_from([schema.LIST_FIELDS, schema.TASK_FIELDS, schema.STE
 field_names = sorted({*schema.LIST_FIELDS, *schema.TASK_FIELDS, *schema.STEP_FIELDS})
 STAGES = schema.ENUMS["stages"]
 PRIORITIES = schema.ENUMS["priorities"]
+REPEATS = schema.ENUMS["repeats"]
 field_values = st.one_of(
     st.text(),
     st.booleans(),
     st.none(),
     st.dates().map(date.isoformat),
-    st.sampled_from(STAGES + PRIORITIES),
+    st.sampled_from(STAGES + PRIORITIES + REPEATS),
     st.integers(),
     json_values,
 )
@@ -34,6 +35,7 @@ checks = {
     "title": lambda v: isinstance(v, str) and v.strip() != "" and len(v) <= schema.TITLE_MAX,
     "stage": lambda v: v in STAGES,
     "priority": lambda v: v in PRIORITIES,
+    "repeat": lambda v: v is None or v in REPEATS,
     "due": lambda v: v is None or date.fromisoformat(v).isoformat() == v,
     "addedToToday": lambda v: isinstance(v, bool),
     "listId": lambda v: v is None or isinstance(v, str),
@@ -109,3 +111,11 @@ def test_optional_date_accepts_every_date(value: date) -> None:
 @pytest.mark.parametrize("value", ["20240101", "2024-1-1", "2024-02-30"])
 def test_optional_date_rejects_non_iso(value: str) -> None:
     assert not schema.optional_date(value)
+
+
+def test_repeat_enum() -> None:
+    assert REPEATS == ["daily", "weekly", "monthly"]
+    assert schema.validate(schema.TASK_FIELDS, {"repeat": "monthly"}, partial=True) == {"repeat": "monthly"}
+    assert schema.validate(schema.TASK_FIELDS, {"repeat": None}, partial=True) == {"repeat": None}
+    assert outcome(schema.validate, schema.TASK_FIELDS, {"repeat": "yearly"}, partial=True) == (False, None)
+    assert outcome(schema.validate, schema.TASK_FIELDS, {"repeatDay": 3}, partial=True) == (False, None)

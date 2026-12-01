@@ -1,5 +1,8 @@
+from datetime import date
+
 import api
 import db
+import recurrence
 import schema
 
 
@@ -12,6 +15,38 @@ def check_parent(items: list, parent_kind: str, parent_id: str, child_field: str
     db.by_id(items, parent_kind, [parent_id])
     if sum(i.get(child_field) == parent_id for i in items) >= limit:
         raise api.ApiError(409, f"{parent_kind.capitalize()} is full")
+
+
+def resolve_repeat(task: dict, data: dict) -> dict:
+    if "due" in data and data["due"] is None and "repeat" not in data:
+        data = {**data, "repeat": None}
+    if "repeat" in data and data["repeat"] is None:
+        return {**data, "repeatDay": None, "repeatEndOfMonth": None}
+
+    merged = {**task, **data}
+    if not merged.get("repeat"):
+        return data
+    if merged["due"] is None:
+        raise api.ApiError(400, "Repeat requires a due date")
+    if "due" in data or "repeat" in data:
+        data = {**data, **recurrence.repeat_anchor(date.fromisoformat(merged["due"]))}
+    return data
+
+
+def completes_occurrence(task: dict, data: dict) -> bool:
+    return data.get("stage") == "done" and bool({**task, **data}.get("repeat"))
+
+
+def next_occurrence(task: dict, data: dict, today: date) -> dict:
+    merged = {**task, **data}
+    due = recurrence.next_due(
+        date.fromisoformat(merged["due"]),
+        today,
+        merged["repeat"],
+        int(merged["repeatDay"]),
+        merged["repeatEndOfMonth"],
+    )
+    return {**data, "due": due.isoformat(), "stage": "open"}
 
 
 def get_data(event: dict, user_id: str) -> dict:
@@ -48,7 +83,7 @@ def delete_list(event: dict, user_id: str) -> dict:
 
 
 def create_task(event: dict, user_id: str) -> dict:
-    data = schema.validate(schema.TASK_FIELDS, api.parse_body(event))
+    data = resolve_repeat({}, schema.validate(schema.TASK_FIELDS, api.parse_body(event)))
     items = db.load_all(user_id)
     check_user_limit(items, "TASK")
     if data["listId"] is not None:
@@ -59,10 +94,19 @@ def create_task(event: dict, user_id: str) -> dict:
 def update_task(event: dict, user_id: str) -> dict:
     patches = schema.parse_patches(event, schema.TASK_FIELDS)
     items = db.load_all(user_id)
-    db.by_id(items, "TASK", [i for i, _ in patches])
+    tasks = db.by_id(items, "TASK", [i for i, _ in patches])
+    resolved = []
+    reset_task_ids = set()
+    for task_id, data in patches:
+        task = tasks[task_id]
+        data = resolve_repeat(task, data)
+        if completes_occurrence(task, data):
+            data = next_occurrence(task, data, schema.parse_today(event))
+            reset_task_ids.add(task_id)
+        resolved.append((task_id, data))
     list_of = {db.id_of(i): i["listId"] for i in items if db.kind_of(i) == "TASK"}
     targets = set()
-    for task_id, data in patches:
+    for task_id, data in resolved:
         list_id = data.get("listId", list_of[task_id])
         if list_id != list_of[task_id]:
             targets.add(list_id)
@@ -72,7 +116,12 @@ def update_task(event: dict, user_id: str) -> dict:
         if list(list_of.values()).count(list_id) > schema.TASKS_PER_LIST:
             raise api.ApiError(409, "List is full")
     checks = [db.bump(user_id, items)] if targets else []
-    return api.response(200, db.update_many(user_id, "TASK", patches, items, checks))
+    updated = db.update_many(user_id, "TASK", resolved, items, checks)
+    closed_step_ids = [
+        db.id_of(step) for step in db.children(items, "STEP", "taskId", reset_task_ids) if step["stage"] != "open"
+    ]
+    db.update_each(user_id, "STEP", closed_step_ids, {"stage": "open"})
+    return api.response(200, updated)
 
 
 def delete_task(event: dict, user_id: str) -> dict:

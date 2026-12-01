@@ -1,11 +1,12 @@
 import limits from '../src/shared/limits.json' with { type: 'json' }
+import { addDays } from '../src/dates'
 
 type Item = Record<string, unknown> & { id: string }
 type Kind = 'lists' | 'tasks' | 'steps'
 
 const DEFAULTS: Record<Kind, Record<string, unknown>> = {
   lists: { order: 0 },
-  tasks: { stage: 'open', due: null, priority: 'medium', addedToToday: false, listId: null, order: 0 },
+  tasks: { stage: 'open', due: null, repeat: null, priority: 'medium', addedToToday: false, listId: null, order: 0 },
   steps: { stage: 'open', order: 0 },
 }
 
@@ -27,13 +28,68 @@ export const seed = () => ({
   steps: [{ id: 'g1a', taskId: 'g1', title: '2% lactose free', stage: 'open', order: 0 }] as Item[],
 })
 
+type Anchor = { repeatDay: number; repeatEndOfMonth: boolean }
+
+const pad = (value: number) => String(value).padStart(2, '0')
+
+const monthLength = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate()
+
+const dateParts = (date: string) => date.split('-').map(Number) as [number, number, number]
+
+export const repeatAnchor = (due: string): Anchor => {
+  const [year, month, day] = dateParts(due)
+  return { repeatDay: day, repeatEndOfMonth: day === monthLength(year, month) }
+}
+
+const nextMonth = (current: string, { repeatDay, repeatEndOfMonth }: Anchor) => {
+  const [currentYear, currentMonth] = dateParts(current)
+  const [year, month] = currentMonth === 12 ? [currentYear + 1, 1] : [currentYear, currentMonth + 1]
+  const length = monthLength(year, month)
+  return `${year}-${pad(month)}-${pad(repeatEndOfMonth ? length : Math.min(repeatDay, length))}`
+}
+
+const advanceOnce = (current: string, repeat: string, anchor: Anchor) => {
+  if (repeat === 'daily') return addDays(current, 1)
+  if (repeat === 'weekly') return addDays(current, 7)
+  return nextMonth(current, anchor)
+}
+
+export const nextDue = (due: string, today: string, repeat: string, anchor: Anchor) => {
+  let following = advanceOnce(due, repeat, anchor)
+  while (following <= today) following = advanceOnce(following, repeat, anchor)
+  return following
+}
+
+const isDate = (value: string | null) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+
+const NO_REPEAT = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
+
+const withRepeatCleared = (patch: Item): Item => {
+  const dueCleared = 'due' in patch && patch.due === null && !('repeat' in patch)
+  return dueCleared || ('repeat' in patch && patch.repeat === null) ? { ...patch, ...NO_REPEAT } : patch
+}
+
+const resolveTaskPatch = (current: Item, rawPatch: Item, today: string | null) => {
+  const cleared = withRepeatCleared(rawPatch)
+  const merged = { ...current, ...cleared }
+  if (typeof merged.repeat !== 'string') return { patch: cleared }
+  if (typeof merged.due !== 'string') return null
+  const needsAnchor = 'due' in cleared || 'repeat' in cleared || !('repeatDay' in current)
+  const patch = needsAnchor ? { ...cleared, ...repeatAnchor(merged.due) } : cleared
+  if (patch.stage !== 'done') return { patch }
+  if (!today || !isDate(today)) return null
+  const due = nextDue(merged.due, today, merged.repeat, { ...current, ...patch } as Item & Anchor)
+  return { patch: { ...patch, due, stage: 'open' }, restarted: true }
+}
+
 const BAD_REQUEST = { status: 400, body: { error: 'Bad request' } }
+
+const NOT_FOUND = { status: 404, body: { error: 'Not found' } }
 
 const batchSizeOk = (size: number) => size >= 1 && size <= limits.batchMax
 
 const update = (items: Item[], patches: Item[]) => {
-  if (patches.some((patch) => !items.some((item) => item.id === patch.id)))
-    return { status: 404, body: { error: 'Not found' } }
+  if (patches.some((patch) => !items.some((item) => item.id === patch.id))) return NOT_FOUND
   return {
     status: 200,
     body: patches.flatMap((patch) =>
@@ -49,7 +105,8 @@ export const createFakeBackend = (data = seed()) => {
     return { status, body: response && structuredClone(response) }
   }
   const route = (method: string, url: string, body?: unknown): { status: number; body?: object } => {
-    const kind = new URL(url).pathname.split('/')[1] as Kind | 'data'
+    const { pathname, searchParams } = new URL(url)
+    const kind = pathname.split('/')[1] as Kind | 'data'
     if (kind === 'data') return { status: 200, body: data }
     if (method === 'POST') return create(kind, body)
     const batch = method === 'PATCH' ? body : (body as { ids?: unknown } | undefined)?.ids
@@ -57,10 +114,33 @@ export const createFakeBackend = (data = seed()) => {
     const items: unknown[] = batch
     const ids = method === 'PATCH' ? items.map((patch) => (patch as Item | null)?.id) : items
     if (ids.some((id) => typeof id !== 'string')) return BAD_REQUEST
-    return method === 'PATCH' ? update(data[kind], items as Item[]) : remove(kind, ids)
+    return method === 'PATCH' ? applyPatches(kind, items as Item[], searchParams.get('today')) : remove(kind, ids)
+  }
+  const applyPatches = (kind: Kind, patches: Item[], today: string | null) =>
+    kind === 'tasks' ? updateTasks(patches, today) : update(data[kind], patches)
+  const updateTasks = (patches: Item[], today: string | null) => {
+    if (patches.some((taskPatch) => !data.tasks.some((item) => item.id === taskPatch.id))) return NOT_FOUND
+    const resolved = patches.map((taskPatch) => {
+      const current = data.tasks.find((item) => item.id === taskPatch.id) as Item
+      return resolveTaskPatch(current, taskPatch, today)
+    })
+    const valid = resolved.filter((result) => result !== null)
+    if (valid.length < resolved.length) return BAD_REQUEST
+    for (const { patch, restarted } of valid) {
+      if (restarted) data.steps.filter((step) => step.taskId === patch.id).forEach((step) => (step.stage = 'open'))
+    }
+    return update(
+      data.tasks,
+      valid.map(({ patch }) => patch),
+    )
   }
   const create = (kind: Kind, body: unknown) => {
-    const item = { id: `new-${nextId++}`, ...DEFAULTS[kind], ...(body as object) }
+    const item: Item = { id: `new-${nextId++}`, ...DEFAULTS[kind], ...(body as object) }
+    if (kind === 'tasks') {
+      if (!item.repeat) Object.assign(item, NO_REPEAT)
+      else if (typeof item.due !== 'string') return BAD_REQUEST
+      else Object.assign(item, repeatAnchor(item.due))
+    }
     data[kind].push(item)
     return { status: 201, body: item }
   }

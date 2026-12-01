@@ -24,7 +24,9 @@ Single prod environment in `us-east-1`. Requests flow SPA → Cognito (login) �
 - `PK` = user id (Cognito `sub`), `SK` = `LIST#<id>` | `TASK#<id>` | `STEP#<id>` | `META`, id = `uuid.uuid7()`.
 - Meta: `version` (number), one per user.
 - List: `name`, `order`.
-- Task: `title`, `stage` (`open|inProgress|waiting|done|cancelled`, default `open`), `due` (ISO date or null), `priority` (`low|medium|high`, default `medium`), `addedToToday` (default false), `listId` (null = no list), `order`.
+- Task: `title`, `stage` (`open|inProgress|waiting|done|cancelled`, default `open`), `due` (ISO date or null), `priority` (`low|medium|high`, default `medium`), `addedToToday` (default false), `listId` (null = no list), `order`, `repeat` (`daily|weekly|monthly` or null, default null).
+- Repeat needs a due date; clearing `due` clears `repeat`. Whenever `due` or `repeat` is set, the server stores `repeatDay` (day of month of `due`) and `repeatEndOfMonth` (`due` is the month's last day); whenever `repeat` ends up null, both are null. Both are returned by the API but can't be set by the client.
+- Marking a repeating task `done` resets it instead: `due` moves forward from the current due date (monthly: `repeatDay`, clamped to the month's length, or the last day if `repeatEndOfMonth`) until it is after the client's today, `stage` goes back to `open`, and all its steps go back to `open` in the same transaction. No history is kept. Cancelling does not advance.
 - Step: `taskId`, `title`, `stage` (same enum and default as task), `order`. `taskId` is set on create and can't be patched.
 - `order`: integer, required on POST, settable on PATCH. Lists sort ascending, steps ascending within their task, tasks ascending within their list (the task view shows them reversed, highest first). Ties keep load order.
 - Every request loads all of a user's items with one strongly consistent Query (`ConsistentRead=True`, no pagination; worst case ~210 items).
@@ -43,19 +45,19 @@ All JSON. Items are returned as `{id, ...fields}`.
 |---|---|
 | `GET /data` | 200 `{"lists": [...], "tasks": [...], "steps": [...]}` |
 | `POST /lists`, `/tasks`, `/steps` | Body: one item's fields (defaults filled). Checks limits and that `listId`/`taskId` exists. One `TransactWriteItems`: Put + META bump. 201 with the item. |
-| `PATCH /lists`, `/tasks`, `/steps` | Body: `[{"id": ..., ...fields}]`, 1–99 unique ids, partial fields. All-or-nothing: one `TransactWriteItems` that SETs only given fields (condition `attribute_exists(PK)`), plus a META bump if any task moves into a list. Id-only patches are skipped. 200 with full updated items in request order. |
-| `DELETE /lists`, `/tasks`, `/steps` | Body: `{"ids": [...]}`, 1–99 unique. Cascades list → its tasks → their steps, and task → its steps. Lists/tasks: one `TransactWriteItems` {META bump, Delete parents} first, then batch delete children. Steps: batch delete, plus any orphan steps (task gone, e.g. after a crash mid-cascade). Ids already gone are skipped, so retries are safe. 204. |
+| `PATCH /lists`, `/tasks`, `/steps` | Body: `[{"id": ..., ...fields}]`, 1–99 unique ids, partial fields. All-or-nothing: one `TransactWriteItems` that SETs only given fields (condition `attribute_exists(PK)`), plus a META bump if any task moves into a list. Id-only patches are skipped. 200 with full updated items in request order. Tasks only: completing a repeating task requires `?today=YYYY-MM-DD` (client's local date); the task is saved first in the transaction, then its steps are reopened separately (see the delete cascade). |
+| `DELETE /lists`, `/tasks`, `/steps` | Body: `{"ids": [...]}`, 1–99 unique. Cascades list → its tasks → their steps, and task → its steps. Lists/tasks: one `TransactWriteItems` {META bump, Delete parents} first, then batch delete children. Steps: batch delete, plus any orphan steps (task gone, e.g. after a crash mid-cascade). Ids already gone are skipped, so retries are safe. 204. Restarting a repeating task follows the same pattern, task then its steps: a failure in between leaves the task restarted with its steps still checked. |
 
 Errors (`{"error": "..."}`; nothing is written):
 
-- 400: bad JSON, bad body shape, bad/duplicate ids, unknown, invalid or missing field.
+- 400: bad JSON, bad body shape, bad/duplicate ids, unknown, invalid or missing field, repeat without due (`Repeat requires a due date`), bad or missing `today` (`Invalid today`).
 - 404: unknown route, PATCH id not found, referenced `listId`/`taskId` not found.
 - 409: limit reached (including a PATCH batch moving too many tasks into a list), or concurrent update after retries (`Concurrent update`).
 - 500: unexpected error (`Internal error`).
 
 ## Limits
 
-Defined once in `shared/limits.json`. Both apps reach it through a `shared` folder symlink (`backend/shared`, `frontend/src/shared`), so the Lambda zip includes it. `backend/schema.py` reads it; the frontend uses the text limits as input `maxLength`. Stage and priority values live in `shared/enums.json` the same way.
+Defined once in `shared/limits.json`. Both apps reach it through a `shared` folder symlink (`backend/shared`, `frontend/src/shared`), so the Lambda zip includes it. `backend/schema.py` reads it; the frontend uses the text limits as input `maxLength`. Stage, priority and repeat values live in `shared/enums.json` the same way. `shared/test/repeat_cases.json` holds recurrence cases checked by both the backend and the frontend fake backend tests.
 
 - Per user: 10 lists, 99 tasks, 100 steps.
 - Per parent: 20 tasks per list, 10 steps per task. Tasks with no list count only toward the user cap.

@@ -5,6 +5,7 @@ import {
   faChevronUp,
   faCircleCheck,
   faCircleHalfStroke,
+  faArrowsRotate,
   faCircleXmark,
   faClock,
   faMinus,
@@ -39,6 +40,21 @@ export const PRIORITIES = enums.priorities
 
 export const priorityLabel = (priority: string) =>
   PRIORITY_LABELS[priority] ?? { icon: faMinus, color: 'text-lichen', text: priority }
+
+const REPEAT_LABELS: Record<string, Label> = {
+  '': { icon: faArrowsRotate, color: 'text-lichen', text: 'Never' },
+  daily: { icon: faArrowsRotate, color: 'text-lichen', text: 'Daily' },
+  weekly: { icon: faArrowsRotate, color: 'text-lichen', text: 'Weekly' },
+  monthly: { icon: faArrowsRotate, color: 'text-lichen', text: 'Monthly' },
+}
+
+export const REPEATS = ['', ...enums.repeats]
+
+export const repeatLabel = (repeat: string | null) =>
+  REPEAT_LABELS[repeat ?? ''] ?? { icon: faArrowsRotate, color: 'text-lichen', text: repeat ?? '' }
+
+export const repeatText = (repeat: string | null) =>
+  repeat ? `Repeats ${repeatLabel(repeat).text.toLowerCase()}` : 'Does not repeat'
 
 export const dueIcon = (due: string | null): Label =>
   due && isOverdue(due)
