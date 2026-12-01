@@ -1,7 +1,7 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faEllipsis, faListCheck, faSun } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, isOverdue } from '../dates'
-import { dueIcon, isCompleted, priorityLabel } from '../labels'
+import { dueIcon, isCompleted, priorityLabel, repeatLabel, repeatText } from '../labels'
 import { ICON_BUTTON_CLASS, META_TEXT_CLASS, doneTextClass, rowStateClass } from '../styles'
 import { RowKind, type Task } from '../types'
 import { MENU_WIDTH, type OpenContextMenu } from './ContextMenu'
@@ -23,8 +23,15 @@ const metaItems = (task: Task) => {
     const icon = dueIcon(task.due)
     items.push(
       <span key="due" className={'flex items-center gap-icon' + (isOverdue(task.due) ? ' text-rosehip' : '')}>
-        <FontAwesomeIcon icon={icon.icon} title={icon.text} className={icon.color} />
+        <span title={icon.text} className="flex">
+          <FontAwesomeIcon icon={icon.icon} className={icon.color} />
+        </span>
         {formatDueDate(task.due)}
+        {task.repeat && (
+          <span title={repeatText(task.repeat)} className="flex">
+            <FontAwesomeIcon icon={repeatLabel(task.repeat).icon} className="text-lichen" />
+          </span>
+        )}
       </span>,
     )
   }

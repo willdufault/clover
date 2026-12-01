@@ -4,7 +4,18 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg-icons'
 import { faChevronDown, faListUl, faSun, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, isOverdue } from '../dates'
-import { dueIcon, isCompleted, PRIORITIES, priorityLabel, STAGES, stageLabel, type Label } from '../labels'
+import {
+  dueIcon,
+  isCompleted,
+  PRIORITIES,
+  priorityLabel,
+  REPEATS,
+  repeatLabel,
+  repeatText,
+  STAGES,
+  stageLabel,
+  type Label,
+} from '../labels'
 import {
   doneTextClass,
   PROPERTY_ROW_CLASS,
@@ -50,8 +61,8 @@ function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPa
   const text = dueText(due)
   return (
     <div className={PROPERTY_ROW_CLASS + ' relative has-focus-visible:outline-2 has-focus-visible:outline-clover'}>
-      <span className={ICON_SLOT_CLASS + ' ' + icon.color}>
-        <FontAwesomeIcon icon={icon.icon} title={due ? icon.text : undefined} />
+      <span title={due ? icon.text : undefined} className={ICON_SLOT_CLASS + ' ' + icon.color}>
+        <FontAwesomeIcon icon={icon.icon} />
       </span>
       <span className={'flex-1 ' + text.color}>{text.text}</span>
       <input
@@ -143,6 +154,7 @@ export default function TaskDetailPane({
   const stageInfo = stageLabel(task.stage)
   const priorityInfo = priorityLabel(task.priority)
   const listInfo = listLabel(task.listId ?? '')
+  const repeatInfo = repeatLabel(task.repeat)
   const stepRow = (step: Step) => (
     <SortableRow
       key={step.id}
@@ -232,6 +244,19 @@ export default function TaskDetailPane({
           </Picker>
           <TodayField task={task} onUpdate={onUpdateTask} />
           <DueDateField task={task} onUpdate={onUpdateTask} />
+          <Picker
+            name="Repeat"
+            value={task.repeat ?? ''}
+            options={REPEATS}
+            labelOf={repeatLabel}
+            showIcons={false}
+            disabled={!task.due}
+            onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
+          >
+            <IconSlot {...repeatInfo} />
+            {repeatText(task.repeat)}
+            <Chevron />
+          </Picker>
           <Picker
             name="Priority"
             value={task.priority}

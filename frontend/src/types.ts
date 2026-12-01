@@ -4,6 +4,7 @@ export type Task = {
   title: string
   steps: Step[]
   due: string | null
+  repeat: string | null
   priority: string
   stage: string
   listId: string | null
@@ -12,6 +13,8 @@ export type Task = {
 }
 export type TaskList = { id: string; name: string; order: number }
 export type TaskPatch = Partial<Omit<Task, 'id' | 'steps'>>
+export type Changes = { lists: TaskList[]; tasks: Omit<Task, 'steps'>[]; steps: Step[] }
+export type Removed = { lists: string[]; tasks: string[]; steps: string[] }
 
 export const RowKind = {
   List: 'list',

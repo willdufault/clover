@@ -5,7 +5,7 @@ from mypy_boto3_dynamodb.service_resource import Table
 
 import db
 import index
-from tests.helpers import meta_version
+from tests.helpers import changes, meta_version
 
 
 def test_unknown_route(call: Callable) -> None:
@@ -23,13 +23,13 @@ def test_users_are_isolated(call: Callable) -> None:
 
 
 def test_cannot_modify_other_users_data(call: Callable) -> None:
-    lst = call("POST /lists", {"name": "L", "order": 0}, user="a")[1]
-    task = call("POST /tasks", {"title": "T", "listId": lst["id"], "order": 0}, user="a")[1]
-    step = call("POST /steps", {"title": "S", "taskId": task["id"], "order": 0}, user="a")[1]
+    lst = call("POST /lists", {"name": "L", "order": 0}, user="a")[1]["lists"][0]
+    task = call("POST /tasks", {"title": "T", "listId": lst["id"], "order": 0}, user="a")[1]["tasks"][0]
+    step = call("POST /steps", {"title": "S", "taskId": task["id"], "order": 0}, user="a")[1]["steps"][0]
     before = call("GET /data", user="a")
     for kind, item, field in [("lists", lst, "name"), ("tasks", task, "title"), ("steps", step, "title")]:
         assert call(f"PATCH /{kind}", [{"id": item["id"], field: "X"}], user="b")[0] == 404
-        assert call(f"DELETE /{kind}", {"ids": [item["id"]]}, user="b")[0] == 204
+        assert call(f"DELETE /{kind}", {"ids": [item["id"]]}, user="b") == (200, changes())
     assert call("GET /data", user="a") == before
 
 

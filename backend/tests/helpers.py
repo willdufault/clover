@@ -31,3 +31,11 @@ def meta_version(table: Table) -> int:
 def fill(call: Callable, list_id: str, n: int) -> None:
     for i in range(n):
         call("POST /tasks", {"title": f"T{i}", "listId": list_id, "order": 0})
+
+
+def changes(**groups: list) -> dict:
+    return {"lists": [], "tasks": [], "steps": [], **groups}
+
+
+def created(call: Callable, route: str, body: dict) -> dict:
+    return call(route, body)[1][route.split("/")[1]][0]

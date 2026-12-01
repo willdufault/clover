@@ -3,8 +3,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg-icons'
 import { faArrowLeft, faChevronRight, faListUl, faSun } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, nextMonday, today, tomorrow } from '../dates'
-import { dueIcon, PRIORITIES, priorityLabel, STAGES, stageLabel } from '../labels'
-import { MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
+import { dueIcon, PRIORITIES, priorityLabel, REPEATS, repeatLabel, STAGES, stageLabel } from '../labels'
+import { DISABLED_CLASS, MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
 import { fit, Popover, rem } from './Popover'
 import { IconSlot } from './IconSlot'
@@ -19,6 +19,7 @@ type MenuItem = {
   action?: () => void
   checked?: boolean
   pickDate?: boolean
+  disabled?: boolean
   value?: React.ReactNode
   submenu?: MenuItem[]
 }
@@ -47,6 +48,7 @@ function SubmenuRow({
   icon,
   value,
   submenu,
+  disabled,
   isTouch,
   open,
   setOpen,
@@ -55,6 +57,7 @@ function SubmenuRow({
   label: string
   icon?: MenuIcon
   value?: React.ReactNode
+  disabled?: boolean
   submenu: MenuItem[]
   isTouch: boolean
   open: boolean
@@ -76,7 +79,9 @@ function SubmenuRow({
   return (
     <div
       className="relative"
-      onPointerEnter={(event) => !isTouch && event.pointerType === 'mouse' && openPanel(event.currentTarget)}
+      onPointerEnter={(event) =>
+        !disabled && !isTouch && event.pointerType === 'mouse' && openPanel(event.currentTarget)
+      }
       onPointerLeave={(event) => !isTouch && event.pointerType === 'mouse' && setOpen(false)}
     >
       <button
@@ -84,8 +89,9 @@ function SubmenuRow({
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
+        disabled={disabled}
         onClick={(event) => (open ? setOpen(false) : openPanel(event.currentTarget))}
-        className={MENU_ITEM_CLASS}
+        className={MENU_ITEM_CLASS + DISABLED_CLASS}
       >
         {icon && <IconSlot icon={icon.icon} color={icon.color} />}
         <span className="flex-1 whitespace-nowrap">{label}</span>
@@ -146,10 +152,12 @@ export type ContextMenuState = {
   title?: string
   moveTargets: TaskList[]
   anyHasDue: boolean
+  allHaveDue: boolean
   allInToday: boolean
   stage?: string
   priority?: string
   due?: string | null
+  repeat?: string | null
 }
 
 export type MenuAnchor = { clientX: number; clientY: number; above?: number }
@@ -224,6 +232,16 @@ export default function ContextMenu({
       submenu: dueItems(menu, onUpdateTasks),
     },
     {
+      label: 'Set repeat',
+      icon: repeatLabel(menu.repeat ?? null),
+      disabled: !menu.allHaveDue,
+      submenu: REPEATS.map((repeat) => ({
+        label: repeatLabel(repeat).text,
+        checked: repeat === (menu.repeat ?? ''),
+        action: () => onUpdateTasks({ repeat: repeat || null }),
+      })),
+    },
+    {
       label: 'Set priority',
       icon: priorityLabel(menu.priority ?? 'medium'),
       submenu: PRIORITIES.map((priority) => ({
@@ -260,6 +278,7 @@ export default function ContextMenu({
           icon={item.icon}
           value={item.value}
           submenu={submenu}
+          disabled={item.disabled}
           isTouch={isTouch}
           open={!isTouch && openSubmenuLabel === item.label}
           setOpen={(open) =>

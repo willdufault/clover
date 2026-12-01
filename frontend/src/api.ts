@@ -50,7 +50,6 @@ export const api = async <T>(method: string, path: string, body?: object): Promi
     throw new Error('Session expired')
   }
   justSignedIn = false
-  if (response.status === 204) return null as T
   const data = (await response.json()) as { error?: string }
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`)
   return data as T

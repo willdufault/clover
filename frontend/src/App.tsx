@@ -15,10 +15,11 @@ import {
 } from '@dnd-kit/core'
 import { getEventCoordinates } from '@dnd-kit/utilities'
 import { api } from './api'
+import { today } from './dates'
 import { applyDrop, idsToMove, movedToList, orderPatches } from './drop'
 import { hasModifier, nextSelection } from './selection'
 import { byOrder, nextOrder, sortTasks, type SortCriteria } from './sort'
-import { RowKind, type Step, type Task, type TaskList, type TaskPatch } from './types'
+import { RowKind, type Changes, type Removed, type Step, type Task, type TaskList, type TaskPatch } from './types'
 import { ALL_LIST_ID, SMART_LIST_NAMES, neighborListId, TODAY_LIST_ID, tasksInList } from './smartLists'
 import ContextMenu, { type ContextMenuState, type OpenContextMenu } from './components/ContextMenu'
 import TaskDetailPane from './components/TaskDetailPane'
@@ -78,8 +79,27 @@ const isReorderable = (list: TaskList | undefined, sort: SortCriteria | null) =>
 
 const toggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
 
-const mergeById = <T extends { id: string }>(items: T[], updated: (Partial<T> & { id: string })[]) =>
-  items.map((item) => ({ ...item, ...updated.find((other) => other.id === item.id) }))
+const upsertById = <T extends { id: string }>(items: T[], changed: T[]) => [
+  ...items.map((item) => changed.find((other) => other.id === item.id) ?? item),
+  ...changed.filter((item) => !items.some((other) => other.id === item.id)),
+]
+
+const nestSteps = (tasks: Omit<Task, 'steps'>[], steps: Step[]) =>
+  byOrder(tasks).map((task) => ({ ...task, steps: byOrder(steps.filter((step) => step.taskId === task.id)) }))
+
+const tasksWithChanges = (tasks: Task[], changes: Changes) =>
+  nestSteps(
+    upsertById<Omit<Task, 'steps'>>(tasks, changes.tasks),
+    upsertById(
+      tasks.flatMap((task) => task.steps),
+      changes.steps,
+    ),
+  )
+
+const tasksWithoutRemoved = (tasks: Task[], removed: Removed) =>
+  tasks
+    .filter((task) => !removed.tasks.includes(task.id))
+    .map((task) => ({ ...task, steps: task.steps.filter((step) => !removed.steps.includes(step.id)) }))
 
 export default function App() {
   const sensors = useSensors(
@@ -129,21 +149,29 @@ export default function App() {
     setSelectedStepIds(hasModifier(event) ? nextSelection(selectedStepIds, ids, id, clickModifiers(event)) : [])
   }
 
-  const runReportingErrors = (action: () => Promise<void>) => {
+  const runReportingErrors = (action: () => Promise<unknown>) => {
     action().catch((e) => setError((e as Error).message))
   }
 
+  const write = async (method: string, path: string, body: object) => {
+    const changes = await api<Changes>(method, path, body)
+    setLists((prev) => byOrder(upsertById(prev, changes.lists)))
+    setTasks((prev) => tasksWithChanges(prev, changes))
+    return changes
+  }
+
+  const remove = async (path: string, ids: string[]) => {
+    const removed = await api<Removed>('DELETE', path, { ids })
+    setLists((prev) => prev.filter((list) => !removed.lists.includes(list.id)))
+    setTasks((prev) => tasksWithoutRemoved(prev, removed))
+  }
+
   useEffect(() => {
-    api<{ lists: TaskList[]; tasks: Omit<Task, 'steps'>[]; steps: Step[] }>('GET', '/data')
+    api<Changes>('GET', '/data')
       .then((data) => {
         const sortedLists = byOrder(data.lists)
         setLists(sortedLists)
-        setTasks(
-          byOrder(data.tasks).map((task) => ({
-            ...task,
-            steps: byOrder(data.steps.filter((step) => step.taskId === task.id)),
-          })),
-        )
+        setTasks(nestSteps(data.tasks, data.steps))
         setSelectedListId(sortedLists[0]?.id ?? ALL_LIST_ID)
       })
       .catch((e: Error) => setError(e.message))
@@ -163,44 +191,28 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [drawerOpen, setDrawerOpen, hasStepSelection, setSelectedStepIds])
 
-  const patchSteps = async (patches: Partial<Step>[]) => {
-    const updated = await api<Step[]>('PATCH', '/steps', patches)
-    setTasks((prev) => prev.map((task) => ({ ...task, steps: byOrder(mergeById(task.steps, updated)) })))
-  }
+  const patchSteps = (patches: Partial<Step>[]) => write('PATCH', '/steps', patches)
 
-  const patchTasks = async (patches: (TaskPatch & { id: string })[]) => {
-    const updated = await api<Omit<Task, 'steps'>[]>('PATCH', '/tasks', patches)
-    setTasks((prev) => byOrder(mergeById(prev, updated)))
-  }
+  const patchTasks = (patches: (TaskPatch & { id: string })[]) => write('PATCH', `/tasks?today=${today()}`, patches)
 
-  const patchLists = async (patches: Partial<TaskList>[]) => {
-    const updated = await api<TaskList[]>('PATCH', '/lists', patches)
-    setLists((prev) => byOrder(mergeById(prev, updated)))
-  }
+  const patchLists = (patches: Partial<TaskList>[]) => write('PATCH', '/lists', patches)
 
   const addTask = (title: string) =>
-    runReportingErrors(async () => {
-      const task = await api<Omit<Task, 'steps'>>('POST', '/tasks', {
+    runReportingErrors(() =>
+      write('POST', '/tasks', {
         title,
         listId: selectedList?.id ?? null,
         addedToToday: selectedListId === TODAY_LIST_ID,
         order: nextOrder(tasks),
-      })
-      setTasks((prev) => [...prev, { ...task, steps: [] }])
-    })
+      }),
+    )
 
   const addStep = (title: string) =>
-    runReportingErrors(async () => {
-      const step = await api<Step>('POST', '/steps', { taskId: detailTask?.id, title, order: nextOrder(detailSteps) })
-      setTasks((prev) =>
-        prev.map((task) => (task.id === step.taskId ? { ...task, steps: [...task.steps, step] } : task)),
-      )
-    })
+    runReportingErrors(() => write('POST', '/steps', { taskId: detailTask?.id, title, order: nextOrder(detailSteps) }))
 
   const deleteTasks = (ids: string[]) =>
     runReportingErrors(async () => {
-      await api('DELETE', '/tasks', { ids })
-      setTasks((prev) => prev.filter((task) => !ids.includes(task.id)))
+      await remove('/tasks', ids)
       setSelectedTaskIds([])
     })
 
@@ -216,11 +228,7 @@ export default function App() {
 
   const toggleStepDone = ({ id, stage }: Step) => setStepsStage([id], toggledStage(stage))
 
-  const deleteSteps = (ids: string[]) =>
-    runReportingErrors(async () => {
-      await api('DELETE', '/steps', { ids })
-      setTasks((prev) => prev.map((task) => ({ ...task, steps: task.steps.filter((step) => !ids.includes(step.id)) })))
-    })
+  const deleteSteps = (ids: string[]) => runReportingErrors(() => remove('/steps', ids))
 
   const selections = {
     [RowKind.List]: [] as string[],
@@ -247,10 +255,12 @@ export default function App() {
       title: ids.length > 1 ? `${ids.length} ${kind}s` : names[kind],
       moveTargets: lists.filter((list) => !menuTasks.every((task) => task.listId === list.id)),
       anyHasDue: menuTasks.some((task) => task.due),
+      allHaveDue: menuTasks.every((task) => task.due),
       allInToday: menuTasks.every((task) => task.addedToToday),
       stage: shared((kind === RowKind.Step ? menuSteps : menuTasks).map((item) => item.stage)),
       priority: shared(menuTasks.map((task) => task.priority)),
       due: shared(menuTasks.map((task) => task.due)),
+      repeat: shared(menuTasks.map((task) => task.repeat)),
     })
   }
 
@@ -265,17 +275,14 @@ export default function App() {
 
   const createList = (name: string) =>
     runReportingErrors(async () => {
-      const newList = await api<TaskList>('POST', '/lists', { name, order: nextOrder(lists) })
-      setLists((prev) => [...prev, newList])
-      selectList(newList.id)
+      const [newList] = (await write('POST', '/lists', { name, order: nextOrder(lists) })).lists
+      if (newList) selectList(newList.id)
     })
 
   const deleteLists = (ids: string[]) =>
     runReportingErrors(async () => {
       const neighborId = neighborListId(lists, ids)
-      await api('DELETE', '/lists', { ids })
-      setLists((prev) => prev.filter((list) => !ids.includes(list.id)))
-      setTasks((prev) => prev.filter((task) => !task.listId || !ids.includes(task.listId)))
+      await remove('/lists', ids)
       setSelectedListId((current) => (ids.includes(current) ? neighborId : current))
     })
 

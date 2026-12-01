@@ -3,6 +3,7 @@ import random
 import time
 import uuid
 from collections.abc import Collection, Iterable
+from decimal import Decimal
 
 import boto3
 from boto3.dynamodb.conditions import Key
@@ -15,6 +16,7 @@ table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 RETRY_BASE_DELAY = 0.05
 TRANSACTION_RETRIES = 3
 RETRY_JITTER = 0.05
+HIDDEN_FIELDS = ("PK", "SK")
 
 
 def build_key(user_id: str, kind: str, item_id: str) -> dict:
@@ -34,8 +36,8 @@ def id_of(item: dict) -> str:
 
 
 def to_api(item: dict) -> dict:
-    data = {k: v for k, v in item.items() if k not in ("PK", "SK")}
-    return {"id": id_of(item), **data, "order": int(data["order"])}
+    data = {k: int(v) if isinstance(v, Decimal) else v for k, v in item.items() if k not in HIDDEN_FIELDS}
+    return {"id": id_of(item), **data}
 
 
 def load_all(user_id: str) -> list:
@@ -108,25 +110,38 @@ def create(user_id: str, kind: str, data: dict, items: list) -> dict:
     return to_api(item)
 
 
+def update_write(user_id: str, kind: str, item_id: str, data: dict) -> dict:
+    return {
+        "Update": {
+            "TableName": table.name,
+            "Key": build_key(user_id, kind, item_id),
+            "UpdateExpression": "SET " + ", ".join(f"#{k} = :{k}" for k in data),
+            "ExpressionAttributeNames": {f"#{k}": k for k in data},
+            "ExpressionAttributeValues": {f":{k}": v for k, v in data.items()},
+            "ConditionExpression": "attribute_exists(PK)",
+        }
+    }
+
+
 def update_many(user_id: str, kind: str, patches: list, items: list, checks: Iterable = ()) -> list:
     found = by_id(items, kind, [i for i, _ in patches])
-    writes = list(checks) + [
-        {
-            "Update": {
-                "TableName": table.name,
-                "Key": build_key(user_id, kind, item_id),
-                "UpdateExpression": "SET " + ", ".join(f"#{k} = :{k}" for k in data),
-                "ExpressionAttributeNames": {f"#{k}": k for k in data},
-                "ExpressionAttributeValues": {f":{k}": v for k, v in data.items()},
-                "ConditionExpression": "attribute_exists(PK)",
-            }
-        }
-        for item_id, data in patches
-        if data
-    ]
+    writes = list(checks) + [update_write(user_id, kind, item_id, data) for item_id, data in patches if data]
     if writes:
         transact(writes)
     return [to_api({**found[i], **data}) for i, data in patches]
+
+
+def update_each(user_id: str, kind: str, item_ids: list, data: dict) -> list:
+    updated = []
+    for item_id in item_ids:
+        try:
+            result = table.update_item(**update_write(user_id, kind, item_id, data)["Update"], ReturnValues="ALL_NEW")
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                raise
+        else:
+            updated.append(to_api(result["Attributes"]))
+    return updated
 
 
 def delete(*groups: list) -> None:
@@ -138,7 +153,8 @@ def delete(*groups: list) -> None:
 
 # Parents go first with the META bump, so the children read is current when they
 # commit and no new child can be added after. A crash before the children are
-# deleted orphans them; DELETE /steps sweeps orphan steps.
+# deleted orphans them; DELETE /steps sweeps orphan steps. Restarting a recurring
+# task follows the same order: the task commits first, then its steps reopen.
 def delete_parents(user_id: str, items: list, parents: list, *children: list) -> None:
     deletes = [{"Delete": {"TableName": table.name, "Key": key_of(p)}} for p in parents]
     transact([bump(user_id, items), *deletes])

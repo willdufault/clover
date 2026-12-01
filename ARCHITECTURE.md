@@ -24,7 +24,9 @@ Single prod environment in `us-east-1`. Requests flow SPA → Cognito (login) �
 - `PK` = user id (Cognito `sub`), `SK` = `LIST#<id>` | `TASK#<id>` | `STEP#<id>` | `META`, id = `uuid.uuid7()`.
 - Meta: `version` (number), one per user.
 - List: `name`, `order`.
-- Task: `title`, `stage` (`open|inProgress|waiting|done|cancelled`, default `open`), `due` (ISO date or null), `priority` (`low|medium|high`, default `medium`), `addedToToday` (default false), `listId` (null = no list), `order`.
+- Task: `title`, `stage` (`open|inProgress|waiting|done|cancelled`, default `open`), `due` (ISO date or null), `priority` (`low|medium|high`, default `medium`), `addedToToday` (default false), `listId` (null = no list), `order`, `repeat` (`daily|weekly|monthly` or null, default null).
+- Repeat needs a due date; clearing `due` clears `repeat`. Whenever `repeat` is set, or `due` changes on a repeating task, the server stores `repeatDay` (day of month of `due`) and `repeatEndOfMonth` (`due` is the month's last day); whenever `repeat` ends up null, both are null. Both are returned by the API but can't be set by the client.
+- Marking a repeating task `done` resets it instead: `due` moves forward from the current due date (monthly: `repeatDay`, clamped to the month's length, or the last day if `repeatEndOfMonth`) until it is after the client's today, `stage` goes back to `open`, and all its steps go back to `open`. No history is kept. Cancelling does not advance.
 - Step: `taskId`, `title`, `stage` (same enum and default as task), `order`. `taskId` is set on create and can't be patched.
 - `order`: integer, required on POST, settable on PATCH. Lists sort ascending, steps ascending within their task, tasks ascending within their list (the task view shows them reversed, highest first). Ties keep load order.
 - Every request loads all of a user's items with one strongly consistent Query (`ConsistentRead=True`, no pagination; worst case ~210 items).
@@ -37,25 +39,25 @@ Single prod environment in `us-east-1`. Requests flow SPA → Cognito (login) �
 
 ## API
 
-All JSON. Items are returned as `{id, ...fields}`.
+All JSON. Items are returned as `{id, ...fields}`. Every write returns all three keys `lists`, `tasks`, `steps` (empty arrays when none): POST/PATCH list the created or changed items, DELETE lists the removed ids.
 
 | Route | Behavior |
 |---|---|
 | `GET /data` | 200 `{"lists": [...], "tasks": [...], "steps": [...]}` |
-| `POST /lists`, `/tasks`, `/steps` | Body: one item's fields (defaults filled). Checks limits and that `listId`/`taskId` exists. One `TransactWriteItems`: Put + META bump. 201 with the item. |
-| `PATCH /lists`, `/tasks`, `/steps` | Body: `[{"id": ..., ...fields}]`, 1–99 unique ids, partial fields. All-or-nothing: one `TransactWriteItems` that SETs only given fields (condition `attribute_exists(PK)`), plus a META bump if any task moves into a list. Id-only patches are skipped. 200 with full updated items in request order. |
-| `DELETE /lists`, `/tasks`, `/steps` | Body: `{"ids": [...]}`, 1–99 unique. Cascades list → its tasks → their steps, and task → its steps. Lists/tasks: one `TransactWriteItems` {META bump, Delete parents} first, then batch delete children. Steps: batch delete, plus any orphan steps (task gone, e.g. after a crash mid-cascade). Ids already gone are skipped, so retries are safe. 204. |
+| `POST /lists`, `/tasks`, `/steps` | Body: one item's fields (defaults filled). Checks limits and that `listId`/`taskId` exists. One `TransactWriteItems`: Put + META bump. 201 `{"lists": [...], "tasks": [...], "steps": [...]}` with the created item under its kind. |
+| `PATCH /lists`, `/tasks`, `/steps` | Body: `[{"id": ..., ...fields}]`, 1–99 unique ids, partial fields. All-or-nothing: one `TransactWriteItems` that SETs only given fields (condition `attribute_exists(PK)`), plus a META bump if any task moves into a list. Id-only patches are skipped. 200 `{"lists": [...], "tasks": [...], "steps": [...]}` with full updated items under their kind, in request order. Tasks only: completing a repeating task requires `?today=YYYY-MM-DD` (client's local date); the task is saved first in the transaction, then its closed steps are reopened separately (see the delete cascade) and returned in `steps` (steps deleted meanwhile are skipped). |
+| `DELETE /lists`, `/tasks`, `/steps` | Body: `{"ids": [...]}`, 1–99 unique. Cascades list → its tasks → their steps, and task → its steps. Lists/tasks: one `TransactWriteItems` {META bump, Delete parents} first, then batch delete children. Steps: batch delete, plus any orphan steps (task gone, e.g. after a crash mid-cascade). Ids already gone are skipped, so retries are safe. 200 `{"lists": [ids], "tasks": [ids], "steps": [ids]}` of everything removed, including cascaded children and swept orphan steps. Restarting a repeating task follows the same pattern, task then its steps: a failure in between leaves the task restarted with its steps still checked. |
 
 Errors (`{"error": "..."}`; nothing is written):
 
-- 400: bad JSON, bad body shape, bad/duplicate ids, unknown, invalid or missing field.
+- 400: bad JSON, bad body shape, bad/duplicate ids, unknown, invalid or missing field, repeat without due (`Repeat requires a due date`), bad or missing `today` (`Invalid today`).
 - 404: unknown route, PATCH id not found, referenced `listId`/`taskId` not found.
 - 409: limit reached (including a PATCH batch moving too many tasks into a list), or concurrent update after retries (`Concurrent update`).
 - 500: unexpected error (`Internal error`).
 
 ## Limits
 
-Defined once in `shared/limits.json`. Both apps reach it through a `shared` folder symlink (`backend/shared`, `frontend/src/shared`), so the Lambda zip includes it. `backend/schema.py` reads it; the frontend uses the text limits as input `maxLength`. Stage and priority values live in `shared/enums.json` the same way.
+Defined once in `shared/limits.json`. Both apps reach it through a `shared` folder symlink (`backend/shared`, `frontend/src/shared`), so the Lambda zip includes it. `backend/schema.py` reads it; the frontend uses the text limits as input `maxLength`. Stage, priority and repeat values live in `shared/enums.json` the same way. `shared/tests/repeat_cases.json` holds recurrence cases checked by both the backend and the frontend fake backend tests.
 
 - Per user: 10 lists, 99 tasks, 100 steps.
 - Per parent: 20 tasks per list, 10 steps per task. Tasks with no list count only toward the user cap.
@@ -66,7 +68,7 @@ Defined once in `shared/limits.json`. Both apps reach it through a `shared` fold
 ## Frontend data flow
 
 - `GET /data` once on load, then group steps under tasks. Sorting is in the UI.
-- Not optimistic: await each call, then apply the server response (creates use the server id). On error, state is unchanged and the error is shown.
+- Not optimistic: await each call, then apply the server response (creates use the server id). Every write goes through one of two helpers: changes are merged by id into lists, tasks and each task's steps (by `taskId`), adding new ones; removed ids are dropped. The UI never derives cascades or recurrence itself. On error, state is unchanged and the error is shown.
 - Lists, tasks and steps are sorted by `order` on load and after every server response. A new list gets the highest list `order` + 1, a new task the highest `order` of all tasks + 1, and a new step the highest `order` of its task's steps + 1.
 - Drag-and-drop reorder: the drop computes the new order of the one visible group (lists, the current view's tasks, or the open task's steps), then sends one `PATCH` with `{id, order: index}` for each item whose `order` changed. The UI updates from the response. Tasks in smart lists or a sorted view can't be reordered.
 - Dropping a task on a sidebar list is a `PATCH /tasks` of `listId` and an `order` below the target list's lowest, so it shows at the bottom. Dropping on Today sets `addedToToday`.

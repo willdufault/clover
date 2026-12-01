@@ -13,9 +13,7 @@ class Stale(ApiError):
         super().__init__(409, "Concurrent update")
 
 
-def response(status: int, body: object = None) -> dict:
-    if body is None:
-        return {"statusCode": status}
+def response(status: int, body: object) -> dict:
     return {
         "statusCode": status,
         "headers": {"content-type": "application/json"},

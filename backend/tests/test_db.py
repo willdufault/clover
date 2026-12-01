@@ -60,3 +60,9 @@ def test_transaction_other_error_is_raised_without_retry(mock_table: Table, monk
     with pytest.raises(ClientError):
         db.transact([put(mock_table)])
     assert sleeps == []
+
+
+def test_update_each_skips_missing_items(mock_table: Table) -> None:
+    mock_table.put_item(Item={"PK": "user-1", "SK": "STEP#a", "stage": "done"})
+    assert db.update_each("user-1", "STEP", ["gone", "a"], {"stage": "open"}) == [{"id": "a", "stage": "open"}]
+    assert mock_table.scan()["Items"] == [{"PK": "user-1", "SK": "STEP#a", "stage": "open"}]

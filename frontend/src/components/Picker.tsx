@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Label } from '../labels'
-import { PROPERTY_ROW_CLASS } from '../styles'
+import { DISABLED_CLASS, PROPERTY_ROW_CLASS } from '../styles'
 import { MenuOption } from './MenuOption'
 import { Popover, rem } from './Popover'
 
@@ -20,6 +20,7 @@ export function Picker({
   options,
   labelOf,
   showIcons = true,
+  disabled = false,
   onChange,
   children,
 }: {
@@ -29,6 +30,7 @@ export function Picker({
   options: string[]
   labelOf: (option: string) => Label
   showIcons?: boolean
+  disabled?: boolean
   onChange: (option: string) => void
   children: React.ReactNode
 }) {
@@ -40,8 +42,9 @@ export function Picker({
         aria-label={`${name}: ${labelOf(value).text}`}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
+        disabled={disabled}
         onClick={(event) => setAnchor(anchorOf(event))}
-        className={PROPERTY_ROW_CLASS}
+        className={PROPERTY_ROW_CLASS + DISABLED_CLASS}
       >
         {children}
       </button>

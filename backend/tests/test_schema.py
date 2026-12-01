@@ -12,12 +12,13 @@ field_sets = st.sampled_from([schema.LIST_FIELDS, schema.TASK_FIELDS, schema.STE
 field_names = sorted({*schema.LIST_FIELDS, *schema.TASK_FIELDS, *schema.STEP_FIELDS})
 STAGES = schema.ENUMS["stages"]
 PRIORITIES = schema.ENUMS["priorities"]
+REPEATS = schema.ENUMS["repeats"]
 field_values = st.one_of(
     st.text(),
     st.booleans(),
     st.none(),
     st.dates().map(date.isoformat),
-    st.sampled_from(STAGES + PRIORITIES),
+    st.sampled_from(STAGES + PRIORITIES + REPEATS),
     st.integers(),
     json_values,
 )
@@ -34,6 +35,7 @@ checks = {
     "title": lambda v: isinstance(v, str) and v.strip() != "" and len(v) <= schema.TITLE_MAX,
     "stage": lambda v: v in STAGES,
     "priority": lambda v: v in PRIORITIES,
+    "repeat": lambda v: v is None or v in REPEATS,
     "due": lambda v: v is None or date.fromisoformat(v).isoformat() == v,
     "addedToToday": lambda v: isinstance(v, bool),
     "listId": lambda v: v is None or isinstance(v, str),

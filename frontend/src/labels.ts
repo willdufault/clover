@@ -1,6 +1,7 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { faCalendar, faCalendarXmark, faCircle } from '@fortawesome/free-regular-svg-icons'
 import {
+  faArrowsRotate,
   faChevronDown,
   faChevronUp,
   faCircleCheck,
@@ -39,6 +40,19 @@ export const PRIORITIES = enums.priorities
 
 export const priorityLabel = (priority: string) =>
   PRIORITY_LABELS[priority] ?? { icon: faMinus, color: 'text-lichen', text: priority }
+
+const REPEAT_TEXT: Record<string, string> = { '': 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
+
+export const REPEATS = ['', ...enums.repeats]
+
+export const repeatLabel = (repeat: string | null): Label => ({
+  icon: faArrowsRotate,
+  color: 'text-lichen',
+  text: REPEAT_TEXT[repeat ?? ''] ?? '',
+})
+
+export const repeatText = (repeat: string | null) =>
+  repeat ? `Repeats ${repeatLabel(repeat).text.toLowerCase()}` : 'Does not repeat'
 
 export const dueIcon = (due: string | null): Label =>
   due && isOverdue(due)

@@ -168,6 +168,19 @@ test('deleting the selected list sends one batch request and selects the list be
   expect(backend.data.tasks.some((task) => task.listId === 'work')).toBe(false)
 })
 
+test('deleting a list removes only the tasks the server returns', async () => {
+  const user = await setup()
+  const handle = backend.handle
+  backend.handle = (method, url, body) =>
+    method === 'DELETE'
+      ? { status: 200, body: { lists: ['groceries'], tasks: ['g1'], steps: ['g1a'] } }
+      : handle(method, url, body)
+  await deleteViaMenu(user, within(nav()).getByText('Groceries'))
+  await user.click(within(nav()).getByText('All'))
+  expect(tasks()).toContain('Eggs')
+  expect(tasks()).not.toContain('Milk')
+})
+
 test('a list created while a delete is in flight survives and stays selected', async () => {
   const user = await setup()
   let release!: () => void
@@ -690,7 +703,7 @@ test('task properties follow one order in the menu, panel and row', async () => 
     within(screen.getByRole('menu'))
       .getAllByRole('menuitem')
       .map((item) => item.ariaLabel ?? item.textContent),
-  ).toEqual(['Set stage', 'Add to Today', 'Set due date', 'Set priority', 'Move to list', 'Delete'])
+  ).toEqual(['Set stage', 'Add to Today', 'Set due date', 'Set repeat', 'Set priority', 'Move to list', 'Delete'])
   await user.keyboard('{Escape}')
   await user.click(row('Milk'))
   const panel = within(aside())
@@ -698,6 +711,7 @@ test('task properties follow one order in the menu, panel and row', async () => 
     panel.getByRole('button', { name: /^Stage: / }),
     panel.getByRole('button', { name: 'Add to Today' }),
     panel.getByLabelText('Due date'),
+    panel.getByRole('button', { name: /^Repeat: / }),
     panel.getByRole('button', { name: /^Priority: / }),
     panel.getByRole('button', { name: /^List: / }),
   ]
@@ -708,12 +722,94 @@ test('task properties follow one order in the menu, panel and row', async () => 
   await pick(user, panel.getByRole('button', { name: /^Priority: / }), 'High')
   fireEvent.blur(dueInput(), { target: { value: '2026-12-01' } })
   await flush()
-  expect([...row('Milk').querySelectorAll('p span')].map((span) => span.textContent)).toEqual([
+  expect([...row('Milk').querySelectorAll('p > span')].map((span) => span.textContent)).toEqual([
     'Today',
     'Tue Dec 1',
     'High',
     '0/1',
   ])
+})
+
+const repeatIcon = (name: string) => within(row(name)).queryByTitle(/^Repeats /)
+
+const withRecurringMilk = () => {
+  vi.setSystemTime(new Date('2026-11-25T12:00:00'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  Object.assign(taskById('g1') ?? {}, {
+    due: '2026-11-23',
+    repeat: 'weekly',
+    repeatDay: 23,
+    repeatEndOfMonth: false,
+    stage: 'inProgress',
+  })
+  Object.assign(backend.data.steps[0] ?? {}, { stage: 'done' })
+}
+
+const repeatButton = () => within(aside()).getByRole('button', { name: /^Repeat: / })
+
+test('the repeat picker is disabled without a due date and sets the repeat', async () => {
+  const user = await setup()
+  await user.click(row('Milk'))
+  expect(repeatButton()).toBeDisabled()
+  expect(repeatButton()).toHaveTextContent('Does not repeat')
+  fireEvent.blur(dueInput(), { target: { value: '2030-01-07' } })
+  await flush()
+  expect(repeatButton()).toBeEnabled()
+  await pick(user, repeatButton(), 'Weekly')
+  expect(taskById('g1')?.repeat).toBe('weekly')
+  expect(repeatButton()).toHaveTextContent('Repeats weekly')
+  expect(repeatIcon('Milk')).toBeInTheDocument()
+  expect(repeatIcon('Eggs')).toBeNull()
+  expect(within(row('Milk')).getByTitle('Repeats weekly').parentElement).toHaveTextContent(/^Mon Jan 7$/)
+  expect(within(row('Milk')).getByTitle('Due')).toBeInTheDocument()
+  expect(within(aside()).getByTitle('Due')).toBeInTheDocument()
+})
+
+test('checking off a recurring task moves the due date and reopens it and its steps', async () => {
+  withRecurringMilk()
+  const user = await setup()
+  await toggleDone(user, 'Milk')
+  expect(taskById('g1')).toMatchObject({ due: '2026-11-30', stage: 'open', repeat: 'weekly' })
+  expect(within(row('Milk')).getByText('Mon Nov 30')).toBeInTheDocument()
+  expect(toggleButton('Milk')).toHaveAttribute('title', 'Open')
+  expect(within(row('Milk')).getByText('0/1')).toBeInTheDocument()
+  expect(stepStage('2% lactose free')).toBe('open')
+  await user.click(row('Milk'))
+  expect(within(stepRow('2% lactose free')).getByRole('button', { name: 'Mark done' })).toBeInTheDocument()
+})
+
+test('the UI reopens only the steps the server returns', async () => {
+  withRecurringMilk()
+  const user = await setup()
+  const handle = backend.handle
+  backend.handle = (method, url, body) => {
+    const response = handle(method, url, body)
+    return method === 'PATCH' ? { ...response, body: { ...response.body, steps: [] } } : response
+  }
+  await toggleDone(user, 'Milk')
+  expect(within(row('Milk')).getByText('Mon Nov 30')).toBeInTheDocument()
+  expect(within(row('Milk')).getByText('1/1')).toBeInTheDocument()
+})
+
+test('the repeat submenu needs a due date on every task and sets repeat in bulk', async () => {
+  const user = await setup()
+  await selectTwo(user)
+  await rightClick(user, row('Milk'))
+  expect(screen.getByRole('menuitem', { name: 'Set repeat' })).toBeDisabled()
+  await submenuClick(user, 'Set due date', 'Tomorrow')
+  await rightClick(user, row('Milk'))
+  await submenuClick(user, 'Set repeat', 'Monthly')
+  expect([taskById('g1')?.repeat, taskById('g2')?.repeat]).toEqual(['monthly', 'monthly'])
+  expect([repeatIcon('Milk'), repeatIcon('Eggs')]).toEqual([expect.anything(), expect.anything()])
+  await rightClick(user, row('Milk'))
+  await user.hover(screen.getByText('Set repeat'))
+  expect(screen.getByRole('menuitemradio', { name: 'Monthly' })).toHaveAttribute('aria-checked', 'true')
+  fireEvent.click(screen.getByText('Never', { selector: '[role^="menuitem"] span' }))
+  await flush()
+  expect([taskById('g1')?.repeat, taskById('g2')?.repeat]).toEqual([null, null])
+  expect(repeatIcon('Milk')).toBeNull()
 })
 
 test('the row actions button opens the task menu', async () => {

@@ -10,6 +10,8 @@ export const RENAME_CLASS = 'field-sizing-content rounded-md border border-clove
 
 export const TITLE_RENAME_CLASS = 'max-w-full min-w-8 pr-8 font-serif font-medium ' + RENAME_CLASS
 
+export const DISABLED_CLASS = ' disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent'
+
 export const MENU_CLASS = 'rounded-lg border border-fieldstone bg-parchment p-1 text-base shadow-sm'
 
 export const SHEET_TITLE_CLASS =
