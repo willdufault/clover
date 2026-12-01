@@ -7,7 +7,7 @@ def get_month_length(year: int, month: int) -> int:
 
 
 def derive_repeat_fields(due: date) -> dict:
-    return {"repeatDay": due.day, "repeatEndOfMonth": due.day == get_month_length(due.year, due.month)}
+    return {"repeatDay": due.day, "isRepeatEndOfMonth": due.day == get_month_length(due.year, due.month)}
 
 
 def advance_month(current: date, repeat_day: int, is_end_of_month: bool) -> date:

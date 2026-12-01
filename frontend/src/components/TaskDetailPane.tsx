@@ -9,7 +9,7 @@ import {
   isCompleted,
   PRIORITIES,
   getPriorityLabel,
-  REPEATS,
+  REPEAT_FREQUENCIES,
   getRepeatLabel,
   describeRepeat,
   STAGES,
@@ -94,9 +94,9 @@ function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPa
 }
 
 function TodayField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatch) => void }) {
-  if (!task.addedToToday)
+  if (!task.isAddedToToday)
     return (
-      <button onClick={() => onUpdate({ addedToToday: true })} className={PROPERTY_ROW_CLASS}>
+      <button onClick={() => onUpdate({ isAddedToToday: true })} className={PROPERTY_ROW_CLASS}>
         <IconSlot icon={faSunRegular} color="text-lichen" />
         Add to Today
       </button>
@@ -107,7 +107,7 @@ function TodayField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatc
       <IconSlot icon={faSun} color="text-clover" />
       <span className="flex-1">Added to Today</span>
       <button
-        onClick={() => onUpdate({ addedToToday: false })}
+        onClick={() => onUpdate({ isAddedToToday: false })}
         aria-label="Remove from Today"
         className={REMOVE_BUTTON_CLASS}
       >
@@ -181,7 +181,7 @@ export default function TaskDetailPane({
       <EditableText
         tag="span"
         text={step.title}
-        maxLength={limits.titleMax}
+        maxLength={limits.title_max}
         onCommit={(title) => onRenameStep(step.id, title)}
         className={'min-w-0 flex-1 break-words ' + getDoneTextClass(isCompleted(step.stage))}
         inputClassName={RENAME_CLASS + ' min-w-0 flex-1 px-1 text-base'}
@@ -215,7 +215,7 @@ export default function TaskDetailPane({
               key={task.id}
               tag="h2"
               text={task.title}
-              maxLength={limits.titleMax}
+              maxLength={limits.title_max}
               onCommit={(title) => onUpdateTask({ title })}
               className="-mx-1.5 w-fit max-w-full rounded-md px-1.5 font-serif text-2xl font-medium break-words text-moss transition hover:bg-moss/5"
               inputClassName={TITLE_RENAME_CLASS + ' text-2xl'}
@@ -235,7 +235,7 @@ export default function TaskDetailPane({
           <SortableContext items={task.steps} strategy={verticalListSortingStrategy}>
             <ul className="flex w-full flex-col gap-0.5">{task.steps.map(renderStepRow)}</ul>
           </SortableContext>
-          <AddInput placeholder="Add a step" maxLength={limits.titleMax} onAdd={onAddStep} />
+          <AddInput placeholder="Add a step" maxLength={limits.title_max} onAdd={onAddStep} />
           <hr className="mx-2 my-3 border-fieldstone" />
           <Picker
             name="Stage"
@@ -253,7 +253,7 @@ export default function TaskDetailPane({
           <Picker
             name="Repeat"
             value={task.repeat ?? ''}
-            options={REPEATS}
+            options={REPEAT_FREQUENCIES}
             getLabel={getRepeatLabel}
             shouldShowIcons={false}
             disabled={!task.due}

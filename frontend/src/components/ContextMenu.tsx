@@ -3,7 +3,15 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg-icons'
 import { faArrowLeft, faChevronRight, faListUl, faSun } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, getNextMonday, getToday, getTomorrow } from '../dates'
-import { getDueLabel, PRIORITIES, getPriorityLabel, REPEATS, getRepeatLabel, STAGES, getStageLabel } from '../labels'
+import {
+  getDueLabel,
+  PRIORITIES,
+  getPriorityLabel,
+  REPEAT_FREQUENCIES,
+  getRepeatLabel,
+  STAGES,
+  getStageLabel,
+} from '../labels'
 import { DISABLED_CLASS, MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
 import { clampToViewport, Popover, convertRemToPx } from './Popover'
@@ -230,12 +238,12 @@ export default function ContextMenu({
       ? {
           label: 'Remove from Today',
           icon: { icon: faSun, color: 'text-clover' },
-          action: () => onUpdateTasks({ addedToToday: false }),
+          action: () => onUpdateTasks({ isAddedToToday: false }),
         }
       : {
           label: 'Add to Today',
           icon: { icon: faSunRegular, color: 'text-lichen' },
-          action: () => onUpdateTasks({ addedToToday: true }),
+          action: () => onUpdateTasks({ isAddedToToday: true }),
         },
     {
       label: 'Set due date',
@@ -247,7 +255,7 @@ export default function ContextMenu({
       label: 'Set repeat',
       icon: getRepeatLabel(menu.repeat ?? null),
       disabled: !menu.hasAllDue,
-      submenu: REPEATS.map((repeat) => ({
+      submenu: REPEAT_FREQUENCIES.map((repeat) => ({
         label: getRepeatLabel(repeat).text,
         checked: repeat === (menu.repeat ?? ''),
         action: () => onUpdateTasks({ repeat: repeat || null }),

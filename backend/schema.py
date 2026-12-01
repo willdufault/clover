@@ -15,16 +15,16 @@ def load_shared(name: str) -> dict:
 LIMITS = load_shared("limits.json")
 ENUMS = load_shared("enums.json")
 USER_LIMITS = {
-    "LIST": LIMITS["listsPerUser"],
-    "TASK": LIMITS["tasksPerUser"],
-    "STEP": LIMITS["stepsPerUser"],
+    "LIST": LIMITS["lists_per_user"],
+    "TASK": LIMITS["tasks_per_user"],
+    "STEP": LIMITS["steps_per_user"],
 }
-TASKS_PER_LIST = LIMITS["tasksPerList"]
-STEPS_PER_TASK = LIMITS["stepsPerTask"]
-LIST_NAME_MAX = LIMITS["listNameMax"]
-TITLE_MAX = LIMITS["titleMax"]
+TASKS_PER_LIST = LIMITS["tasks_per_list"]
+STEPS_PER_TASK = LIMITS["steps_per_task"]
+LIST_NAME_MAX = LIMITS["list_name_max"]
+TITLE_MAX = LIMITS["title_max"]
 # DynamoDB transactions cap at 100 actions and the META bump takes one slot.
-BATCH_MAX = LIMITS["batchMax"]
+BATCH_MAX = LIMITS["batch_max"]
 
 
 def check_ids(ids: object) -> list:
@@ -110,9 +110,9 @@ TASK_FIELDS = {
     "title": (make_text_check(TITLE_MAX), REQUIRED),
     "stage": (make_enum_check(*ENUMS["stages"]), "open"),
     "due": (is_optional_date, None),
-    "repeat": (make_enum_check(None, *ENUMS["repeats"]), None),
+    "repeat": (make_enum_check(None, *ENUMS["repeat_frequencies"]), None),
     "priority": (make_enum_check(*ENUMS["priorities"]), "medium"),
-    "addedToToday": (is_bool, False),
+    "isAddedToToday": (is_bool, False),
     "listId": (is_optional_str, None),
     "order": (is_int32, REQUIRED),
 }

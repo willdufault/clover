@@ -110,7 +110,7 @@ test('mismatched ids are no-ops', () => {
 const stateArbitrary = fc
   .record({
     listCount: fc.nat({ max: 4 }),
-    tasks: fc.array(fc.record({ list: fc.nat(), addedToToday: fc.boolean(), stepCount: fc.nat({ max: 3 }) }), {
+    tasks: fc.array(fc.record({ list: fc.nat(), isAddedToToday: fc.boolean(), stepCount: fc.nat({ max: 3 }) }), {
       maxLength: 6,
     }),
   })
@@ -119,7 +119,7 @@ const stateArbitrary = fc
     tasks: tasks.map((task, taskIndex) =>
       makeTask(`T${taskIndex}`, {
         listId: listCount ? `L${task.list % listCount}` : null,
-        addedToToday: task.addedToToday,
+        isAddedToToday: task.isAddedToToday,
         steps: Array.from({ length: task.stepCount }, (_, stepIndex) => makeStep(`T${taskIndex}S${stepIndex}`)),
       }),
     ),
@@ -334,7 +334,7 @@ test('filterIdsToMove skips tasks already in the target list', () => {
 })
 
 test('filterIdsToMove skips tasks already in Today', () => {
-  const tasks = [makeTask('a'), makeTask('b', { addedToToday: true }), makeTask('c')]
+  const tasks = [makeTask('a'), makeTask('b', { isAddedToToday: true }), makeTask('c')]
   expect(filterIdsToMove(tasks, ['a', 'b', 'c'], TODAY_LIST_ID)).toEqual(['a', 'c'])
   expect(filterIdsToMove(tasks, ['b'], TODAY_LIST_ID)).toEqual([])
 })

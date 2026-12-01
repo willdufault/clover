@@ -14,7 +14,7 @@ export const findNeighborListId = (lists: TaskList[], ids: string[]) => {
 
 export const filterTasksInList = (tasks: Task[], listId: string) => {
   if (listId === ALL_LIST_ID) return tasks
-  if (listId === TODAY_LIST_ID) return tasks.filter((task) => task.addedToToday)
+  if (listId === TODAY_LIST_ID) return tasks.filter((task) => task.isAddedToToday)
   return tasks.filter((task) => task.listId === listId)
 }
 

@@ -6,7 +6,7 @@ type Kind = 'lists' | 'tasks' | 'steps'
 
 const DEFAULTS: Record<Kind, Record<string, unknown>> = {
   lists: { order: 0 },
-  tasks: { stage: 'open', due: null, repeat: null, priority: 'medium', addedToToday: false, listId: null, order: 0 },
+  tasks: { stage: 'open', due: null, repeat: null, priority: 'medium', isAddedToToday: false, listId: null, order: 0 },
   steps: { stage: 'open', order: 0 },
 }
 
@@ -53,7 +53,7 @@ const BAD_REQUEST = { status: 400, body: { error: 'Bad request' } }
 
 const NOT_FOUND = { status: 404, body: { error: 'Not found' } }
 
-const isBatchSizeOk = (size: number) => size >= 1 && size <= limits.batchMax
+const isBatchSizeOk = (size: number) => size >= 1 && size <= limits.batch_max
 
 const hasMissingItem = (items: Item[], patches: Item[]) =>
   patches.some((patch) => !items.some((item) => item.id === patch.id))

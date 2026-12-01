@@ -8,7 +8,7 @@ export type Task = {
   priority: string
   stage: string
   listId: string | null
-  addedToToday: boolean
+  isAddedToToday: boolean
   order: number
 }
 export type TaskList = { id: string; name: string; order: number }

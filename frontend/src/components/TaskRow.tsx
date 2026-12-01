@@ -13,7 +13,7 @@ import { StageButton } from './StageButton'
 const renderMetaItems = (task: Task) => {
   const items = []
 
-  if (task.addedToToday)
+  if (task.isAddedToToday)
     items.push(
       <span key="today" title="In Today" className="flex items-center gap-icon">
         <FontAwesomeIcon icon={faSun} className="text-clover" />

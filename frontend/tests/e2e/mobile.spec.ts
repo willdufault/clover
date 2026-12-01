@@ -353,7 +353,7 @@ test.describe('touch laptop', () => {
     await expect(milk).toBeVisible()
     expect(backend.store.tasks.find((task) => task.id === 'g1')).toMatchObject({
       listId: 'groceries',
-      addedToToday: false,
+      isAddedToToday: false,
     })
     expect(errors).toEqual([])
   })

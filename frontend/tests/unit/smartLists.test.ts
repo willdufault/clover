@@ -4,7 +4,7 @@ import { makeTask } from './makeTask'
 
 test('Today view shows only tasks added to Today, whatever their due date', () => {
   const tasks: Task[] = [
-    makeTask('flag', { addedToToday: true }),
+    makeTask('flag', { isAddedToToday: true }),
     makeTask('due', { due: '2000-01-01' }),
     makeTask('plain'),
   ]

@@ -24,9 +24,9 @@ Single prod environment in `us-east-1`. Requests flow SPA → Cognito (login) �
 - `PK` = user id (Cognito `sub`), `SK` = `LIST#<id>` | `TASK#<id>` | `STEP#<id>` | `META`, id = `uuid.uuid7()`.
 - Meta: `version` (number), one per user.
 - List: `name`, `order`.
-- Task: `title`, `stage` (`open|inProgress|waiting|done|cancelled`, default `open`), `due` (ISO date or null), `priority` (`low|medium|high`, default `medium`), `addedToToday` (default false), `listId` (null = no list), `order`, `repeat` (`daily|weekly|monthly` or null, default null).
-- Repeat needs a due date; clearing `due` clears `repeat`. Whenever `repeat` is set, or `due` changes on a repeating task, the server stores `repeatDay` (day of month of `due`) and `repeatEndOfMonth` (`due` is the month's last day); whenever `repeat` ends up null, both are null. Both are returned by the API but can't be set by the client.
-- Marking a repeating task `done` resets it instead: `due` moves forward from the current due date (monthly: `repeatDay`, clamped to the month's length, or the last day if `repeatEndOfMonth`) until it is after the client's today, `stage` goes back to `open`, and all its steps go back to `open`. No history is kept. Cancelling does not advance.
+- Task: `title`, `stage` (`open|inProgress|waiting|done|cancelled`, default `open`), `due` (ISO date or null), `priority` (`low|medium|high`, default `medium`), `isAddedToToday` (default false), `listId` (null = no list), `order`, `repeat` (`daily|weekly|monthly` or null, default null).
+- Repeat needs a due date; clearing `due` clears `repeat`. Whenever `repeat` is set, or `due` changes on a repeating task, the server stores `repeatDay` (day of month of `due`) and `isRepeatEndOfMonth` (`due` is the month's last day); whenever `repeat` ends up null, both are null. Both are returned by the API but can't be set by the client.
+- Marking a repeating task `done` resets it instead: `due` moves forward from the current due date (monthly: `repeatDay`, clamped to the month's length, or the last day if `isRepeatEndOfMonth`) until it is after the client's today, `stage` goes back to `open`, and all its steps go back to `open`. No history is kept. Cancelling does not advance.
 - Step: `taskId`, `title`, `stage` (same enum and default as task), `order`. `taskId` is set on create and can't be patched.
 - `order`: integer, required on POST, settable on PATCH. Lists sort ascending, steps ascending within their task, tasks ascending within their list (the task view shows them reversed, highest first). Ties keep load order.
 - Every request loads all of a user's items with one strongly consistent Query (`ConsistentRead=True`, no pagination; worst case ~210 items).
@@ -63,7 +63,7 @@ Defined once in `shared/limits.json`. Both apps reach it through a `shared` fold
 - Per parent: 20 tasks per list, 10 steps per task. Tasks with no list count only toward the user cap.
 - Count limits apply on create, and on task PATCH when `listId` changes (checked against the whole batch).
 - Text: list `name` ≤ 50 chars, task/step `title` ≤ 100 chars, not blank.
-- Batch size: 1–99 ids per PATCH/DELETE (`batchMax`; transactions cap at 100 actions and META takes one).
+- Batch size: 1–99 ids per PATCH/DELETE (`batch_max`; transactions cap at 100 actions and META takes one).
 
 ## Frontend data flow
 
@@ -71,4 +71,4 @@ Defined once in `shared/limits.json`. Both apps reach it through a `shared` fold
 - Not optimistic: await each call, then apply the server response (creates use the server id). Every write goes through one of two helpers: changes are merged by id into lists, tasks and each task's steps (by `taskId`), adding new ones; removed ids are dropped. The UI never derives cascades or recurrence itself. On error, state is unchanged and the error is shown.
 - Lists, tasks and steps are sorted by `order` on load and after every server response. A new list gets the highest list `order` + 1, a new task the highest `order` of all tasks + 1, and a new step the highest `order` of its task's steps + 1.
 - Drag-and-drop reorder: the drop computes the new order of the one visible group (lists, the current view's tasks, or the open task's steps), then sends one `PATCH` with `{id, order: index}` for each item whose `order` changed. The UI updates from the response. Tasks in smart lists or a sorted view can't be reordered.
-- Dropping a task on a sidebar list is a `PATCH /tasks` of `listId` and an `order` below the target list's lowest, so it shows at the bottom. Dropping on Today sets `addedToToday`.
+- Dropping a task on a sidebar list is a `PATCH /tasks` of `listId` and an `order` below the target list's lowest, so it shows at the bottom. Dropping on Today sets `isAddedToToday`.

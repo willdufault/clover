@@ -22,7 +22,7 @@ def resolve_repeat(task: dict, data: dict) -> dict:
         data = {**data, "repeat": None}
 
     if "repeat" in data and data["repeat"] is None:
-        return {**data, "repeatDay": None, "repeatEndOfMonth": None}
+        return {**data, "repeatDay": None, "isRepeatEndOfMonth": None}
 
     merged = {**task, **data}
     if not merged.get("repeat"):
@@ -113,7 +113,7 @@ def update_task(event: dict, user_id: str) -> dict:
                 schema.parse_today(event),
                 merged["repeat"],
                 int(merged["repeatDay"]),
-                merged["repeatEndOfMonth"],
+                merged["isRepeatEndOfMonth"],
             )
             data = {**data, "due": due.isoformat(), "stage": "open"}
             reset_task_ids.add(task_id)

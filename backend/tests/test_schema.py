@@ -12,13 +12,13 @@ field_sets = st.sampled_from([schema.LIST_FIELDS, schema.TASK_FIELDS, schema.STE
 field_names = sorted({*schema.LIST_FIELDS, *schema.TASK_FIELDS, *schema.STEP_FIELDS})
 STAGES = schema.ENUMS["stages"]
 PRIORITIES = schema.ENUMS["priorities"]
-REPEATS = schema.ENUMS["repeats"]
+REPEAT_FREQUENCIES = schema.ENUMS["repeat_frequencies"]
 field_values = st.one_of(
     st.text(),
     st.booleans(),
     st.none(),
     st.dates().map(date.isoformat),
-    st.sampled_from(STAGES + PRIORITIES + REPEATS),
+    st.sampled_from(STAGES + PRIORITIES + REPEAT_FREQUENCIES),
     st.integers(),
     json_values,
 )
@@ -37,9 +37,9 @@ checks = {
     "title": lambda value: isinstance(value, str) and value.strip() != "" and len(value) <= schema.TITLE_MAX,
     "stage": lambda value: value in STAGES,
     "priority": lambda value: value in PRIORITIES,
-    "repeat": lambda value: value is None or value in REPEATS,
+    "repeat": lambda value: value is None or value in REPEAT_FREQUENCIES,
     "due": lambda value: value is None or date.fromisoformat(value).isoformat() == value,
-    "addedToToday": lambda value: isinstance(value, bool),
+    "isAddedToToday": lambda value: isinstance(value, bool),
     "listId": lambda value: value is None or isinstance(value, str),
     "taskId": lambda value: isinstance(value, str),
     "order": lambda value: type(value) is int and -(2**31) <= value < 2**31,

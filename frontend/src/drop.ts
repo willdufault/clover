@@ -49,7 +49,7 @@ export const buildOrderPatches = (items: Ordered[]) =>
 export const filterIdsToMove = (tasks: Task[], ids: string[], targetListId: string) =>
   tasks
     .filter((task) => ids.includes(task.id))
-    .filter((task) => (targetListId === TODAY_LIST_ID ? !task.addedToToday : task.listId !== targetListId))
+    .filter((task) => (targetListId === TODAY_LIST_ID ? !task.isAddedToToday : task.listId !== targetListId))
     .map((task) => task.id)
 
 // The view shows the highest order first, so orders below the list's lowest put the tasks at its bottom.

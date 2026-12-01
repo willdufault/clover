@@ -136,7 +136,7 @@ export default function TaskPane({
             editRequest={renameRequest}
             tag="h1"
             text={listName ?? ''}
-            maxLength={limits.listNameMax}
+            maxLength={limits.list_name_max}
             isEditable={isRenamable}
             onCommit={(name) => onRenameList(selectedListId, name)}
             className={
@@ -194,7 +194,7 @@ export default function TaskPane({
           <Progress tasks={tasks} selectedCount={selectedIds.length} onClearSelection={onClearSelection} />
         )}
 
-        <AddInput placeholder="Add a task" maxLength={limits.titleMax} onAdd={onAddTask} className="mt-4" />
+        <AddInput placeholder="Add a task" maxLength={limits.title_max} onAdd={onAddTask} className="mt-4" />
 
         <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !isReorderable }}>
           {tasks.length > 0 && (

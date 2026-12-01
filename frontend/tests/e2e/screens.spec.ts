@@ -29,7 +29,7 @@ const createGardenSeed = () => ({
       stage: 'inProgress',
       priority: 'high',
       due: addDays(getToday(), -2),
-      addedToToday: true,
+      isAddedToToday: true,
     },
     {
       ...makeSeedTask(

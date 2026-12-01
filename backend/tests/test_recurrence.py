@@ -24,7 +24,7 @@ def compute_due_chain(repeat: str, due: str, today: str, count: int) -> list:
     current, now = date.fromisoformat(due), date.fromisoformat(today)
 
     for _ in range(count):
-        current = recurrence.compute_next_due(current, now, repeat, derived["repeatDay"], derived["repeatEndOfMonth"])
+        current = recurrence.compute_next_due(current, now, repeat, derived["repeatDay"], derived["isRepeatEndOfMonth"])
         results.append(current.isoformat())
         now = current
 
@@ -36,10 +36,10 @@ def test_next_due_matches_shared_cases(case: dict) -> None:
     assert compute_due_chain(case["repeat"], case["due"], case["today"], len(case["expected"])) == case["expected"]
 
 
-@given(dates, dates, st.sampled_from(ENUMS["repeats"]), dates)
+@given(dates, dates, st.sampled_from(ENUMS["repeat_frequencies"]), dates)
 def test_next_due_properties(due: date, today: date, repeat: str, reference_date: date) -> None:
     derived = recurrence.derive_repeat_fields(reference_date)
-    repeat_day, is_end_of_month = derived["repeatDay"], derived["repeatEndOfMonth"]
+    repeat_day, is_end_of_month = derived["repeatDay"], derived["isRepeatEndOfMonth"]
     result = recurrence.compute_next_due(due, today, repeat, repeat_day, is_end_of_month)
 
     assert result > today
@@ -89,14 +89,14 @@ def test_repeat_requires_due(call: Callable) -> None:
 
 def test_clearing_due_clears_repeat(call: Callable) -> None:
     task = create_recurring_task(call)
-    cleared = {"due": None, "repeat": None, "repeatDay": None, "repeatEndOfMonth": None}
+    cleared = {"due": None, "repeat": None, "repeatDay": None, "isRepeatEndOfMonth": None}
 
     assert call("PATCH /tasks", [{"id": task["id"], "due": None}]) == (200, build_changes(tasks=[{**task, **cleared}]))
 
 
 def test_clearing_repeat_clears_repeat_fields(call: Callable) -> None:
     task = create_recurring_task(call)
-    cleared = {"repeat": None, "repeatDay": None, "repeatEndOfMonth": None}
+    cleared = {"repeat": None, "repeatDay": None, "isRepeatEndOfMonth": None}
 
     assert call("PATCH /tasks", [{"id": task["id"], "repeat": None}]) == (
         200,
@@ -108,13 +108,13 @@ def test_setting_due_rederives_repeat_fields(call: Callable) -> None:
     task = create_recurring_task(call, "monthly", "2027-01-15")
 
     assert call("PATCH /tasks", [{"id": task["id"], "due": "2027-04-30"}])[1] == build_changes(
-        tasks=[{**task, "due": "2027-04-30", "repeatDay": 30, "repeatEndOfMonth": True}]
+        tasks=[{**task, "due": "2027-04-30", "repeatDay": 30, "isRepeatEndOfMonth": True}]
     )
 
     plain = create_item(call, "POST /tasks", {"title": "P", "due": "2027-02-28", "order": 0})
 
     assert call("PATCH /tasks", [{"id": plain["id"], "repeat": "monthly"}])[1] == build_changes(
-        tasks=[{**plain, "repeat": "monthly", "repeatDay": 28, "repeatEndOfMonth": True}]
+        tasks=[{**plain, "repeat": "monthly", "repeatDay": 28, "isRepeatEndOfMonth": True}]
     )
 
 

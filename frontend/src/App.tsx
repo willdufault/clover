@@ -206,7 +206,7 @@ export default function App() {
       write('POST', '/tasks', {
         title,
         listId: selectedList?.id ?? null,
-        addedToToday: selectedListId === TODAY_LIST_ID,
+        isAddedToToday: selectedListId === TODAY_LIST_ID,
         order: getNextOrder(tasks),
       }),
     )
@@ -263,7 +263,7 @@ export default function App() {
       moveTargets: lists.filter((list) => !menuTasks.every((task) => task.listId === list.id)),
       hasAnyDue: menuTasks.some((task) => task.due),
       hasAllDue: menuTasks.every((task) => task.due),
-      isAllInToday: menuTasks.every((task) => task.addedToToday),
+      isAllInToday: menuTasks.every((task) => task.isAddedToToday),
       stage: getSharedValue((kind === RowKind.Step ? menuSteps : menuTasks).map((item) => item.stage)),
       priority: getSharedValue(menuTasks.map((task) => task.priority)),
       due: getSharedValue(menuTasks.map((task) => task.due)),
@@ -330,7 +330,7 @@ export default function App() {
       const ids = filterIdsToMove(tasks, dragIds, targetListId)
       if (ids.length === 0) return
 
-      if (targetListId === TODAY_LIST_ID) return updateTasks(ids, { addedToToday: true })
+      if (targetListId === TODAY_LIST_ID) return updateTasks(ids, { isAddedToToday: true })
       return runReportingErrors(() => patchTasks(buildMovePatches(tasks, ids, targetListId)))
     }
 

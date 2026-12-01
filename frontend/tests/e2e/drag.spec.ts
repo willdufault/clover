@@ -28,7 +28,7 @@ test('dragging a task onto the last sidebar list moves it, and onto Today adds i
 
   await waitForDropAnimation(page)
   await drag(page, main.getByText('Eggs', { exact: true }), nav.getByText('Today', { exact: true }))
-  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.addedToToday).toBe(true)
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.isAddedToToday).toBe(true)
   await expect(main.locator('[data-kind="task"]', { hasText: 'Eggs' }).getByTitle('In Today')).toBeVisible()
 
   await waitForDropAnimation(page)
@@ -369,7 +369,7 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
   await selectBoth('Bread', 'Butter')
   await drag(page, getRow('Bread'), nav.getByText('Today', { exact: true }))
   await expect
-    .poll(() => ['g3', 'g4'].map((id) => backend.store.tasks.find((task) => task.id === id)?.addedToToday))
+    .poll(() => ['g3', 'g4'].map((id) => backend.store.tasks.find((task) => task.id === id)?.isAddedToToday))
     .toEqual([true, true])
   await expect(getRow('Bread').getByTitle('In Today')).toBeVisible()
   await expect(getRow('Butter').getByTitle('In Today')).toBeVisible()
@@ -448,7 +448,7 @@ test('dragging selected tasks within the list moves them together and the order 
 test('dragging a task in a smart list does not reorder but still moves it to a list', async ({ page }) => {
   const errors = captureErrors(page)
   const data = createSeed()
-  for (const task of data.tasks) task.addedToToday = true
+  for (const task of data.tasks) task.isAddedToToday = true
   const backend = await mockApi(page, data)
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')

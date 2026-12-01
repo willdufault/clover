@@ -43,7 +43,7 @@ export const getPriorityLabel = (priority: string) =>
 
 const REPEAT_TEXT: Record<string, string> = { '': 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 
-export const REPEATS = ['', ...enums.repeats]
+export const REPEAT_FREQUENCIES = ['', ...enums.repeat_frequencies]
 
 export const getRepeatLabel = (repeat: string | null): Label => ({
   icon: faArrowsRotate,

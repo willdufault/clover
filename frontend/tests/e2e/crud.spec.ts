@@ -88,7 +88,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   expect(backend.store.tasks.find((storedTask) => storedTask.title === 'Dune Messiah')).toMatchObject({
     stage: 'inProgress',
     due: '2030-01-02',
-    addedToToday: true,
+    isAddedToToday: true,
     priority: 'high',
   })
   expect(backend.store.steps.find((step) => step.title === 'Chapter 1')).toMatchObject({ stage: 'done' })
@@ -136,7 +136,7 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   await expect(getNavRow(page, 'All')).toHaveText('All6')
   expect(backend.store.tasks.find((task) => task.title === 'Call mom')).toMatchObject({
     listId: null,
-    addedToToday: false,
+    isAddedToToday: false,
   })
   for (const list of ['Groceries', 'Work', 'Home']) {
     await getNavRow(page, list).click()
@@ -250,7 +250,7 @@ test('bulk range select, menu actions and delete each send one request', async (
   await page.getByRole('menuitem', { name: 'Add to Today' }).click()
   await expect(main.getByTitle('In Today')).toHaveCount(3)
   await expect(getNavRow(page, 'Today')).toHaveText('Today3')
-  expect(getGroceryTasks().map((task) => task.addedToToday)).toEqual([true, true, true])
+  expect(getGroceryTasks().map((task) => task.isAddedToToday)).toEqual([true, true, true])
   await expect(main.getByText('3 selected')).toBeVisible()
   await page.screenshot({ path: 'test-results/bulk.png' })
 

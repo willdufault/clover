@@ -271,13 +271,13 @@ test('clicking the Today row adds the task, and only the X removes it', async ()
   expect(within(getAside()).queryByRole('button', { name: 'Remove from Today' })).toBeNull()
 
   await user.click(within(getAside()).getByRole('button', { name: 'Add to Today' }))
-  expect(findTask('g1')?.addedToToday).toBe(true)
+  expect(findTask('g1')?.isAddedToToday).toBe(true)
 
   await user.click(within(getAside()).getByText('Added to Today'))
-  expect(findTask('g1')?.addedToToday).toBe(true)
+  expect(findTask('g1')?.isAddedToToday).toBe(true)
 
   await user.click(within(getAside()).getByRole('button', { name: 'Remove from Today' }))
-  expect(findTask('g1')?.addedToToday).toBe(false)
+  expect(findTask('g1')?.isAddedToToday).toBe(false)
   expect(within(getAside()).getByRole('button', { name: 'Add to Today' })).toBeInTheDocument()
 })
 

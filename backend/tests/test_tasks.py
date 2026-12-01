@@ -20,11 +20,11 @@ def test_create_defaults(call: Callable) -> None:
         "due": None,
         "repeat": None,
         "priority": "medium",
-        "addedToToday": False,
+        "isAddedToToday": False,
         "listId": None,
         "order": 0,
         "repeatDay": None,
-        "repeatEndOfMonth": None,
+        "isRepeatEndOfMonth": None,
     }
 
 
@@ -36,7 +36,7 @@ def test_create_all_fields(call: Callable) -> None:
         "due": "2026-12-01",
         "repeat": "weekly",
         "priority": "high",
-        "addedToToday": True,
+        "isAddedToToday": True,
         "listId": task_list["id"],
         "order": 4,
     }
@@ -45,7 +45,7 @@ def test_create_all_fields(call: Callable) -> None:
     task = response["tasks"][0]
 
     assert status == 201
-    assert task == {"id": task["id"], **body, "repeatDay": 1, "repeatEndOfMonth": False}
+    assert task == {"id": task["id"], **body, "repeatDay": 1, "isRepeatEndOfMonth": False}
 
 
 def test_create_validation(call: Callable) -> None:
@@ -55,7 +55,7 @@ def test_create_validation(call: Callable) -> None:
     assert call("POST /tasks", {"title": "T", "priority": "urgent", "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "due": "tomorrow", "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "due": "2024-W01-1", "order": 0})[0] == 400
-    assert call("POST /tasks", {"title": "T", "addedToToday": "yes", "order": 0})[0] == 400
+    assert call("POST /tasks", {"title": "T", "isAddedToToday": "yes", "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "listId": 5, "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "listId": "missing", "order": 0})[0] == 404
     assert call("POST /tasks", {"title": "x" * TITLE_MAX, "order": 0})[0] == 201

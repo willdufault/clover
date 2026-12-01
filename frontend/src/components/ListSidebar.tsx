@@ -120,7 +120,7 @@ export default function ListSidebar({
 
           <AddInput
             placeholder="Add a list"
-            maxLength={limits.listNameMax}
+            maxLength={limits.list_name_max}
             onAdd={onCreateList}
             className="mt-2 shrink-0"
           />
