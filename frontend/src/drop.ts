@@ -1,5 +1,5 @@
 import { RowKind, type Task, type TaskList } from './types'
-import { TODAY_LIST_ID, tasksInList } from './smartLists'
+import { TODAY_LIST_ID, filterTasksInList } from './smartLists'
 
 const moveById = <T extends { id: string }>(items: T[], ids: string[], overId: string, after: boolean): T[] => {
   const over = items.find((item) => item.id === overId)
@@ -31,7 +31,7 @@ export const applyDrop = (
 ) => {
   const groups = [
     { kind: RowKind.List, items: lists as Ordered[], ids: [activeId], after },
-    { kind: RowKind.Task, items: tasksInList(tasks, selectedListId), ids: dragIds, after: !after },
+    { kind: RowKind.Task, items: filterTasksInList(tasks, selectedListId), ids: dragIds, after: !after },
     { kind: RowKind.Step, items: detailTask?.steps ?? [], ids: [activeId], after },
   ]
   const group = groups.find(({ items }) => has(items, activeId) && has(items, overId))
@@ -40,17 +40,17 @@ export const applyDrop = (
   return items === group.items ? null : { kind: group.kind, items }
 }
 
-export const orderPatches = (items: Ordered[]) =>
+export const buildOrderPatches = (items: Ordered[]) =>
   items.flatMap((item, order) => (item.order === order ? [] : [{ id: item.id, order }]))
 
-export const idsToMove = (tasks: Task[], ids: string[], targetListId: string) =>
+export const filterIdsToMove = (tasks: Task[], ids: string[], targetListId: string) =>
   tasks
     .filter((task) => ids.includes(task.id))
     .filter((task) => (targetListId === TODAY_LIST_ID ? !task.addedToToday : task.listId !== targetListId))
     .map((task) => task.id)
 
 // The view shows the highest order first, so orders below the list's lowest put the tasks at its bottom.
-export const movedToList = (tasks: Task[], ids: string[], listId: string) => {
-  const lowest = Math.min(0, ...tasksInList(tasks, listId).map((task) => task.order))
+export const buildMovePatches = (tasks: Task[], ids: string[], listId: string) => {
+  const lowest = Math.min(0, ...filterTasksInList(tasks, listId).map((task) => task.order))
   return ids.map((id, i) => ({ id, listId, order: lowest - ids.length + i }))
 }

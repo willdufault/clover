@@ -23,17 +23,17 @@ STEPS_PER_TASK = LIMITS["stepsPerTask"]
 LIST_NAME_MAX = LIMITS["listNameMax"]
 TITLE_MAX = LIMITS["titleMax"]
 # DynamoDB transactions cap at 100 actions and the META bump takes one slot.
-MAX_BATCH = LIMITS["batchMax"]
+BATCH_MAX = LIMITS["batchMax"]
 
 
 def check_ids(ids: object) -> list:
     if not (
         isinstance(ids, list)
-        and 1 <= len(ids) <= MAX_BATCH
+        and 1 <= len(ids) <= BATCH_MAX
         and all(isinstance(i, str) for i in ids)
         and len(set(ids)) == len(ids)
     ):
-        raise ApiError(400, f"IDs must be 1-{MAX_BATCH} unique strings")
+        raise ApiError(400, f"IDs must be 1-{BATCH_MAX} unique strings")
     return ids
 
 
@@ -43,7 +43,7 @@ def parse_ids(event: dict) -> list:
 
 def parse_today(event: dict) -> date:
     today = (event.get("queryStringParameters") or {}).get("today")
-    if today is None or not optional_date(today):
+    if today is None or not is_optional_date(today):
         raise ApiError(400, "Invalid today")
     return date.fromisoformat(today)
 
@@ -59,11 +59,11 @@ def parse_patches(event: dict, fields: dict) -> list:
 REQUIRED = object()
 
 
-def text(max_len: int) -> Callable:
+def make_text_check(max_len: int) -> Callable:
     return lambda v: isinstance(v, str) and v.strip() != "" and len(v) <= max_len
 
 
-def one_of(*options: str | None) -> Callable:
+def make_enum_check(*options: str | None) -> Callable:
     return lambda v: v in options
 
 
@@ -75,15 +75,15 @@ def is_str(v: object) -> bool:
     return isinstance(v, str)
 
 
-def is_order(v: object) -> bool:
+def is_int32(v: object) -> bool:
     return type(v) is int and -(2**31) <= v < 2**31
 
 
-def optional_str(v: object) -> bool:
+def is_optional_str(v: object) -> bool:
     return v is None or isinstance(v, str)
 
 
-def optional_date(v: object) -> bool:
+def is_optional_date(v: object) -> bool:
     if not isinstance(v, str):
         return v is None
     try:
@@ -93,24 +93,24 @@ def optional_date(v: object) -> bool:
         return False
 
 
-LIST_FIELDS = {"name": (text(LIST_NAME_MAX), REQUIRED), "order": (is_order, REQUIRED)}
+LIST_FIELDS = {"name": (make_text_check(LIST_NAME_MAX), REQUIRED), "order": (is_int32, REQUIRED)}
 TASK_FIELDS = {
-    "title": (text(TITLE_MAX), REQUIRED),
-    "stage": (one_of(*ENUMS["stages"]), "open"),
-    "due": (optional_date, None),
-    "repeat": (one_of(None, *ENUMS["repeats"]), None),
-    "priority": (one_of(*ENUMS["priorities"]), "medium"),
+    "title": (make_text_check(TITLE_MAX), REQUIRED),
+    "stage": (make_enum_check(*ENUMS["stages"]), "open"),
+    "due": (is_optional_date, None),
+    "repeat": (make_enum_check(None, *ENUMS["repeats"]), None),
+    "priority": (make_enum_check(*ENUMS["priorities"]), "medium"),
     "addedToToday": (is_bool, False),
-    "listId": (optional_str, None),
-    "order": (is_order, REQUIRED),
+    "listId": (is_optional_str, None),
+    "order": (is_int32, REQUIRED),
 }
 STEP_FIELDS = {
     "taskId": (is_str, REQUIRED),
-    "title": (text(TITLE_MAX), REQUIRED),
-    "stage": (one_of(*ENUMS["stages"]), "open"),
-    "order": (is_order, REQUIRED),
+    "title": (make_text_check(TITLE_MAX), REQUIRED),
+    "stage": (make_enum_check(*ENUMS["stages"]), "open"),
+    "order": (is_int32, REQUIRED),
 }
-STEP_EDITABLE = {k: v for k, v in STEP_FIELDS.items() if k != "taskId"}
+STEP_EDITABLE_FIELDS = {k: v for k, v in STEP_FIELDS.items() if k != "taskId"}
 
 
 def validate(fields: dict, body: dict, partial: bool = False) -> dict:

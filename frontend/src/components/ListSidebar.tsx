@@ -2,10 +2,10 @@ import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faClover, faRightFromBracket, faXmark } from '@fortawesome/free-solid-svg-icons'
-import { SAFE_AREA_CLASS, ICON_BUTTON_CLASS, sidebarRowClass } from '../styles'
+import { SAFE_AREA_CLASS, ICON_BUTTON_CLASS, getSidebarRowClass } from '../styles'
 import { isCompleted } from '../labels'
 import { RowKind, type Task, type TaskList } from '../types'
-import { ALL_LIST_ID, SMART_LIST_ICONS, SMART_LIST_NAMES, TODAY_LIST_ID, tasksInList } from '../smartLists'
+import { ALL_LIST_ID, SMART_LIST_ICONS, SMART_LIST_NAMES, TODAY_LIST_ID, filterTasksInList } from '../smartLists'
 import { logout } from '../api'
 import { TaskCountBadge } from './TaskCountBadge'
 import { IconSlot } from './IconSlot'
@@ -15,15 +15,15 @@ import { SortableRow } from './SortableRow'
 import { useModalFocus } from '../useModalFocus'
 import type { OpenContextMenu } from './ContextMenu'
 
-const openCount = (tasks: Task[], listId: string) =>
-  tasksInList(tasks, listId).filter((task) => !isCompleted(task.stage)).length
+const countOpenTasks = (tasks: Task[], listId: string) =>
+  filterTasksInList(tasks, listId).filter((task) => !isCompleted(task.stage)).length
 
 export default function ListSidebar({
   lists,
   tasks,
   selectedListId,
   dragOverListId,
-  menuIds,
+  menuTargetIds,
   drawerOpen,
   inert,
   onClose,
@@ -35,7 +35,7 @@ export default function ListSidebar({
   tasks: Task[]
   selectedListId: string
   dragOverListId: string | null
-  menuIds: string[]
+  menuTargetIds: string[]
   drawerOpen: boolean
   inert: boolean
   onClose: () => void
@@ -77,23 +77,23 @@ export default function ListSidebar({
           <div
             ref={setTodayRef}
             onClick={() => onSelectList(TODAY_LIST_ID)}
-            className={sidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID)}
+            className={getSidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID)}
           >
             <span className="flex items-center gap-icon">
               <IconSlot icon={SMART_LIST_ICONS[TODAY_LIST_ID]} color="text-clover" />
               {SMART_LIST_NAMES[TODAY_LIST_ID]}
             </span>
-            <TaskCountBadge count={openCount(tasks, TODAY_LIST_ID)} />
+            <TaskCountBadge count={countOpenTasks(tasks, TODAY_LIST_ID)} />
           </div>
           <div
             onClick={() => onSelectList(ALL_LIST_ID)}
-            className={sidebarRowClass(selectedListId === ALL_LIST_ID, false)}
+            className={getSidebarRowClass(selectedListId === ALL_LIST_ID, false)}
           >
             <span className="flex items-center gap-icon">
               <IconSlot icon={SMART_LIST_ICONS[ALL_LIST_ID]} color="text-clover" />
               {SMART_LIST_NAMES[ALL_LIST_ID]}
             </span>
-            <TaskCountBadge count={openCount(tasks, ALL_LIST_ID)} />
+            <TaskCountBadge count={countOpenTasks(tasks, ALL_LIST_ID)} />
           </div>
           <hr className="mx-3 my-3 border-fieldstone" />
           <SortableContext items={lists} strategy={verticalListSortingStrategy}>
@@ -105,14 +105,14 @@ export default function ListSidebar({
                 tag="div"
                 onClick={() => onSelectList(list.id)}
                 onContextMenu={onContextMenu(RowKind.List, list.id)}
-                className={sidebarRowClass(
+                className={getSidebarRowClass(
                   list.id === selectedListId,
                   list.id === dragOverListId,
-                  menuIds.includes(list.id),
+                  menuTargetIds.includes(list.id),
                 )}
               >
                 <span className="line-clamp-1 min-w-0 break-words">{list.name}</span>
-                <TaskCountBadge count={openCount(tasks, list.id)} />
+                <TaskCountBadge count={countOpenTasks(tasks, list.id)} />
               </SortableRow>
             ))}
           </SortableContext>

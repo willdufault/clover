@@ -35,7 +35,7 @@ const getAccessToken = async () => {
   return (await userManager.signinSilent().catch(() => null))?.access_token
 }
 
-export const api = async <T>(method: string, path: string, body?: object): Promise<T> => {
+export const requestApi = async <T>(method: string, path: string, body?: object): Promise<T> => {
   const response = await fetch(import.meta.env.VITE_API_URL + path, {
     method,
     headers: {

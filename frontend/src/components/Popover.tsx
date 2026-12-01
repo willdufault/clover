@@ -5,15 +5,16 @@ import { useModalFocus } from '../useModalFocus'
 
 const MARGIN = 8
 
-export const rem = (value: number) => value * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
+export const convertRemToPx = (value: number) =>
+  value * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
 
-export const fit = (start: number, size: number, limit: number) =>
+export const clampToViewport = (start: number, size: number, limit: number) =>
   Math.max(MARGIN, Math.min(start, limit - MARGIN - size))
 
 export function Popover({
   x,
   y,
-  above = y,
+  anchorTop = y,
   width,
   title,
   focusFirst = false,
@@ -23,7 +24,7 @@ export function Popover({
 }: {
   x: number
   y: number
-  above?: number
+  anchorTop?: number
   width: number
   title?: string
   focusFirst?: boolean
@@ -38,8 +39,8 @@ export function Popover({
     const panel = panelRef.current
     if (!panel) return
     const height = panel.offsetHeight
-    const top = y + height <= window.innerHeight - MARGIN ? y : above - height
-    panel.style.top = fit(top, height, window.innerHeight) + 'px'
+    const top = y + height <= window.innerHeight - MARGIN ? y : anchorTop - height
+    panel.style.top = clampToViewport(top, height, window.innerHeight) + 'px'
   })
 
   useEffect(() => {
@@ -77,7 +78,7 @@ export function Popover({
           MENU_CLASS +
           ' pointer-coarse:max-h-96 pointer-coarse:overflow-x-hidden pointer-coarse:overflow-y-auto sheet:inset-x-0! sheet:top-auto! sheet:bottom-0 sheet:max-h-3/4 sheet:w-auto! sheet:rounded-b-none sheet:rounded-t-2xl sheet:border-x-0 sheet:border-b-0 sheet:px-2 sheet:pb-[calc(env(safe-area-inset-bottom)+1rem)]'
         }
-        style={{ left: fit(x, width, window.innerWidth), width }}
+        style={{ left: clampToViewport(x, width, window.innerWidth), width }}
       >
         <span aria-hidden className="mx-auto mt-1 mb-2 hidden h-1 w-10 rounded-full bg-fieldstone sheet:block" />
         {title && <p className={'hidden sheet:block ' + SHEET_TITLE_CLASS}>{title}</p>}

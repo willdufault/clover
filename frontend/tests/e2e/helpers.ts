@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 import { loadEnv } from 'vite'
-import { createFakeBackend, seed } from '../fakeBackend'
+import { createFakeBackend, createSeed } from '../fakeBackend'
 
-export const mockApi = async (page: Page, data = seed()) => {
+export const mockApi = async (page: Page, data = createSeed()) => {
   const backend = createFakeBackend(data)
   const env = loadEnv('development', process.cwd())
   const key = `oidc.user:${env.VITE_COGNITO_ISSUER}:${env.VITE_COGNITO_CLIENT_ID}`
@@ -37,29 +37,29 @@ export const captureErrors = (page: Page) => {
   return errors
 }
 
-export const box = async (locator: Locator) => {
+export const getBox = async (locator: Locator) => {
   const bounds = await locator.boundingBox()
   if (!bounds) throw new Error('Element is not visible')
   return bounds
 }
 
-export const center = async (locator: Locator, at = 0.5) => {
-  const b = await box(locator)
+export const getCenter = async (locator: Locator, at = 0.5) => {
+  const b = await getBox(locator)
   return { x: b.x + b.width / 2, y: b.y + b.height * at }
 }
 
 type Point = { x: number; y: number }
 
-export const lineSide = (row: Locator) =>
+export const getDropLineSide = (row: Locator) =>
   row.evaluate((el) => {
     const style = getComputedStyle(el, '::before')
     if (style.content === 'none') return null
     return style.top === '0px' ? 'above' : 'below'
   })
 
-export const lineSides = async (rows: Locator) => Promise.all((await rows.all()).map(lineSide))
+export const getDropLineSides = async (rows: Locator) => Promise.all((await rows.all()).map(getDropLineSide))
 
-export const sidesAt = (rows: Locator, pointerY: number) =>
+export const computeExpectedSides = (rows: Locator, pointerY: number) =>
   rows.evaluateAll(
     (els, y) =>
       els.map((el) => {
@@ -77,19 +77,21 @@ export const sweep = async (rows: Locator, start: Point, moveTo: (to: Point) => 
   ]
   for (const y of ys) {
     await moveTo({ x: start.x, y })
-    await expect.poll(() => lineSides(rows), { timeout: 1000, message: `y=${y}` }).toEqual(await sidesAt(rows, y))
+    await expect
+      .poll(() => getDropLineSides(rows), { timeout: 1000, message: `y=${y}` })
+      .toEqual(await computeExpectedSides(rows, y))
   }
 }
 
 export const grab = async (page: Page, from: Locator) => {
-  const start = await center(from)
+  const start = await getCenter(from)
   await page.mouse.move(start.x, start.y)
   await page.mouse.down()
   return start
 }
 
 export const glide = async (page: Page, start: { x: number; y: number }, to: Locator, at = 0.5) => {
-  const end = await center(to, at)
+  const end = await getCenter(to, at)
   for (let i = 1; i <= 10; i++)
     await page.mouse.move(start.x + (end.x - start.x) * (i / 10), start.y + (end.y - start.y) * (i / 10))
 }
@@ -99,7 +101,7 @@ export const drag = async (page: Page, from: Locator, to: Locator) => {
   await page.mouse.up()
 }
 
-export const navRow = (page: Page, name: string) => page.locator('nav > div', { hasText: name })
+export const getNavRow = (page: Page, name: string) => page.locator('nav > div', { hasText: name })
 
 export const waitForDropAnimation = (page: Page) => page.waitForTimeout(500)
 
@@ -108,9 +110,9 @@ export const pick = async (page: Page, trigger: Locator, option: string) => {
   await page.getByRole('menuitemradio', { name: option, exact: true }).click()
 }
 
-export const stageButton = (row: Locator) => row.getByRole('button', { name: /^Stage: / })
+export const getStageButton = (row: Locator) => row.getByRole('button', { name: /^Stage: / })
 
-export const finger = async (page: Page, from: Point) => {
+export const startTouch = async (page: Page, from: Point) => {
   const cdp = await page.context().newCDPSession(page)
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: Point[]) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
@@ -127,14 +129,14 @@ export const finger = async (page: Page, from: Point) => {
 }
 
 export const longPress = async (page: Page, target: Locator) => {
-  const f = await finger(page, await center(target))
+  const f = await startTouch(page, await getCenter(target))
   await page.waitForTimeout(600)
   await f.up()
 }
 
 export const touchDrag = async (page: Page, from: Locator, to: Locator) => {
-  const f = await finger(page, await center(from))
+  const f = await startTouch(page, await getCenter(from))
   await page.locator('[data-overlay]').waitFor()
-  await f.move(await center(to))
+  await f.move(await getCenter(to))
   await f.up()
 }

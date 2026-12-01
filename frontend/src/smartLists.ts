@@ -6,13 +6,13 @@ export const ALL_LIST_ID = 'all'
 
 export const TODAY_LIST_ID = 'today'
 
-export const neighborListId = (lists: TaskList[], ids: string[]) => {
+export const findNeighborListId = (lists: TaskList[], ids: string[]) => {
   const remaining = lists.filter((list) => !ids.includes(list.id))
   const index = lists.findIndex((list) => ids.includes(list.id))
   return (remaining[index - 1] ?? remaining[0])?.id ?? ALL_LIST_ID
 }
 
-export const tasksInList = (tasks: Task[], listId: string) => {
+export const filterTasksInList = (tasks: Task[], listId: string) => {
   if (listId === ALL_LIST_ID) return tasks
   if (listId === TODAY_LIST_ID) return tasks.filter((task) => task.addedToToday)
   return tasks.filter((task) => task.listId === listId)

@@ -11,8 +11,8 @@ import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { EditableText } from './EditableText'
 import type { OpenContextMenu } from './ContextMenu'
-import { Popover, rem } from './Popover'
-import { anchorOf, type Anchor } from './Picker'
+import { Popover, convertRemToPx } from './Popover'
+import { getAnchor, type PickerAnchor } from './Picker'
 import { TaskRow } from './TaskRow'
 import { SortMenu } from './SortMenu'
 import { MenuOption } from './MenuOption'
@@ -76,7 +76,7 @@ export default function TaskPane({
   reorderable,
   tasks,
   selectedIds,
-  menuIds,
+  menuTargetIds,
   dragIds,
   sort,
   onAddTask,
@@ -97,7 +97,7 @@ export default function TaskPane({
   reorderable: boolean
   tasks: Task[]
   selectedIds: string[]
-  menuIds: string[]
+  menuTargetIds: string[]
   dragIds: string[]
   sort: SortCriteria | null
   onAddTask: (text: string) => void
@@ -112,9 +112,9 @@ export default function TaskPane({
   inert: boolean
   wide: boolean
 }) {
-  const [listMenu, setListMenu] = useState<Anchor | null>(null)
+  const [listMenuAnchor, setListMenuAnchor] = useState<PickerAnchor | null>(null)
   const [renameRequest, setRenameRequest] = useState(0)
-  const closeListMenu = () => setListMenu(null)
+  const closeListMenu = () => setListMenuAnchor(null)
   const columnClass = 'mx-auto w-full max-w-3xl ' + (wide ? 'xl:max-w-5xl' : '2xl:max-w-4xl')
 
   return (
@@ -147,20 +147,20 @@ export default function TaskPane({
             <button
               aria-label="List actions"
               aria-haspopup="menu"
-              aria-expanded={!!listMenu}
-              onClick={(event) => setListMenu(anchorOf(event))}
+              aria-expanded={!!listMenuAnchor}
+              onClick={(event) => setListMenuAnchor(getAnchor(event))}
               className={ICON_BUTTON_CLASS + ' size-10 text-lg text-lichen'}
             >
               <FontAwesomeIcon icon={faEllipsis} />
             </button>
           )}
-          {listMenu && (
+          {listMenuAnchor && (
             <Popover
-              x={listMenu.rect.left}
-              y={listMenu.rect.bottom + 4}
-              width={rem(12)}
+              x={listMenuAnchor.rect.left}
+              y={listMenuAnchor.rect.bottom + 4}
+              width={convertRemToPx(12)}
               title={listName}
-              focusFirst={listMenu.keyboard}
+              focusFirst={listMenuAnchor.keyboard}
               onClose={closeListMenu}
             >
               <MenuOption
@@ -202,8 +202,8 @@ export default function TaskPane({
                   key={task.id}
                   task={task}
                   selected={selectedIds.includes(task.id)}
-                  menuOpen={menuIds.includes(task.id)}
-                  hidden={dragIds.includes(task.id)}
+                  isMenuTarget={menuTargetIds.includes(task.id)}
+                  isDragged={dragIds.includes(task.id)}
                   onSelect={(event) => onSelectTask(task.id, event)}
                   onToggleDone={() => onToggleDone(task)}
                   onContextMenu={onContextMenu}

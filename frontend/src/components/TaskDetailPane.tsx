@@ -5,19 +5,19 @@ import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg
 import { faChevronDown, faListUl, faSun, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, isOverdue } from '../dates'
 import {
-  dueIcon,
+  getDueLabel,
   isCompleted,
   PRIORITIES,
-  priorityLabel,
+  getPriorityLabel,
   REPEATS,
-  repeatLabel,
-  repeatText,
+  getRepeatLabel,
+  describeRepeat,
   STAGES,
-  stageLabel,
+  getStageLabel,
   type Label,
 } from '../labels'
 import {
-  doneTextClass,
+  getDoneTextClass,
   PROPERTY_ROW_CLASS,
   ICON_SLOT_CLASS,
   RENAME_CLASS,
@@ -26,7 +26,7 @@ import {
   ICON_BUTTON_CLASS,
   TITLE_RENAME_CLASS,
   TRAILING_ICON_CLASS,
-  rowStateClass,
+  getRowStateClass,
 } from '../styles'
 import { RowKind, type Step, type Task, type TaskList, type TaskPatch } from '../types'
 import { AddInput } from './AddInput'
@@ -48,7 +48,7 @@ const Chevron = () => (
   </span>
 )
 
-const dueText = (due: string | null) => {
+const describeDue = (due: string | null) => {
   if (!due) return { text: 'No due date', color: 'text-moss/80' }
   if (isOverdue(due)) return { text: `${formatDueDate(due)}, overdue`, color: 'text-rosehip' }
   return { text: formatDueDate(due), color: 'text-moss' }
@@ -57,14 +57,14 @@ const dueText = (due: string | null) => {
 function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatch) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
   const due = draft ?? task.due
-  const icon = dueIcon(due)
-  const text = dueText(due)
+  const dueLabel = getDueLabel(due)
+  const dueDisplay = describeDue(due)
   return (
     <div className={PROPERTY_ROW_CLASS + ' relative has-focus-visible:outline-2 has-focus-visible:outline-clover'}>
-      <span className={ICON_SLOT_CLASS + ' ' + icon.color}>
-        <FontAwesomeIcon icon={icon.icon} title={due ? icon.text : undefined} />
+      <span className={ICON_SLOT_CLASS + ' ' + dueLabel.color}>
+        <FontAwesomeIcon icon={dueLabel.icon} title={due ? dueLabel.text : undefined} />
       </span>
-      <span className={'flex-1 ' + text.color}>{text.text}</span>
+      <span className={'flex-1 ' + dueDisplay.color}>{dueDisplay.text}</span>
       <input
         type="date"
         aria-label="Due date"
@@ -126,7 +126,7 @@ export default function TaskDetailPane({
   lists,
   modal,
   selectedStepIds,
-  menuIds,
+  menuTargetIds,
   onSelectStep,
   onContextMenu,
 }: {
@@ -141,21 +141,21 @@ export default function TaskDetailPane({
   lists: TaskList[]
   modal: boolean
   selectedStepIds: string[]
-  menuIds: string[]
+  menuTargetIds: string[]
   onSelectStep: (id: string, event: React.MouseEvent) => void
   onContextMenu: OpenContextMenu
 }) {
   const closeRef = useModalFocus<HTMLButtonElement>(modal)
-  const listLabel = (id: string): Label => ({
+  const getListLabel = (id: string): Label => ({
     icon: faListUl,
     color: 'text-lichen',
     text: lists.find((list) => list.id === id)?.name ?? 'No list',
   })
-  const stageInfo = stageLabel(task.stage)
-  const priorityInfo = priorityLabel(task.priority)
-  const listInfo = listLabel(task.listId ?? '')
-  const repeatInfo = repeatLabel(task.repeat)
-  const stepRow = (step: Step) => (
+  const stageLabel = getStageLabel(task.stage)
+  const priorityLabel = getPriorityLabel(task.priority)
+  const listLabel = getListLabel(task.listId ?? '')
+  const repeatLabel = getRepeatLabel(task.repeat)
+  const renderStepRow = (step: Step) => (
     <SortableRow
       key={step.id}
       id={step.id}
@@ -166,8 +166,8 @@ export default function TaskDetailPane({
       selected={selectedStepIds.includes(step.id)}
       className={
         'group flex select-none items-start gap-icon rounded-lg px-2 py-2 text-base ' +
-        (selectedStepIds.includes(step.id) || menuIds.includes(step.id)
-          ? rowStateClass(true, false)
+        (selectedStepIds.includes(step.id) || menuTargetIds.includes(step.id)
+          ? getRowStateClass(true, false)
           : 'hover:bg-moss/5')
       }
     >
@@ -177,7 +177,7 @@ export default function TaskDetailPane({
         text={step.title}
         maxLength={limits.titleMax}
         onCommit={(title) => onRenameStep(step.id, title)}
-        className={'min-w-0 flex-1 break-words ' + doneTextClass(isCompleted(step.stage))}
+        className={'min-w-0 flex-1 break-words ' + getDoneTextClass(isCompleted(step.stage))}
         inputClassName={RENAME_CLASS + ' min-w-0 flex-1 px-1 text-base'}
       />
       <button
@@ -227,7 +227,7 @@ export default function TaskDetailPane({
 
         <div className="min-w-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable] px-2 pb-16 sm:px-4">
           <SortableContext items={task.steps} strategy={verticalListSortingStrategy}>
-            <ul className="flex w-full flex-col gap-0.5">{task.steps.map(stepRow)}</ul>
+            <ul className="flex w-full flex-col gap-0.5">{task.steps.map(renderStepRow)}</ul>
           </SortableContext>
           <AddInput placeholder="Add a step" maxLength={limits.titleMax} onAdd={onAddStep} />
           <hr className="mx-2 my-3 border-fieldstone" />
@@ -235,11 +235,11 @@ export default function TaskDetailPane({
             name="Stage"
             value={task.stage}
             options={STAGES}
-            labelOf={stageLabel}
+            getLabel={getStageLabel}
             onChange={(stage) => onUpdateTask({ stage })}
           >
-            <IconSlot {...stageInfo} />
-            {stageInfo.text}
+            <IconSlot {...stageLabel} />
+            {stageLabel.text}
             <Chevron />
           </Picker>
           <TodayField task={task} onUpdate={onUpdateTask} />
@@ -248,24 +248,24 @@ export default function TaskDetailPane({
             name="Repeat"
             value={task.repeat ?? ''}
             options={REPEATS}
-            labelOf={repeatLabel}
+            getLabel={getRepeatLabel}
             showIcons={false}
             disabled={!task.due}
             onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
           >
-            <IconSlot {...repeatInfo} />
-            {repeatText(task.repeat)}
+            <IconSlot {...repeatLabel} />
+            {describeRepeat(task.repeat)}
             <Chevron />
           </Picker>
           <Picker
             name="Priority"
             value={task.priority}
             options={PRIORITIES}
-            labelOf={priorityLabel}
+            getLabel={getPriorityLabel}
             onChange={(priority) => onUpdateTask({ priority })}
           >
-            <IconSlot {...priorityInfo} />
-            {priorityInfo.text} priority
+            <IconSlot {...priorityLabel} />
+            {priorityLabel.text} priority
             <Chevron />
           </Picker>
           {lists.length > 0 && (
@@ -274,12 +274,12 @@ export default function TaskDetailPane({
               title="Move to list"
               value={task.listId ?? ''}
               options={lists.map((list) => list.id)}
-              labelOf={listLabel}
+              getLabel={getListLabel}
               showIcons={false}
               onChange={(listId) => onUpdateTask({ listId })}
             >
-              <IconSlot {...listInfo} />
-              <span className="min-w-0 truncate">{listInfo.text}</span>
+              <IconSlot {...listLabel} />
+              <span className="min-w-0 truncate">{listLabel.text}</span>
               <Chevron />
             </Picker>
           )}

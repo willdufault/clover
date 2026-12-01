@@ -33,7 +33,7 @@ const useLongPress = (onLongPress: (event: MenuAnchor) => void, dragging: boolea
         state.fired = true
         setPressing(false)
         document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
-        onLongPress({ clientX, clientY: rect.bottom + 4, above: rect.top - 4 })
+        onLongPress({ clientX, clientY: rect.bottom + 4, anchorTop: rect.top - 4 })
       }, 500)
       press.current = state
       setPressing(true)
@@ -64,7 +64,7 @@ export function SortableRow({
   className,
   onClick,
   onContextMenu,
-  hidden,
+  isDragged,
   selected,
   children,
 }: {
@@ -74,7 +74,7 @@ export function SortableRow({
   className: string
   onClick: (event: React.MouseEvent) => void
   onContextMenu: (event: MenuAnchor) => void
-  hidden?: boolean
+  isDragged?: boolean
   selected?: boolean
   children: React.ReactNode
 }) {
@@ -112,7 +112,7 @@ export function SortableRow({
         if ((event.nativeEvent as PointerEvent).pointerType !== 'touch') onContextMenu(event)
       }}
       className={
-        (isDragging || hidden ? hideClass : dropIndicator) +
+        (isDragging || isDragged ? hideClass : dropIndicator) +
         (pressing ? 'duration-500 ease-out motion-safe:scale-98 ' : '') +
         rowClass
       }

@@ -1,6 +1,6 @@
 export const hasModifier = (event: React.MouseEvent) => event.ctrlKey || event.metaKey || event.shiftKey
 
-export const nextSelection = (
+export const getNextSelection = (
   selected: string[],
   visibleIds: string[],
   clickedId: string,

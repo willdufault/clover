@@ -22,19 +22,19 @@ export const MENU_ITEM_CLASS =
 
 export const META_TEXT_CLASS = 'text-sm text-moss/80'
 
-export const doneTextClass = (done: boolean) => (done ? 'text-moss/75 line-through decoration-moss/40' : 'text-moss')
+export const getDoneTextClass = (done: boolean) => (done ? 'text-moss/75 line-through decoration-moss/40' : 'text-moss')
 
-export const rowStateClass = (selected: boolean, menuTarget: boolean) => {
-  if (selected || menuTarget) return 'bg-selection ring-1 ring-clover/30'
+export const getRowStateClass = (selected: boolean, isMenuTarget: boolean) => {
+  if (selected || isMenuTarget) return 'bg-selection ring-1 ring-clover/30'
   return 'pointer-fine:hover:bg-moss/5'
 }
 
-export const sidebarRowClass = (selected: boolean, dragOver: boolean, menuTarget = false) => {
+export const getSidebarRowClass = (selected: boolean, dragOver: boolean, isMenuTarget = false) => {
   const base =
     'flex cursor-pointer select-none items-center justify-between gap-2 rounded-lg px-3 py-3 text-base pointer-fine:py-1.5 '
   if (dragOver) return base + 'bg-clover/25 outline-2 outline-clover text-moss'
   if (selected) return base + 'bg-selection font-semibold text-moss'
-  return base + 'text-moss/80 hover:text-moss ' + (menuTarget ? 'bg-selection' : 'pointer-fine:hover:bg-moss/5')
+  return base + 'text-moss/80 hover:text-moss ' + (isMenuTarget ? 'bg-selection' : 'pointer-fine:hover:bg-moss/5')
 }
 
 export const ICON_BUTTON_CLASS =

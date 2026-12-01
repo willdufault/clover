@@ -14,7 +14,7 @@ Single prod environment in `us-east-1`. Requests flow SPA â†’ Cognito (login) â†
 
 - `index.py`: `handler` looks up `event["routeKey"]`, reads user id from JWT claim `sub`, maps `ApiError` to `{"error": ...}`.
 - `handlers.py`: one `(event, user_id)` function per route, plus limit and parent checks.
-- `api.py`: `ApiError`/`Stale`, responses, JSON body parsing.
+- `api.py`: `ApiError`/`StaleError`, responses, JSON body parsing.
 - `schema.py`: limits, field validation, id and patch parsing.
 - `db.py`: table client, item helpers, transactions with retry, create/update/delete.
 - `tests/`: pytest with moto-mocked DynamoDB.

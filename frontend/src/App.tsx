@@ -14,19 +14,19 @@ import {
   type Over,
 } from '@dnd-kit/core'
 import { getEventCoordinates } from '@dnd-kit/utilities'
-import { api } from './api'
-import { today } from './dates'
-import { applyDrop, idsToMove, movedToList, orderPatches } from './drop'
-import { hasModifier, nextSelection } from './selection'
-import { byOrder, nextOrder, sortTasks, type SortCriteria } from './sort'
-import { RowKind, type Changes, type Removed, type Step, type Task, type TaskList, type TaskPatch } from './types'
-import { ALL_LIST_ID, SMART_LIST_NAMES, neighborListId, TODAY_LIST_ID, tasksInList } from './smartLists'
+import { requestApi } from './api'
+import { getToday } from './dates'
+import { applyDrop, filterIdsToMove, buildMovePatches, buildOrderPatches } from './drop'
+import { hasModifier, getNextSelection } from './selection'
+import { sortByOrder, getNextOrder, sortTasks, type SortCriteria } from './sort'
+import { RowKind, type Changes, type RemovedIds, type Step, type Task, type TaskList, type TaskPatch } from './types'
+import { ALL_LIST_ID, SMART_LIST_NAMES, findNeighborListId, TODAY_LIST_ID, filterTasksInList } from './smartLists'
 import ContextMenu, { type ContextMenuState, type OpenContextMenu } from './components/ContextMenu'
 import TaskDetailPane from './components/TaskDetailPane'
 import ListSidebar from './components/ListSidebar'
 import TaskPane from './components/TaskPane'
 import { DropAfterContext } from './components/SortableRow'
-import { ICON_BUTTON_CLASS, SAFE_AREA_CLASS, rowStateClass } from './styles'
+import { ICON_BUTTON_CLASS, SAFE_AREA_CLASS, getRowStateClass } from './styles'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useOverlays } from './useOverlays'
@@ -44,12 +44,12 @@ const isDropAfter = ({ activatorEvent, delta, over }: DragMoveEvent) => {
   return !!over && !!start && start.y + delta.y > over.rect.top + over.rect.height / 2
 }
 
-const clickModifiers = (event: React.MouseEvent) => ({
+const getClickModifiers = (event: React.MouseEvent) => ({
   ctrl: event.ctrlKey || event.metaKey,
   shift: event.shiftKey,
 })
 
-const soleTask = (tasks: Task[], ids: string[]) =>
+const findSoleTask = (tasks: Task[], ids: string[]) =>
   ids.length === 1 ? tasks.find((task) => task.id === ids[0]) : undefined
 
 const useStepSelection = (task: Task | undefined) => {
@@ -62,13 +62,13 @@ const useStepSelection = (task: Task | undefined) => {
   return [steps, ids, select] as const
 }
 
-const shared = <T,>(values: T[]) => (values.every((value) => value === values[0]) ? values[0] : undefined)
+const getSharedValue = <T,>(values: T[]) => (values.every((value) => value === values[0]) ? values[0] : undefined)
 
 const DragStack = ({ stacked, children }: { stacked: boolean; children: React.ReactNode }) => (
   <div className="relative h-full opacity-80">
     {stacked && (
       <div
-        className={'absolute inset-0 translate-x-2 translate-y-2 rounded-lg shadow-md ' + rowStateClass(true, false)}
+        className={'absolute inset-0 translate-x-2 translate-y-2 rounded-lg shadow-md ' + getRowStateClass(true, false)}
       />
     )}
     <div className="relative h-full">{children}</div>
@@ -77,22 +77,22 @@ const DragStack = ({ stacked, children }: { stacked: boolean; children: React.Re
 
 const isReorderable = (list: TaskList | undefined, sort: SortCriteria | null) => !!list && !sort
 
-const toggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
+const getToggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
 
 const upsertById = <T extends { id: string }>(items: T[], changed: T[]) => [
   ...items.map((item) => changed.find((other) => other.id === item.id) ?? item),
   ...changed.filter((item) => !items.some((other) => other.id === item.id)),
 ]
 
-const tasksWithChanges = (tasks: Task[], changes: Changes) =>
-  byOrder(
+const mergeTaskChanges = (tasks: Task[], changes: Changes) =>
+  sortByOrder(
     upsertById(
       tasks,
       changes.tasks.map((task) => ({ ...task, steps: tasks.find((other) => other.id === task.id)?.steps ?? [] })),
     ),
   ).map((task) => ({
     ...task,
-    steps: byOrder(
+    steps: sortByOrder(
       upsertById(
         task.steps,
         changes.steps.filter((step) => step.taskId === task.id),
@@ -100,7 +100,7 @@ const tasksWithChanges = (tasks: Task[], changes: Changes) =>
     ),
   }))
 
-const tasksWithoutRemoved = (tasks: Task[], removed: Removed) =>
+const omitRemovedTasks = (tasks: Task[], removed: RemovedIds) =>
   tasks
     .filter((task) => !removed.tasks.includes(task.id))
     .map((task) => ({ ...task, steps: task.steps.filter((step) => !removed.steps.includes(step.id)) }))
@@ -123,11 +123,11 @@ export default function App() {
   const [dropAfter, setDropAfter] = useState(false)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
 
-  const visibleTasks = sortTasks(tasksInList(tasks, selectedListId), sort)
+  const visibleTasks = sortTasks(filterTasksInList(tasks, selectedListId), sort)
   const selectedList = lists.find((list) => list.id === selectedListId)
   const listName = SMART_LIST_NAMES[selectedListId] ?? selectedList?.name
   const selectedTaskIds = rawSelectedTaskIds.filter((id) => visibleTasks.some((task) => task.id === id))
-  const detailTask = soleTask(visibleTasks, selectedTaskIds)
+  const detailTask = findSoleTask(visibleTasks, selectedTaskIds)
   const [detailSteps, selectedStepIds, setSelectedStepIds] = useStepSelection(detailTask)
   const { drawerOpen, setDrawerOpen, detailModal, mainInert } = useOverlays(!!detailTask)
 
@@ -140,17 +140,17 @@ export default function App() {
 
   const selectTask = (id: string, event: React.MouseEvent) =>
     setSelectedTaskIds(
-      nextSelection(
+      getNextSelection(
         selectedTaskIds,
         visibleTasks.map((task) => task.id),
         id,
-        clickModifiers(event),
+        getClickModifiers(event),
       ),
     )
 
   const selectStep = (id: string, event: React.MouseEvent) => {
     const ids = detailSteps.map((step) => step.id)
-    setSelectedStepIds(hasModifier(event) ? nextSelection(selectedStepIds, ids, id, clickModifiers(event)) : [])
+    setSelectedStepIds(hasModifier(event) ? getNextSelection(selectedStepIds, ids, id, getClickModifiers(event)) : [])
   }
 
   const runReportingErrors = (action: () => Promise<unknown>) => {
@@ -158,29 +158,30 @@ export default function App() {
   }
 
   const applyChanges = (changes: Changes) => {
-    setLists((prev) => byOrder(upsertById(prev, changes.lists)))
-    setTasks((prev) => tasksWithChanges(prev, changes))
+    setLists((prev) => sortByOrder(upsertById(prev, changes.lists)))
+    setTasks((prev) => mergeTaskChanges(prev, changes))
   }
 
-  const applyRemoved = (removed: Removed) => {
+  const applyRemoved = (removed: RemovedIds) => {
     setLists((prev) => prev.filter((list) => !removed.lists.includes(list.id)))
-    setTasks((prev) => tasksWithoutRemoved(prev, removed))
+    setTasks((prev) => omitRemovedTasks(prev, removed))
   }
 
   const write = async (method: string, path: string, body: object) => {
-    const changes = await api<Changes>(method, path, body)
+    const changes = await requestApi<Changes>(method, path, body)
     applyChanges(changes)
     return changes
   }
 
-  const remove = async (path: string, ids: string[]) => applyRemoved(await api<Removed>('DELETE', path, { ids }))
+  const remove = async (path: string, ids: string[]) =>
+    applyRemoved(await requestApi<RemovedIds>('DELETE', path, { ids }))
 
   useEffect(() => {
-    api<Changes>('GET', '/data')
-      .then((data) => {
-        const sortedLists = byOrder(data.lists)
+    requestApi<Changes>('GET', '/data')
+      .then((snapshot) => {
+        const sortedLists = sortByOrder(snapshot.lists)
         setLists(sortedLists)
-        setTasks(tasksWithChanges([], data))
+        setTasks(mergeTaskChanges([], snapshot))
         setSelectedListId(sortedLists[0]?.id ?? ALL_LIST_ID)
       })
       .catch((e: Error) => setError(e.message))
@@ -202,7 +203,7 @@ export default function App() {
 
   const patchSteps = (patches: Partial<Step>[]) => write('PATCH', '/steps', patches)
 
-  const patchTasks = (patches: (TaskPatch & { id: string })[]) => write('PATCH', `/tasks?today=${today()}`, patches)
+  const patchTasks = (patches: (TaskPatch & { id: string })[]) => write('PATCH', `/tasks?today=${getToday()}`, patches)
 
   const patchLists = (patches: Partial<TaskList>[]) => write('PATCH', '/lists', patches)
 
@@ -212,12 +213,14 @@ export default function App() {
         title,
         listId: selectedList?.id ?? null,
         addedToToday: selectedListId === TODAY_LIST_ID,
-        order: nextOrder(tasks),
+        order: getNextOrder(tasks),
       }),
     )
 
   const addStep = (title: string) =>
-    runReportingErrors(() => write('POST', '/steps', { taskId: detailTask?.id, title, order: nextOrder(detailSteps) }))
+    runReportingErrors(() =>
+      write('POST', '/steps', { taskId: detailTask?.id, title, order: getNextOrder(detailSteps) }),
+    )
 
   const deleteTasks = (ids: string[]) =>
     runReportingErrors(async () => {
@@ -230,12 +233,12 @@ export default function App() {
 
   const updateTask = (id: string, patch: TaskPatch) => updateTasks([id], patch)
 
-  const toggleDone = ({ id, stage }: Task) => updateTask(id, { stage: toggledStage(stage) })
+  const toggleTaskDone = ({ id, stage }: Task) => updateTask(id, { stage: getToggledStage(stage) })
 
   const setStepsStage = (ids: string[], stage: string) =>
     runReportingErrors(() => patchSteps(ids.map((id) => ({ id, stage }))))
 
-  const toggleStepDone = ({ id, stage }: Step) => setStepsStage([id], toggledStage(stage))
+  const toggleStepDone = ({ id, stage }: Step) => setStepsStage([id], getToggledStage(stage))
 
   const deleteSteps = (ids: string[]) => runReportingErrors(() => remove('/steps', ids))
 
@@ -244,10 +247,10 @@ export default function App() {
     [RowKind.Task]: selectedTaskIds,
     [RowKind.Step]: selectedStepIds,
   }
-  const actionIds = (kind: RowKind, id: string) => (selections[kind].includes(id) ? selections[kind] : [id])
+  const getActionIds = (kind: RowKind, id: string) => (selections[kind].includes(id) ? selections[kind] : [id])
 
   const openContextMenu: OpenContextMenu = (kind, id) => (event) => {
-    const ids = actionIds(kind, id)
+    const ids = getActionIds(kind, id)
     const menuTasks = tasks.filter((task) => ids.includes(task.id))
     const menuSteps = detailSteps.filter((step) => ids.includes(step.id))
     const names = {
@@ -258,7 +261,7 @@ export default function App() {
     setContextMenu({
       x: event.clientX,
       y: event.clientY,
-      above: event.above,
+      anchorTop: event.anchorTop,
       kind,
       ids,
       title: ids.length > 1 ? `${ids.length} ${kind}s` : names[kind],
@@ -266,36 +269,36 @@ export default function App() {
       anyHasDue: menuTasks.some((task) => task.due),
       allHaveDue: menuTasks.every((task) => task.due),
       allInToday: menuTasks.every((task) => task.addedToToday),
-      stage: shared((kind === RowKind.Step ? menuSteps : menuTasks).map((item) => item.stage)),
-      priority: shared(menuTasks.map((task) => task.priority)),
-      due: shared(menuTasks.map((task) => task.due)),
-      repeat: shared(menuTasks.map((task) => task.repeat)),
+      stage: getSharedValue((kind === RowKind.Step ? menuSteps : menuTasks).map((item) => item.stage)),
+      priority: getSharedValue(menuTasks.map((task) => task.priority)),
+      due: getSharedValue(menuTasks.map((task) => task.due)),
+      repeat: getSharedValue(menuTasks.map((task) => task.repeat)),
     })
   }
 
   const deleteMenuTargets = ({ kind, ids }: ContextMenuState) =>
     ({ [RowKind.List]: deleteLists, [RowKind.Task]: deleteTasks, [RowKind.Step]: deleteSteps })[kind](ids)
 
-  const menuIds = contextMenu?.ids ?? []
+  const menuTargetIds = contextMenu?.ids ?? []
 
   const renameList = (id: string, name: string) => runReportingErrors(() => patchLists([{ id, name }]))
 
   const renameStep = (id: string, title: string) => runReportingErrors(() => patchSteps([{ id, title }]))
 
-  const createList = (name: string) =>
+  const addList = (name: string) =>
     runReportingErrors(async () => {
-      const [newList] = (await write('POST', '/lists', { name, order: nextOrder(lists) })).lists
+      const [newList] = (await write('POST', '/lists', { name, order: getNextOrder(lists) })).lists
       if (newList) selectList(newList.id)
     })
 
   const deleteLists = (ids: string[]) =>
     runReportingErrors(async () => {
-      const neighborId = neighborListId(lists, ids)
+      const neighborId = findNeighborListId(lists, ids)
       await remove('/lists', ids)
       setSelectedListId((current) => (ids.includes(current) ? neighborId : current))
     })
 
-  const taskDropListId = (over: Over | null) => {
+  const getDropListId = (over: Over | null) => {
     if (!over || activeDrag?.kind !== RowKind.Task || activeDrag.touch) return null
     const id = String(over.id)
     return id === TODAY_LIST_ID || lists.some((list) => list.id === id) ? id : null
@@ -308,7 +311,7 @@ export default function App() {
   }
 
   const updateDropTarget = (event: DragMoveEvent) => {
-    setDragOverListId(taskDropListId(event.over))
+    setDragOverListId(getDropListId(event.over))
     setDropAfter(isDropAfter(event))
   }
 
@@ -316,20 +319,20 @@ export default function App() {
     const drag = active.data.current as DragInfo
     const touch = activatorEvent.type === 'touchstart'
     setActiveDrag({ ...drag, touch })
-    setDragIds(touch || drag.kind === RowKind.Step ? [String(active.id)] : actionIds(drag.kind, String(active.id)))
+    setDragIds(touch || drag.kind === RowKind.Step ? [String(active.id)] : getActionIds(drag.kind, String(active.id)))
   }
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     resetDragState()
     if (!over) return
-    const targetListId = taskDropListId(over)
+    const targetListId = getDropListId(over)
     if (targetListId) {
       setSelectedTaskIds([])
-      const ids = idsToMove(tasks, dragIds, targetListId)
+      const ids = filterIdsToMove(tasks, dragIds, targetListId)
       if (ids.length === 0) return
       if (targetListId === TODAY_LIST_ID) return updateTasks(ids, { addedToToday: true })
-      return runReportingErrors(() => patchTasks(movedToList(tasks, ids, targetListId)))
+      return runReportingErrors(() => patchTasks(buildMovePatches(tasks, ids, targetListId)))
     }
     const drop = applyDrop(
       { lists, tasks },
@@ -343,7 +346,7 @@ export default function App() {
       },
     )
     if (!drop) return
-    const patches = orderPatches(drop.items)
+    const patches = buildOrderPatches(drop.items)
     if (patches.length === 0) return
     const patchers = { [RowKind.List]: patchLists, [RowKind.Task]: patchTasks, [RowKind.Step]: patchSteps }
     runReportingErrors(() => patchers[drop.kind](patches))
@@ -385,11 +388,11 @@ export default function App() {
               tasks={tasks}
               selectedListId={selectedListId}
               dragOverListId={dragOverListId}
-              menuIds={menuIds}
+              menuTargetIds={menuTargetIds}
               drawerOpen={drawerOpen}
               onClose={() => setDrawerOpen(false)}
               onSelectList={selectList}
-              onCreateList={createList}
+              onCreateList={addList}
               onContextMenu={openContextMenu}
               inert={detailModal}
             />
@@ -405,11 +408,11 @@ export default function App() {
               onSort={setSort}
               sort={sort}
               selectedIds={selectedTaskIds}
-              menuIds={menuIds}
+              menuTargetIds={menuTargetIds}
               dragIds={dragIds}
               onSelectTask={selectTask}
               onClearSelection={() => setSelectedTaskIds([])}
-              onToggleDone={toggleDone}
+              onToggleDone={toggleTaskDone}
               onContextMenu={openContextMenu}
               onOpenLists={() => setDrawerOpen(true)}
               inert={mainInert}
@@ -427,7 +430,7 @@ export default function App() {
                 lists={lists}
                 onRenameStep={renameStep}
                 selectedStepIds={selectedStepIds}
-                menuIds={menuIds}
+                menuTargetIds={menuTargetIds}
                 onSelectStep={selectStep}
                 onContextMenu={openContextMenu}
                 modal={detailModal}

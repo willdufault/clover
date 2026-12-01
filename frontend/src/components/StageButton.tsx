@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { stageLabel } from '../labels'
+import { getStageLabel } from '../labels'
 import { ICON_SLOT_CLASS } from '../styles'
 import { ignoreRowEvents } from './ignoreRowEvents'
 
@@ -12,19 +12,19 @@ export function StageButton({
   onToggle: () => void
   className?: string
 }) {
-  const label = stageLabel(stage)
+  const stageLabel = getStageLabel(stage)
   return (
     <button
       {...ignoreRowEvents}
       aria-label={stage === 'done' ? 'Mark open' : 'Mark done'}
-      title={label.text}
+      title={stageLabel.text}
       onClick={(event) => {
         event.stopPropagation()
         onToggle()
       }}
-      className={`touch-hit h-6 cursor-pointer rounded-full transition active:scale-90 ${ICON_SLOT_CLASS} ${label.color} ${className}`}
+      className={`touch-hit h-6 cursor-pointer rounded-full transition active:scale-90 ${ICON_SLOT_CLASS} ${stageLabel.color} ${className}`}
     >
-      <FontAwesomeIcon icon={label.icon} />
+      <FontAwesomeIcon icon={stageLabel.icon} />
     </button>
   )
 }

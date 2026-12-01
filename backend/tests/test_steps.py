@@ -4,12 +4,12 @@ import pytest
 from mypy_boto3_dynamodb.service_resource import Table
 
 from schema import STEPS_PER_TASK, TITLE_MAX, USER_LIMITS
-from tests.helpers import changes, created
+from tests.helpers import build_changes, create_item
 
 
 @pytest.fixture
 def task(call: Callable) -> dict:
-    return created(call, "POST /tasks", {"title": "T", "order": 0})
+    return create_item(call, "POST /tasks", {"title": "T", "order": 0})
 
 
 def test_create(call: Callable, task: dict) -> None:
@@ -42,17 +42,17 @@ def test_user_limit(call: Callable) -> None:
         assert status == 201
         for s in range(STEPS_PER_TASK):
             assert call("POST /steps", {"title": f"S{s}", "taskId": task["id"], "order": 0})[0] == 201
-    task = created(call, "POST /tasks", {"title": "last", "order": 0})
+    task = create_item(call, "POST /tasks", {"title": "last", "order": 0})
     assert call("POST /steps", {"title": "x", "taskId": task["id"], "order": 0})[0] == 409
 
 
 def test_update(call: Callable, task: dict) -> None:
-    step = created(call, "POST /steps", {"title": "S", "taskId": task["id"], "order": 0})
-    other = created(call, "POST /steps", {"title": "O", "taskId": task["id"], "order": 0})
+    step = create_item(call, "POST /steps", {"title": "S", "taskId": task["id"], "order": 0})
+    other = create_item(call, "POST /steps", {"title": "O", "taskId": task["id"], "order": 0})
     body = [{"id": step["id"], "stage": "done"}, {"id": other["id"], "title": "O2"}]
     assert call("PATCH /steps", body) == (
         200,
-        changes(steps=[{**step, "stage": "done"}, {**other, "title": "O2"}]),
+        build_changes(steps=[{**step, "stage": "done"}, {**other, "title": "O2"}]),
     )
     assert call("PATCH /steps", [{"id": step["id"], "taskId": "x"}])[0] == 400
     assert call("PATCH /steps", [{"id": step["id"], "stage": "nope"}])[0] == 400
@@ -61,12 +61,12 @@ def test_update(call: Callable, task: dict) -> None:
 
 
 def test_delete(call: Callable, task: dict) -> None:
-    a = created(call, "POST /steps", {"title": "A", "taskId": task["id"], "order": 0})
-    b = created(call, "POST /steps", {"title": "B", "taskId": task["id"], "order": 0})
-    c = created(call, "POST /steps", {"title": "C", "taskId": task["id"], "order": 0})
-    assert call("DELETE /steps", {"ids": [a["id"], b["id"]]}) == (200, changes(steps=[a["id"], b["id"]]))
+    a = create_item(call, "POST /steps", {"title": "A", "taskId": task["id"], "order": 0})
+    b = create_item(call, "POST /steps", {"title": "B", "taskId": task["id"], "order": 0})
+    c = create_item(call, "POST /steps", {"title": "C", "taskId": task["id"], "order": 0})
+    assert call("DELETE /steps", {"ids": [a["id"], b["id"]]}) == (200, build_changes(steps=[a["id"], b["id"]]))
     assert call("GET /data")[1]["steps"] == [c]
-    assert call("DELETE /steps", {"ids": [a["id"]]}) == (200, changes())
+    assert call("DELETE /steps", {"ids": [a["id"]]}) == (200, build_changes())
 
 
 def test_create_on_task_deleted_after_read_is_404(call: Callable, task: dict, race: Callable) -> None:
@@ -90,9 +90,9 @@ def test_create_over_task_limit_after_stale_read_is_409(call: Callable, task: di
 
 
 def test_delete_removes_orphan_steps(call: Callable, task: dict, mock_table: Table) -> None:
-    step = created(call, "POST /steps", {"title": "S", "taskId": task["id"], "order": 0})
+    step = create_item(call, "POST /steps", {"title": "S", "taskId": task["id"], "order": 0})
     mock_table.put_item(
         Item={"PK": "user-1", "SK": "STEP#orphan", "taskId": "gone", "title": "O", "stage": "open", "order": 0}
     )
-    assert call("DELETE /steps", {"ids": [step["id"]]}) == (200, changes(steps=[step["id"], "orphan"]))
+    assert call("DELETE /steps", {"ids": [step["id"]]}) == (200, build_changes(steps=[step["id"], "orphan"]))
     assert call("GET /data")[1] == {"lists": [], "tasks": [task], "steps": []}

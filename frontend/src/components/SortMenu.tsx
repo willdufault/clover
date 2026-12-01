@@ -4,10 +4,10 @@ import { faArrowDownWideShort, faXmark } from '@fortawesome/free-solid-svg-icons
 import type { SortCriteria } from '../sort'
 import { ICON_BUTTON_CLASS } from '../styles'
 import { MenuOption } from './MenuOption'
-import { anchorOf, type Anchor } from './Picker'
-import { Popover, rem } from './Popover'
+import { getAnchor, type PickerAnchor } from './Picker'
+import { Popover, convertRemToPx } from './Popover'
 
-const MENU_WIDTH = 14
+const SORT_MENU_WIDTH = 14
 
 const OPTIONS: [SortCriteria, string][] = [
   ['stage', 'Stage'],
@@ -22,7 +22,7 @@ export function SortMenu({
   sort: SortCriteria | null
   onSort: (criteria: SortCriteria | null) => void
 }) {
-  const [anchor, setAnchor] = useState<Anchor | null>(null)
+  const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
   const sortButtonRef = useRef<HTMLButtonElement>(null)
   const close = () => setAnchor(null)
   const label = OPTIONS.find(([key]) => key === sort)?.[1]
@@ -33,7 +33,7 @@ export function SortMenu({
         aria-label={label ? `Sort: ${label}` : 'Sort'}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
-        onClick={(event) => setAnchor(anchorOf(event))}
+        onClick={(event) => setAnchor(getAnchor(event))}
         className={ICON_BUTTON_CLASS + ' h-9 w-auto gap-icon px-2.5 text-sm text-moss/80 aria-expanded:bg-moss/5'}
       >
         <FontAwesomeIcon
@@ -56,9 +56,9 @@ export function SortMenu({
       )}
       {anchor && (
         <Popover
-          x={anchor.rect.right - rem(MENU_WIDTH)}
+          x={anchor.rect.right - convertRemToPx(SORT_MENU_WIDTH)}
           y={anchor.rect.bottom + 4}
-          width={rem(MENU_WIDTH)}
+          width={convertRemToPx(SORT_MENU_WIDTH)}
           title="Sort by"
           focusFirst={anchor.keyboard}
           onClose={close}

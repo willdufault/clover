@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { today } from '../../src/dates'
-import { seed, task as makeTask } from '../fakeBackend'
-import { box, captureErrors, mockApi, navRow, pick, stageButton } from './helpers'
+import { getToday } from '../../src/dates'
+import { createSeed, makeSeedTask } from '../fakeBackend'
+import { getBox, captureErrors, mockApi, getNavRow, pick, getStageButton } from './helpers'
 
 test('create, edit, set stage/due/Today and delete against the API', async ({ page }) => {
   const errors = captureErrors(page)
@@ -64,11 +64,11 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await expect(chapterOne.getByRole('button', { name: 'Mark open' })).toHaveAttribute('title', 'Done')
   await expect(task).toContainText('1/2')
 
-  await pick(page, stageButton(aside), 'In progress')
+  await pick(page, getStageButton(aside), 'In progress')
   await aside.locator('input[type="date"]').fill('2030-01-02')
-  await expect(navRow(page, 'Today')).toHaveText('Today')
+  await expect(getNavRow(page, 'Today')).toHaveText('Today')
   await aside.getByRole('button', { name: 'Add to Today' }).click()
-  await expect(navRow(page, 'Today')).toHaveText('Today1')
+  await expect(getNavRow(page, 'Today')).toHaveText('Today1')
   await pick(page, aside.getByRole('button', { name: /^Priority: / }), 'High')
   await expect(task.getByTitle('In Today')).toHaveText('Today')
   await expect(task).toContainText('Wed Jan 2')
@@ -80,22 +80,22 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await expect(main.locator('[data-kind="task"]', { hasText: 'Dune Messiah' })).toBeVisible()
   await page.screenshot({ path: 'test-results/crud.png' })
 
-  expect(backend.data.tasks.find((t) => t.title === 'Dune Messiah')).toMatchObject({
+  expect(backend.store.tasks.find((t) => t.title === 'Dune Messiah')).toMatchObject({
     stage: 'inProgress',
     due: '2030-01-02',
     addedToToday: true,
     priority: 'high',
   })
-  expect(backend.data.steps.find((s) => s.title === 'Chapter 1')).toMatchObject({ stage: 'done' })
-  expect(backend.data.steps.map((s) => s.title)).toEqual(['2% lactose free', 'Chapter 1', 'Chapter Two'])
+  expect(backend.store.steps.find((s) => s.title === 'Chapter 1')).toMatchObject({ stage: 'done' })
+  expect(backend.store.steps.map((s) => s.title)).toEqual(['2% lactose free', 'Chapter 1', 'Chapter Two'])
 
   await nav.getByText('📚 Books').click()
   await task.click()
   await aside.getByRole('button', { name: 'Clear due date' }).click()
   await expect(task).not.toContainText('Wed Jan 2')
-  await expect.poll(() => backend.data.tasks.find((t) => t.title === 'Dune Messiah')?.due).toBeNull()
+  await expect.poll(() => backend.store.tasks.find((t) => t.title === 'Dune Messiah')?.due).toBeNull()
   await aside.getByRole('button', { name: 'Remove from Today' }).click()
-  await expect(navRow(page, 'Today')).toHaveText('Today')
+  await expect(getNavRow(page, 'Today')).toHaveText('Today')
   await expect(task.getByTitle('In Today')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(aside).toHaveCount(0)
@@ -106,7 +106,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await expect(main.getByRole('heading', { name: 'Home' })).toBeVisible()
   await nav.getByText('All', { exact: true }).click()
   await expect(main.getByText('Dune Messiah')).toHaveCount(0)
-  expect(backend.data.tasks.some((t) => t.title === 'Dune Messiah')).toBe(false)
+  expect(backend.store.tasks.some((t) => t.title === 'Dune Messiah')).toBe(false)
   expect(errors).toEqual([])
 })
 
@@ -117,36 +117,36 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
 
   const main = page.locator('main')
   const rows = main.locator('[data-kind="task"]')
-  await expect(navRow(page, 'All')).toHaveText('All5')
-  await expect(navRow(page, 'Groceries')).toHaveText('Groceries2')
-  await expect(navRow(page, 'Home')).toHaveText('Home')
+  await expect(getNavRow(page, 'All')).toHaveText('All5')
+  await expect(getNavRow(page, 'Groceries')).toHaveText('Groceries2')
+  await expect(getNavRow(page, 'Home')).toHaveText('Home')
 
-  await navRow(page, 'All').click()
+  await getNavRow(page, 'All').click()
   await page.getByPlaceholder('Add a task').fill('Call mom')
   await page.getByPlaceholder('Add a task').press('Enter')
   await expect(rows.first()).toContainText('Call mom')
-  await expect(navRow(page, 'All')).toHaveText('All6')
-  expect(backend.data.tasks.find((t) => t.title === 'Call mom')).toMatchObject({ listId: null, addedToToday: false })
+  await expect(getNavRow(page, 'All')).toHaveText('All6')
+  expect(backend.store.tasks.find((t) => t.title === 'Call mom')).toMatchObject({ listId: null, addedToToday: false })
   for (const list of ['Groceries', 'Work', 'Home']) {
-    await navRow(page, list).click()
+    await getNavRow(page, list).click()
     await expect(main.getByRole('heading', { name: list })).toBeVisible()
     await expect(main.getByText('Call mom')).toHaveCount(0)
   }
 
-  await navRow(page, 'Today').click()
+  await getNavRow(page, 'Today').click()
   await page.getByPlaceholder('Add a task').fill('Water plants')
   await page.getByPlaceholder('Add a task').press('Enter')
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('Water plants')
-  await expect(navRow(page, 'Today')).toHaveText('Today1')
-  await expect(navRow(page, 'All')).toHaveText('All7')
-  await navRow(page, 'All').click()
+  await expect(getNavRow(page, 'Today')).toHaveText('Today1')
+  await expect(getNavRow(page, 'All')).toHaveText('All7')
+  await getNavRow(page, 'All').click()
   const water = rows.filter({ hasText: 'Water plants' })
   await expect(water).toBeVisible()
 
   await water.getByRole('button', { name: 'Mark done' }).click()
   await expect(water.getByRole('button', { name: 'Mark open' })).toHaveAttribute('title', 'Done')
-  await expect.poll(() => backend.data.tasks.find((t) => t.title === 'Water plants')?.stage).toBe('done')
+  await expect.poll(() => backend.store.tasks.find((t) => t.title === 'Water plants')?.stage).toBe('done')
 
   const call = rows.filter({ hasText: 'Call mom' })
   await call.click()
@@ -155,13 +155,13 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   await page.getByText('Delete', { exact: true }).click()
   await expect(call).toHaveCount(0)
   await expect(page.locator('aside')).toHaveCount(0)
-  await expect(navRow(page, 'All')).toHaveText('All5')
-  expect(backend.data.tasks.some((t) => t.title === 'Call mom')).toBe(false)
+  await expect(getNavRow(page, 'All')).toHaveText('All5')
+  expect(backend.store.tasks.some((t) => t.title === 'Call mom')).toBe(false)
   await rows.filter({ hasText: 'Review PR' }).click()
   await page.locator('aside').getByRole('button', { name: 'Delete task' }).click()
   await expect(rows.filter({ hasText: 'Review PR' })).toHaveCount(0)
   await expect(page.locator('aside')).toHaveCount(0)
-  expect(backend.data.tasks.some((t) => t.title === 'Review PR')).toBe(false)
+  expect(backend.store.tasks.some((t) => t.title === 'Review PR')).toBe(false)
 
   await expect(rows.first()).toContainText('Water plants')
   await page.getByRole('button', { name: 'Sort' }).click()
@@ -180,8 +180,8 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
 
 test('bulk range select, menu actions and delete each send one request', async ({ page }) => {
   const errors = captureErrors(page)
-  const data = seed()
-  data.tasks.splice(2, 0, makeTask('g3', 'Bread', 'groceries'))
+  const data = createSeed()
+  data.tasks.splice(2, 0, makeSeedTask('g3', 'Bread', 'groceries'))
   const backend = await mockApi(page, data)
   const writes: string[] = []
   page.on(
@@ -194,7 +194,7 @@ test('bulk range select, menu actions and delete each send one request', async (
   const milk = main.locator('[data-kind="task"]', { hasText: 'Milk' })
   const eggs = main.locator('[data-kind="task"]', { hasText: 'Eggs' })
   const bread = main.locator('[data-kind="task"]', { hasText: 'Bread' })
-  const groceries = () => backend.data.tasks.filter((t) => t.listId === 'groceries')
+  const getGroceryTasks = () => backend.store.tasks.filter((t) => t.listId === 'groceries')
   await milk.click()
   await expect(page.locator('aside')).toBeVisible()
   await bread.click({ modifiers: ['Shift'] })
@@ -210,41 +210,41 @@ test('bulk range select, menu actions and delete each send one request', async (
   await page.getByText('Set priority').hover()
   await page.getByRole('menuitemradio', { name: 'High' }).click()
   await expect(main.getByTitle('High priority')).toHaveCount(3)
-  expect(groceries().map((t) => t.priority)).toEqual(['high', 'high', 'high'])
+  expect(getGroceryTasks().map((t) => t.priority)).toEqual(['high', 'high', 'high'])
 
   await eggs.click({ button: 'right' })
   await page.getByText('Set stage').hover()
   await page.getByRole('menuitemradio', { name: 'In progress' }).click()
   for (const row of [milk, eggs, bread])
     await expect(row.getByRole('button', { name: 'Mark done' })).toHaveAttribute('title', 'In progress')
-  expect(groceries().map((t) => t.stage)).toEqual(['inProgress', 'inProgress', 'inProgress'])
+  expect(getGroceryTasks().map((t) => t.stage)).toEqual(['inProgress', 'inProgress', 'inProgress'])
 
   await eggs.click({ button: 'right' })
   await page.getByText('Set due date').hover()
   await page.getByRole('menuitemradio', { name: 'Today', exact: true }).click()
   await expect(main.getByText('Today', { exact: true })).toHaveCount(3)
-  expect(groceries().map((t) => t.due)).toEqual([today(), today(), today()])
+  expect(getGroceryTasks().map((t) => t.due)).toEqual([getToday(), getToday(), getToday()])
 
   await eggs.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Add to Today' }).click()
   await expect(main.getByTitle('In Today')).toHaveCount(3)
-  await expect(navRow(page, 'Today')).toHaveText('Today3')
-  expect(groceries().map((t) => t.addedToToday)).toEqual([true, true, true])
+  await expect(getNavRow(page, 'Today')).toHaveText('Today3')
+  expect(getGroceryTasks().map((t) => t.addedToToday)).toEqual([true, true, true])
   await expect(main.getByText('3 selected')).toBeVisible()
   await page.screenshot({ path: 'test-results/bulk.png' })
 
   await eggs.click({ button: 'right' })
   await page.getByText('Delete', { exact: true }).click()
   await expect(main.locator('[data-kind="task"]')).toHaveCount(0)
-  expect(backend.data.tasks.map((t) => t.id)).toEqual(['w1', 'w2', 'w3'])
-  expect(backend.data.steps).toEqual([])
+  expect(backend.store.tasks.map((t) => t.id)).toEqual(['w1', 'w2', 'w3'])
+  expect(backend.store.steps).toEqual([])
   expect(writes).toEqual(['PATCH /tasks', 'PATCH /tasks', 'PATCH /tasks', 'PATCH /tasks', 'DELETE /tasks'])
   expect(errors).toEqual([])
 })
 
 test('a partly cleared due date is not saved, and a failed save shows the saved date', async ({ page }) => {
   const errors = captureErrors(page)
-  const data = seed()
+  const data = createSeed()
   data.tasks = data.tasks.map((t) => (t.id === 'g1' ? { ...t, due: '2030-01-02' } : t))
   const backend = await mockApi(page, data)
   await page.goto('./')
@@ -258,7 +258,7 @@ test('a partly cleared due date is not saved, and a failed save shows the saved 
   expect(await input.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true)
   await input.blur()
   await expect(input).toHaveValue('2030-01-02')
-  expect(backend.data.tasks.find((t) => t.id === 'g1')?.due).toBe('2030-01-02')
+  expect(backend.store.tasks.find((t) => t.id === 'g1')?.due).toBe('2030-01-02')
 
   const handle = backend.handle
   backend.handle = (method, url, body) =>
@@ -268,7 +268,7 @@ test('a partly cleared due date is not saved, and a failed save shows the saved 
   await expect(page.getByRole('alert')).toHaveText(/Boom/)
   await expect(input).toHaveValue('2030-01-02')
   await page.screenshot({ path: 'test-results/due-failed-save.png' })
-  expect(backend.data.tasks.find((t) => t.id === 'g1')?.due).toBe('2030-01-02')
+  expect(backend.store.tasks.find((t) => t.id === 'g1')?.due).toBe('2030-01-02')
   await page.getByRole('button', { name: 'Dismiss error' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
   expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([])
@@ -284,8 +284,8 @@ test('Move to list from the context menu moves the task', async ({ page }) => {
   await expect(page.getByRole('menuitem', { name: 'Groceries' })).toHaveCount(0)
   await page.getByRole('menuitem', { name: 'Home' }).click()
 
-  await expect.poll(() => backend.data.tasks.find((t) => t.id === 'g1')?.listId).toBe('home')
-  await expect(navRow(page, 'Home')).toHaveText('Home1')
+  await expect.poll(() => backend.store.tasks.find((t) => t.id === 'g1')?.listId).toBe('home')
+  await expect(getNavRow(page, 'Home')).toHaveText('Home1')
   expect(errors).toEqual([])
 })
 
@@ -296,12 +296,12 @@ test('the submenu stays open while the mouse crosses the gap to it', async ({ pa
   await page.goto('./')
   const row = page.locator('main [data-kind="task"]', { hasText: 'Milk' })
   for (const x of [0.1, 0.98]) {
-    const bounds = await box(row)
+    const bounds = await getBox(row)
     await row.click({ button: 'right', position: { x: bounds.width * x, y: bounds.height / 2 } })
     const stage = page.getByRole('menuitem', { name: 'Set stage' })
     await stage.hover()
-    const from = await box(stage)
-    const to = await box(page.getByRole('menu').nth(1))
+    const from = await getBox(stage)
+    const to = await getBox(page.getByRole('menu').nth(1))
     const y = from.y + from.height / 2
     const right = to.x > from.x
     await page.mouse.move(right ? from.x + from.width - 2 : from.x + 2, y)
@@ -328,8 +328,8 @@ for (const width of [1440, 2560])
     expect(errors).toEqual([])
   })
 
-const withMilkSteps = () => {
-  const data = seed()
+const createMilkStepsSeed = () => {
+  const data = createSeed()
   data.steps.push(
     { id: 'g1b', taskId: 'g1', title: 'Skim', stage: 'open', order: 0 },
     { id: 'g1c', taskId: 'g1', title: 'Oat', stage: 'open', order: 0 },
@@ -339,7 +339,7 @@ const withMilkSteps = () => {
 
 test('steps multi-select and the step menu sets stages and deletes them in one request each', async ({ page }) => {
   const errors = captureErrors(page)
-  const backend = await mockApi(page, withMilkSteps())
+  const backend = await mockApi(page, createMilkStepsSeed())
   const writes: string[] = []
   page.on(
     'request',
@@ -349,33 +349,34 @@ test('steps multi-select and the step menu sets stages and deletes them in one r
   await page.locator('main [data-kind="task"]', { hasText: 'Milk' }).click()
 
   const steps = page.locator('aside [data-kind="step"]')
-  const step = (name: string) => steps.filter({ hasText: name })
-  const selected = () => steps.evaluateAll((rows: HTMLElement[]) => rows.map((row) => row.dataset.selected === 'true'))
-  const stages = () => backend.data.steps.map((s) => s.stage)
-  await step('Skim').click({ modifiers: ['ControlOrMeta'] })
-  await expect.poll(selected).toEqual([false, true, false])
-  await step('2% lactose free').click({ modifiers: ['Shift'] })
-  await expect.poll(selected).toEqual([true, true, false])
-  await step('Oat').click({ modifiers: ['ControlOrMeta'] })
-  await expect.poll(selected).toEqual([true, true, true])
+  const getStep = (name: string) => steps.filter({ hasText: name })
+  const getSelectedFlags = () =>
+    steps.evaluateAll((rows: HTMLElement[]) => rows.map((row) => row.dataset.selected === 'true'))
+  const getStages = () => backend.store.steps.map((s) => s.stage)
+  await getStep('Skim').click({ modifiers: ['ControlOrMeta'] })
+  await expect.poll(getSelectedFlags).toEqual([false, true, false])
+  await getStep('2% lactose free').click({ modifiers: ['Shift'] })
+  await expect.poll(getSelectedFlags).toEqual([true, true, false])
+  await getStep('Oat').click({ modifiers: ['ControlOrMeta'] })
+  await expect.poll(getSelectedFlags).toEqual([true, true, true])
 
-  await step('Oat').click({ button: 'right' })
+  await getStep('Oat').click({ button: 'right' })
   await expect(page.getByText('3 steps')).toHaveCount(1)
   await page.getByRole('menuitem', { name: 'Set stage' }).hover()
   await page.getByRole('menuitemradio', { name: 'Done' }).click()
   await expect(steps.getByRole('button', { name: 'Mark open' })).toHaveCount(3)
-  expect(stages()).toEqual(['done', 'done', 'done'])
+  expect(getStages()).toEqual(['done', 'done', 'done'])
 
-  await step('Skim').click({ button: 'right' })
+  await getStep('Skim').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Set stage' }).hover()
   await page.getByRole('menuitemradio', { name: 'Cancelled' }).click()
   await expect(steps.getByTitle('Cancelled')).toHaveCount(3)
-  expect(stages()).toEqual(['cancelled', 'cancelled', 'cancelled'])
+  expect(getStages()).toEqual(['cancelled', 'cancelled', 'cancelled'])
 
-  await step('Skim').click({ button: 'right' })
+  await getStep('Skim').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Delete' }).click()
   await expect(steps).toHaveCount(0)
-  expect(backend.data.steps).toEqual([])
+  expect(backend.store.steps).toEqual([])
   expect(writes).toEqual(['PATCH /steps', 'PATCH /steps', 'DELETE /steps'])
   expect(errors).toEqual([])
 })

@@ -8,12 +8,12 @@ class ApiError(Exception):
         self.message = message
 
 
-class Stale(ApiError):
+class StaleError(ApiError):
     def __init__(self) -> None:
         super().__init__(409, "Concurrent update")
 
 
-def response(status: int, body: object) -> dict:
+def build_response(status: int, body: object) -> dict:
     return {
         "statusCode": status,
         "headers": {"content-type": "application/json"},

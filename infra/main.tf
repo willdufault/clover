@@ -25,9 +25,9 @@ provider "aws" {
 }
 
 locals {
-  function_name  = "clover-api"
-  app_urls       = formatlist("%s/clover/", var.app_origins)
-  cognito_issuer = "https://${aws_cognito_user_pool.users.endpoint}"
+  function_name      = "clover-api"
+  auth_redirect_urls = formatlist("%s/clover/", var.app_origins)
+  cognito_issuer     = "https://${aws_cognito_user_pool.users.endpoint}"
 }
 
 resource "aws_dynamodb_table" "tasks" {
@@ -76,8 +76,8 @@ resource "aws_cognito_user_pool_client" "web" {
   allowed_oauth_scopes                 = ["openid", "email"]
   supported_identity_providers         = ["COGNITO"]
   prevent_user_existence_errors        = "ENABLED"
-  callback_urls                        = local.app_urls
-  logout_urls                          = local.app_urls
+  callback_urls                        = local.auth_redirect_urls
+  logout_urls                          = local.auth_redirect_urls
   id_token_validity                    = 12
 }
 

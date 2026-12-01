@@ -45,8 +45,8 @@ def call(mock_table: Table) -> Callable:
             event["body"] = json.dumps(body)
         if raw is not None:
             event["body"] = raw
-        res = index.handler(event, None)
-        return res["statusCode"], json.loads(res["body"])
+        response = index.handler(event, None)
+        return response["statusCode"], json.loads(response["body"])
 
     return call
 
@@ -54,9 +54,9 @@ def call(mock_table: Table) -> Callable:
 @pytest.fixture
 def race(monkeypatch: pytest.MonkeyPatch) -> Callable:
     def race(concurrent: Callable) -> None:
-        reads = [db.load_all("user-1")]
+        reads = [db.load_user_items("user-1")]
         concurrent()
-        real = db.load_all
-        monkeypatch.setattr(db, "load_all", lambda user_id: reads.pop() if reads else real(user_id))
+        real = db.load_user_items
+        monkeypatch.setattr(db, "load_user_items", lambda user_id: reads.pop() if reads else real(user_id))
 
     return race
