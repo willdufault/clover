@@ -84,21 +84,17 @@ const upsertById = <T extends { id: string }>(items: T[], changed: T[]) => [
   ...changed.filter((item) => !items.some((other) => other.id === item.id)),
 ]
 
+const nestSteps = (tasks: Omit<Task, 'steps'>[], steps: Step[]) =>
+  byOrder(tasks).map((task) => ({ ...task, steps: byOrder(steps.filter((step) => step.taskId === task.id)) }))
+
 const tasksWithChanges = (tasks: Task[], changes: Changes) =>
-  byOrder(
+  nestSteps(
+    upsertById<Omit<Task, 'steps'>>(tasks, changes.tasks),
     upsertById(
-      tasks,
-      changes.tasks.map((task) => ({ ...task, steps: tasks.find((other) => other.id === task.id)?.steps ?? [] })),
+      tasks.flatMap((task) => task.steps),
+      changes.steps,
     ),
-  ).map((task) => ({
-    ...task,
-    steps: byOrder(
-      upsertById(
-        task.steps,
-        changes.steps.filter((step) => step.taskId === task.id),
-      ),
-    ),
-  }))
+  )
 
 const tasksWithoutRemoved = (tasks: Task[], removed: Removed) =>
   tasks
@@ -157,30 +153,25 @@ export default function App() {
     action().catch((e) => setError((e as Error).message))
   }
 
-  const applyChanges = (changes: Changes) => {
-    setLists((prev) => byOrder(upsertById(prev, changes.lists)))
-    setTasks((prev) => tasksWithChanges(prev, changes))
-  }
-
-  const applyRemoved = (removed: Removed) => {
-    setLists((prev) => prev.filter((list) => !removed.lists.includes(list.id)))
-    setTasks((prev) => tasksWithoutRemoved(prev, removed))
-  }
-
   const write = async (method: string, path: string, body: object) => {
     const changes = await api<Changes>(method, path, body)
-    applyChanges(changes)
+    setLists((prev) => byOrder(upsertById(prev, changes.lists)))
+    setTasks((prev) => tasksWithChanges(prev, changes))
     return changes
   }
 
-  const remove = async (path: string, ids: string[]) => applyRemoved(await api<Removed>('DELETE', path, { ids }))
+  const remove = async (path: string, ids: string[]) => {
+    const removed = await api<Removed>('DELETE', path, { ids })
+    setLists((prev) => prev.filter((list) => !removed.lists.includes(list.id)))
+    setTasks((prev) => tasksWithoutRemoved(prev, removed))
+  }
 
   useEffect(() => {
     api<Changes>('GET', '/data')
       .then((data) => {
         const sortedLists = byOrder(data.lists)
         setLists(sortedLists)
-        setTasks(tasksWithChanges([], data))
+        setTasks(nestSteps(data.tasks, data.steps))
         setSelectedListId(sortedLists[0]?.id ?? ALL_LIST_ID)
       })
       .catch((e: Error) => setError(e.message))

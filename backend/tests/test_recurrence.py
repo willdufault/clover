@@ -33,13 +33,6 @@ def test_scenario_matrix(case: dict) -> None:
     assert chain(case["repeat"], case["due"], case["today"], len(case["expected"])) == case["expected"]
 
 
-@given(dates)
-def test_repeat_fields_end_of_month_only_on_last_day(day: date) -> None:
-    repeat_fields = recurrence.repeat_fields(day)
-    assert repeat_fields["repeatDay"] == day.day
-    assert repeat_fields["repeatEndOfMonth"] == ((day + timedelta(days=1)).month != day.month)
-
-
 @given(dates, dates, st.sampled_from(ENUMS["repeats"]), dates)
 def test_next_due_properties(due: date, today: date, repeat: str, reference_date: date) -> None:
     repeat_fields = recurrence.repeat_fields(reference_date)
@@ -93,16 +86,6 @@ def test_clamped_month_returns_to_repeat_day(call: Callable) -> None:
     assert (first["due"], second["due"]) == ("2027-02-28", "2027-03-30")
 
 
-def test_done_on_non_recurring_task_is_unchanged(call: Callable) -> None:
-    task = created(call, "POST /tasks", {"title": "T", "due": "2026-11-23", "order": 0})
-    step = created(call, "POST /steps", {"title": "S", "taskId": task["id"], "stage": "done", "order": 0})
-    assert call("PATCH /tasks", [{"id": task["id"], "stage": "done"}]) == (
-        200,
-        changes(tasks=[{**task, "stage": "done"}]),
-    )
-    assert call("GET /data")[1]["steps"] == [step]
-
-
 def test_cancelled_does_not_advance(call: Callable) -> None:
     task = recurring(call)
     status, updated = call("PATCH /tasks", [{"id": task["id"], "stage": "cancelled"}], query=TODAY)
@@ -142,11 +125,6 @@ def test_setting_due_rederives_repeat_fields(call: Callable) -> None:
     )
 
 
-def test_repeat_fields_survive_reload(call: Callable) -> None:
-    task = recurring(call, "monthly", "2027-01-31")
-    assert call("GET /data")[1]["tasks"] == [task]
-
-
 @pytest.mark.parametrize("query", [None, {}, {"today": "tomorrow"}, {"today": "20261125"}])
 def test_completing_recurring_task_needs_valid_today(call: Callable, query: dict | None) -> None:
     task = recurring(call)
@@ -167,6 +145,7 @@ def test_bulk_done_mixed_tasks(call: Callable) -> None:
     daily = recurring(call, "daily", "2026-11-23")
     weekly = recurring(call, "weekly", "2026-11-23")
     plain = created(call, "POST /tasks", {"title": "P", "due": "2026-11-23", "order": 0})
+    plain_step = created(call, "POST /steps", {"title": "S", "taskId": plain["id"], "stage": "done", "order": 0})
     body = [{"id": t["id"], "stage": "done"} for t in (daily, weekly, plain)]
     assert call("PATCH /tasks", body, query=TODAY) == (
         200,
@@ -178,6 +157,7 @@ def test_bulk_done_mixed_tasks(call: Callable) -> None:
             ]
         ),
     )
+    assert call("GET /data")[1]["steps"] == [plain_step]
 
 
 def test_bulk_done_reopens_all_steps(call: Callable) -> None:

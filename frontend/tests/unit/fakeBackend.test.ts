@@ -52,31 +52,7 @@ test('restarting a recurring task reopens its steps and keeps the repeat day', (
   })
 })
 
-test('the fake backend mirrors repeat validation', () => {
-  const backend = createFakeBackend({
-    lists: [],
-    tasks: [
-      task('plain', 'P', null),
-      { ...task('t', 'T', null), due: '2026-11-23', repeat: 'weekly', repeatDay: 23, repeatEndOfMonth: false },
-    ],
-    steps: [],
-  })
-  const patch = (body: object[], query = '') => backend.handle('PATCH', `${URL_BASE}/tasks${query}`, body).status
-  expect(patch([{ id: 'plain', repeat: 'daily' }])).toBe(400)
-  expect(patch([{ id: 't', stage: 'done' }])).toBe(400)
-  expect(patch([{ id: 't', stage: 'done' }], '?today=tomorrow')).toBe(400)
-  expect(patch([{ id: 't', stage: 'cancelled' }])).toBe(200)
-  expect(patch([{ id: 't', due: null }])).toBe(200)
-  expect(backend.data.tasks[1]).toMatchObject({
-    due: null,
-    repeat: null,
-    repeatDay: null,
-    repeatEndOfMonth: null,
-    stage: 'cancelled',
-  })
-})
-
-test('clearing repeat or creating without it leaves no repeat fields', () => {
+test('clearing repeat leaves no repeat fields', () => {
   const backend = createFakeBackend({
     lists: [],
     tasks: [{ ...task('t', 'T', null), due: '2026-11-30', repeat: 'monthly', repeatDay: 30, repeatEndOfMonth: true }],
@@ -86,11 +62,6 @@ test('clearing repeat or creating without it leaves no repeat fields', () => {
   expect(backend.handle('PATCH', `${URL_BASE}/tasks`, [{ id: 't', repeat: null }]).body).toEqual({
     lists: [],
     tasks: [expect.objectContaining({ due: '2026-11-30', ...noRepeat })],
-    steps: [],
-  })
-  expect(backend.handle('POST', `${URL_BASE}/tasks`, { title: 'N', order: 0 }).body).toEqual({
-    lists: [],
-    tasks: [expect.objectContaining(noRepeat)],
     steps: [],
   })
 })

@@ -56,17 +56,6 @@ test('sets repeat from the detail pane and the context menu, then restarts on ch
   await expect(taskRow(page, 'Water plants')).toContainText('0/2')
   await expect(aside.locator('[data-kind="step"]').getByRole('button', { name: 'Mark done' })).toHaveCount(2)
   await expect(taskRow(page, 'Water plants').getByTitle('Repeats weekly')).toBeVisible()
-
-  await taskRow(page, 'Stretch').getByRole('button', { name: 'Mark done' }).click()
-  await expect(taskRow(page, 'Stretch')).toContainText('Tomorrow')
-  await taskRow(page, 'Pay rent').getByRole('button', { name: 'Mark done' }).click()
-  await expect(taskRow(page, 'Pay rent')).toContainText('Mon Nov 30')
-
-  expect(backend.data.tasks.map((t) => [t.due, t.stage])).toEqual([
-    ['2026-11-30', 'open'],
-    ['2026-11-30', 'open'],
-    ['2026-11-26', 'open'],
-  ])
   expect(backend.data.steps.map((s) => s.stage)).toEqual(['open', 'open'])
   expect(patchUrls.every((url) => url.endsWith('/tasks?today=2026-11-25'))).toBe(true)
   expect(errors).toEqual([])

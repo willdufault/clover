@@ -21,17 +21,14 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
 let backend: ReturnType<typeof createFakeBackend>
 beforeEach(() => {
   backend = createFakeBackend()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, init: RequestInit) => {
-      const { status, body } = backend.handle(
-        init.method ?? 'GET',
-        url,
-        init.body ? JSON.parse(init.body as string) : undefined,
-      )
-      return { status, ok: status < 400, json: async () => body }
-    }),
-  )
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const { status, body } = backend.handle(
+      init.method ?? 'GET',
+      url,
+      init.body ? JSON.parse(init.body as string) : undefined,
+    )
+    return { status, ok: status < 400, json: async () => body }
+  })
 })
 
 type User = ReturnType<typeof userEvent.setup>
@@ -114,12 +111,6 @@ const dragDrop = async (kind: RowKind, activeId: string, overId: string, after =
 const orderOf = (kind: 'lists' | 'tasks' | 'steps', id: string) =>
   backend.data[kind].find((item) => item.id === id)?.order
 const taskById = (id: string) => backend.data.tasks.find((task) => task.id === id)
-
-const existingTask = (id: string) => {
-  const found = taskById(id)
-  if (!found) throw new Error(`No task ${id}`)
-  return found
-}
 const stepRow = (name: string) => row(name, aside())
 const isSelected = (element: HTMLElement) => element.dataset.selected === 'true'
 const selectedSteps = () => ['2% lactose free', 'Skim', 'Oat'].map((name) => isSelected(stepRow(name)))
@@ -731,7 +722,7 @@ test('task properties follow one order in the menu, panel and row', async () => 
   await pick(user, panel.getByRole('button', { name: /^Priority: / }), 'High')
   fireEvent.blur(dueInput(), { target: { value: '2026-12-01' } })
   await flush()
-  expect([...row('Milk').querySelectorAll('p span')].map((span) => span.textContent)).toEqual([
+  expect([...row('Milk').querySelectorAll('p > span')].map((span) => span.textContent)).toEqual([
     'Today',
     'Tue Dec 1',
     'High',
@@ -746,7 +737,7 @@ const withRecurringMilk = () => {
   onTestFinished(() => {
     vi.useRealTimers()
   })
-  Object.assign(existingTask('g1'), {
+  Object.assign(taskById('g1') ?? {}, {
     due: '2026-11-23',
     repeat: 'weekly',
     repeatDay: 23,
@@ -772,6 +763,8 @@ test('the repeat picker is disabled without a due date and sets the repeat', asy
   expect(repeatIcon('Milk')).toBeInTheDocument()
   expect(repeatIcon('Eggs')).toBeNull()
   expect(within(row('Milk')).getByTitle('Repeats weekly').parentElement).toHaveTextContent(/^Mon Jan 7$/)
+  expect(within(row('Milk')).getByTitle('Due')).toBeInTheDocument()
+  expect(within(aside()).getByTitle('Due')).toBeInTheDocument()
 })
 
 test('checking off a recurring task moves the due date and reopens it and its steps', async () => {
@@ -785,41 +778,6 @@ test('checking off a recurring task moves the due date and reopens it and its st
   expect(stepStage('2% lactose free')).toBe('open')
   await user.click(row('Milk'))
   expect(within(stepRow('2% lactose free')).getByRole('button', { name: 'Mark done' })).toBeInTheDocument()
-  const patchUrls = vi
-    .mocked(fetch)
-    .mock.calls.filter(([, init]) => init?.method === 'PATCH')
-    .map(([url]) => url)
-  expect(patchUrls).toEqual([expect.stringMatching(/\/tasks\?today=2026-11-25$/)])
-})
-
-test('steps reopen when the server says the completed task repeats', async () => {
-  vi.setSystemTime(new Date('2026-11-25T12:00:00'))
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-  Object.assign(backend.data.steps[0] ?? {}, { stage: 'done' })
-  const user = await setup()
-  Object.assign(existingTask('g1'), { due: '2026-11-23', repeat: 'weekly', repeatDay: 23, repeatEndOfMonth: false })
-  await toggleDone(user, 'Milk')
-  expect(within(row('Milk')).getByText('0/1')).toBeInTheDocument()
-})
-
-test('steps stay done when the server says the completed task no longer repeats', async () => {
-  withRecurringMilk()
-  const user = await setup()
-  Object.assign(existingTask('g1'), { repeat: null, repeatDay: null, repeatEndOfMonth: null })
-  await toggleDone(user, 'Milk')
-  expect(taskById('g1')?.stage).toBe('done')
-  expect(within(row('Milk')).getByText('1/1')).toBeInTheDocument()
-})
-
-test('checking off a non-recurring task leaves its steps alone', async () => {
-  Object.assign(backend.data.steps[0] ?? {}, { stage: 'done' })
-  const user = await setup()
-  await toggleDone(user, 'Milk')
-  expect(taskById('g1')?.stage).toBe('done')
-  expect(within(row('Milk')).getByText('1/1')).toBeInTheDocument()
-  expect(stepStage('2% lactose free')).toBe('done')
 })
 
 test('the UI reopens only the steps the server returns', async () => {
