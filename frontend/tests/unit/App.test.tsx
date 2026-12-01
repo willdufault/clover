@@ -627,11 +627,22 @@ test('the sort menu lists the options and clearing the sort restores the order',
   expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Stage', 'Due date', 'Priority'])
   await user.click(screen.getByRole('menuitem', { name: 'Priority' }))
   expect(tasks().at(-1)).toBe('Milk')
-  expect(screen.getByRole('button', { name: 'Clear sort: Priority' })).toHaveTextContent('Priority')
+  expect(screen.getByRole('button', { name: 'Sort: Priority' })).toHaveTextContent('Priority')
   await user.click(screen.getByRole('button', { name: 'Clear sort: Priority' }))
   expect(screen.queryByRole('menu')).toBeNull()
   expect(tasks()).toEqual(before)
   expect(screen.getByRole('button', { name: 'Sort' })).toBeInTheDocument()
+})
+
+test('picking a new sort replaces the current one without clearing', async () => {
+  const user = await setup()
+  await user.click(sortButton())
+  await user.click(screen.getByRole('menuitem', { name: 'Priority' }))
+  await user.click(screen.getByRole('button', { name: 'Sort: Priority' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Stage' }))
+  expect(screen.getByRole('button', { name: 'Sort: Stage' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Clear sort: Stage' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Clear sort: Priority' })).toBeNull()
 })
 
 test('sorting by stage sinks done tasks', async () => {
@@ -643,6 +654,7 @@ test('sorting by stage sinks done tasks', async () => {
   expect(tasks().at(-1)).toBe('Milk')
   await user.click(screen.getByRole('button', { name: 'Clear sort: Stage' }))
   expect(tasks()).toEqual(before)
+  expect(screen.getByRole('button', { name: 'Sort' })).toHaveFocus()
 })
 
 test('the due submenu picks a date and removes it', async () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowDownWideShort, faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { SortCriteria } from '../sort'
@@ -23,26 +23,37 @@ export function SortMenu({
   onSort: (criteria: SortCriteria | null) => void
 }) {
   const [anchor, setAnchor] = useState<Anchor | null>(null)
+  const sortButtonRef = useRef<HTMLButtonElement>(null)
   const close = () => setAnchor(null)
   const label = OPTIONS.find(([key]) => key === sort)?.[1]
   return (
-    <>
+    <div className="-mr-2 flex items-center">
       <button
-        aria-label={label ? `Clear sort: ${label}` : 'Sort'}
-        aria-haspopup={label ? undefined : 'menu'}
-        aria-expanded={label ? undefined : !!anchor}
-        onClick={(event) => (label ? onSort(null) : setAnchor(anchorOf(event)))}
-        className={
-          ICON_BUTTON_CLASS + ' -mr-2.5 h-9 w-auto gap-icon px-2.5 text-sm text-moss/80 aria-expanded:bg-moss/5'
-        }
+        ref={sortButtonRef}
+        aria-label={label ? `Sort: ${label}` : 'Sort'}
+        aria-haspopup="menu"
+        aria-expanded={!!anchor}
+        onClick={(event) => setAnchor(anchorOf(event))}
+        className={ICON_BUTTON_CLASS + ' h-9 w-auto gap-icon px-2.5 text-sm text-moss/80 aria-expanded:bg-moss/5'}
       >
         <FontAwesomeIcon
           icon={faArrowDownWideShort}
           className={'text-base ' + (label ? 'text-clover' : 'text-lichen')}
         />
         {label ? <span>{label}</span> : <span className="hidden sm:inline">Sort</span>}
-        {label && <FontAwesomeIcon icon={faXmark} />}
       </button>
+      {label && (
+        <button
+          aria-label={`Clear sort: ${label}`}
+          onClick={() => {
+            onSort(null)
+            sortButtonRef.current?.focus()
+          }}
+          className={ICON_BUTTON_CLASS + ' text-sm text-moss/80'}
+        >
+          <FontAwesomeIcon icon={faXmark} />
+        </button>
+      )}
       {anchor && (
         <Popover
           x={anchor.rect.right - rem(MENU_WIDTH)}
@@ -64,6 +75,6 @@ export function SortMenu({
           ))}
         </Popover>
       )}
-    </>
+    </div>
   )
 }

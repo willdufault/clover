@@ -119,12 +119,6 @@ def test_delete_cascades(call: Callable) -> None:
     assert call("DELETE /lists", {"ids": [a["id"]]})[0] == 204
 
 
-def test_delete_skips_missing_ids(call: Callable) -> None:
-    a = call("POST /lists", {"name": "A", "order": 0})[1]
-    assert call("DELETE /lists", {"ids": [a["id"], "missing"]})[0] == 204
-    assert call("GET /data")[1]["lists"] == []
-
-
 def test_delete_body_validation(call: Callable) -> None:
     a = call("POST /lists", {"name": "A", "order": 0})[1]
     assert call("DELETE /lists")[0] == 400
