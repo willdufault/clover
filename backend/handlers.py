@@ -29,7 +29,7 @@ def resolve_repeat(task: dict, data: dict) -> dict:
     if merged["due"] is None:
         raise api.ApiError(400, "Repeat requires a due date")
     if "due" in data or "repeat" in data:
-        data = {**data, **recurrence.repeat_anchor(date.fromisoformat(merged["due"]))}
+        data = {**data, **recurrence.repeat_fields(date.fromisoformat(merged["due"]))}
     return data
 
 

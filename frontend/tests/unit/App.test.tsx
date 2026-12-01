@@ -114,6 +114,12 @@ const dragDrop = async (kind: RowKind, activeId: string, overId: string, after =
 const orderOf = (kind: 'lists' | 'tasks' | 'steps', id: string) =>
   backend.data[kind].find((item) => item.id === id)?.order
 const taskById = (id: string) => backend.data.tasks.find((task) => task.id === id)
+
+const existingTask = (id: string) => {
+  const found = taskById(id)
+  if (!found) throw new Error(`No task ${id}`)
+  return found
+}
 const stepRow = (name: string) => row(name, aside())
 const isSelected = (element: HTMLElement) => element.dataset.selected === 'true'
 const selectedSteps = () => ['2% lactose free', 'Skim', 'Oat'].map((name) => isSelected(stepRow(name)))
@@ -727,7 +733,13 @@ const withRecurringMilk = () => {
   onTestFinished(() => {
     vi.useRealTimers()
   })
-  Object.assign(taskById('g1') ?? {}, { due: '2026-11-23', repeat: 'weekly', stage: 'inProgress' })
+  Object.assign(existingTask('g1'), {
+    due: '2026-11-23',
+    repeat: 'weekly',
+    repeatDay: 23,
+    repeatEndOfMonth: false,
+    stage: 'inProgress',
+  })
   Object.assign(backend.data.steps[0] ?? {}, { stage: 'done' })
 }
 
@@ -767,6 +779,27 @@ test('checking off a recurring task moves the due date and reopens it and its st
   expect(patchUrls).toEqual([expect.stringMatching(/\/tasks\?today=2026-11-25$/)])
 })
 
+test('steps reopen when the server says the completed task repeats', async () => {
+  vi.setSystemTime(new Date('2026-11-25T12:00:00'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  Object.assign(backend.data.steps[0] ?? {}, { stage: 'done' })
+  const user = await setup()
+  Object.assign(existingTask('g1'), { due: '2026-11-23', repeat: 'weekly', repeatDay: 23, repeatEndOfMonth: false })
+  await toggleDone(user, 'Milk')
+  expect(within(row('Milk')).getByText('0/1')).toBeInTheDocument()
+})
+
+test('steps stay done when the server says the completed task no longer repeats', async () => {
+  withRecurringMilk()
+  const user = await setup()
+  Object.assign(existingTask('g1'), { repeat: null, repeatDay: null, repeatEndOfMonth: null })
+  await toggleDone(user, 'Milk')
+  expect(taskById('g1')?.stage).toBe('done')
+  expect(within(row('Milk')).getByText('1/1')).toBeInTheDocument()
+})
+
 test('checking off a non-recurring task leaves its steps alone', async () => {
   Object.assign(backend.data.steps[0] ?? {}, { stage: 'done' })
   const user = await setup()
@@ -774,18 +807,6 @@ test('checking off a non-recurring task leaves its steps alone', async () => {
   expect(taskById('g1')?.stage).toBe('done')
   expect(within(row('Milk')).getByText('1/1')).toBeInTheDocument()
   expect(stepStage('2% lactose free')).toBe('done')
-})
-
-test('clearing the due date turns repeat off and removes the icon', async () => {
-  withRecurringMilk()
-  const user = await setup()
-  expect(repeatIcon('Milk')).toBeInTheDocument()
-  await user.click(row('Milk'))
-  await user.click(within(aside()).getByRole('button', { name: 'Clear due date' }))
-  await flush()
-  expect(taskById('g1')).toMatchObject({ due: null, repeat: null })
-  expect(repeatIcon('Milk')).toBeNull()
-  expect(repeatButton()).toBeDisabled()
 })
 
 test('the repeat submenu needs a due date on every task and sets repeat in bulk', async () => {

@@ -6,7 +6,7 @@ def month_length(year: int, month: int) -> int:
     return calendar.monthrange(year, month)[1]
 
 
-def repeat_anchor(due: date) -> dict:
+def repeat_fields(due: date) -> dict:
     return {"repeatDay": due.day, "repeatEndOfMonth": due.day == month_length(due.year, due.month)}
 
 

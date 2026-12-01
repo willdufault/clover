@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Label } from '../labels'
-import { PROPERTY_ROW_CLASS } from '../styles'
+import { DISABLED_CLASS, PROPERTY_ROW_CLASS } from '../styles'
 import { MenuOption } from './MenuOption'
 import { Popover, rem } from './Popover'
 
@@ -44,7 +44,7 @@ export function Picker({
         aria-expanded={!!anchor}
         disabled={disabled}
         onClick={(event) => setAnchor(anchorOf(event))}
-        className={PROPERTY_ROW_CLASS + ' disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent'}
+        className={PROPERTY_ROW_CLASS + DISABLED_CLASS}
       >
         {children}
       </button>

@@ -4,7 +4,7 @@ import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg
 import { faArrowLeft, faChevronRight, faListUl, faSun } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, nextMonday, today, tomorrow } from '../dates'
 import { dueIcon, PRIORITIES, priorityLabel, REPEATS, repeatLabel, STAGES, stageLabel } from '../labels'
-import { MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
+import { DISABLED_CLASS, MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
 import { fit, Popover, rem } from './Popover'
 import { IconSlot } from './IconSlot'
@@ -91,7 +91,7 @@ function SubmenuRow({
         aria-expanded={open}
         disabled={disabled}
         onClick={(event) => (open ? setOpen(false) : openPanel(event.currentTarget))}
-        className={MENU_ITEM_CLASS + ' disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent'}
+        className={MENU_ITEM_CLASS + DISABLED_CLASS}
       >
         {icon && <IconSlot icon={icon.icon} color={icon.color} />}
         <span className="flex-1 whitespace-nowrap">{label}</span>
@@ -237,7 +237,7 @@ export default function ContextMenu({
       disabled: !menu.allHaveDue,
       submenu: REPEATS.map((repeat) => ({
         label: repeatLabel(repeat).text,
-        checked: repeat === (menu.repeat === null ? '' : menu.repeat),
+        checked: repeat === (menu.repeat ?? ''),
         action: () => onUpdateTasks({ repeat: repeat || null }),
       })),
     },

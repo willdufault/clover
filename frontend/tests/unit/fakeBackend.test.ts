@@ -1,5 +1,5 @@
 import repeatCases from '../../src/shared/test/repeat_cases.json' with { type: 'json' }
-import { createFakeBackend, task } from '../fakeBackend'
+import { createFakeBackend, repeatFields, task } from '../fakeBackend'
 
 const URL_BASE = 'https://api.example.amazonaws.com'
 
@@ -7,7 +7,11 @@ const checkOff = (backend: ReturnType<typeof createFakeBackend>, today: string) 
   backend.handle('PATCH', `${URL_BASE}/tasks?today=${today}`, [{ id: 't', stage: 'done' }])
 
 test.each(repeatCases)('$repeat due $due checked off $today', ({ repeat, due, today, expected }) => {
-  const backend = createFakeBackend({ lists: [], tasks: [{ ...task('t', 'T', null), due, repeat }], steps: [] })
+  const backend = createFakeBackend({
+    lists: [],
+    tasks: [{ ...task('t', 'T', null), due, repeat, ...repeatFields(due) }],
+    steps: [],
+  })
   let now = today
   const results = expected.map(() => {
     const { body } = checkOff(backend, now)
@@ -20,7 +24,16 @@ test.each(repeatCases)('$repeat due $due checked off $today', ({ repeat, due, to
 test('restarting a recurring task reopens its steps and keeps the repeat day', () => {
   const backend = createFakeBackend({
     lists: [],
-    tasks: [{ ...task('t', 'T', null), due: '2027-01-30', repeat: 'monthly', stage: 'inProgress' }],
+    tasks: [
+      {
+        ...task('t', 'T', null),
+        due: '2027-01-30',
+        repeat: 'monthly',
+        repeatDay: 30,
+        repeatEndOfMonth: false,
+        stage: 'inProgress',
+      },
+    ],
     steps: [
       { id: 's1', taskId: 't', title: 'A', stage: 'done', order: 0 },
       { id: 's2', taskId: 't', title: 'B', stage: 'cancelled', order: 1 },
@@ -36,7 +49,10 @@ test('restarting a recurring task reopens its steps and keeps the repeat day', (
 test('the fake backend mirrors repeat validation', () => {
   const backend = createFakeBackend({
     lists: [],
-    tasks: [task('plain', 'P', null), { ...task('t', 'T', null), due: '2026-11-23', repeat: 'weekly' }],
+    tasks: [
+      task('plain', 'P', null),
+      { ...task('t', 'T', null), due: '2026-11-23', repeat: 'weekly', repeatDay: 23, repeatEndOfMonth: false },
+    ],
     steps: [],
   })
   const patch = (body: object[], query = '') => backend.handle('PATCH', `${URL_BASE}/tasks${query}`, body).status
@@ -54,15 +70,15 @@ test('the fake backend mirrors repeat validation', () => {
   })
 })
 
-test('clearing repeat or creating without it leaves no repeat anchor', () => {
+test('clearing repeat or creating without it leaves no repeat fields', () => {
   const backend = createFakeBackend({
     lists: [],
     tasks: [{ ...task('t', 'T', null), due: '2026-11-30', repeat: 'monthly', repeatDay: 30, repeatEndOfMonth: true }],
     steps: [],
   })
-  const noAnchor = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
+  const noRepeat = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
   expect(backend.handle('PATCH', `${URL_BASE}/tasks`, [{ id: 't', repeat: null }]).body).toEqual([
-    expect.objectContaining({ due: '2026-11-30', ...noAnchor }),
+    expect.objectContaining({ due: '2026-11-30', ...noRepeat }),
   ])
-  expect(backend.handle('POST', `${URL_BASE}/tasks`, { title: 'N', order: 0 }).body).toMatchObject(noAnchor)
+  expect(backend.handle('POST', `${URL_BASE}/tasks`, { title: 'N', order: 0 }).body).toMatchObject(noRepeat)
 })

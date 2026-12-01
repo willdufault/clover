@@ -1,11 +1,11 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { faCalendar, faCalendarXmark, faCircle } from '@fortawesome/free-regular-svg-icons'
 import {
+  faArrowsRotate,
   faChevronDown,
   faChevronUp,
   faCircleCheck,
   faCircleHalfStroke,
-  faArrowsRotate,
   faCircleXmark,
   faClock,
   faMinus,
@@ -41,17 +41,15 @@ export const PRIORITIES = enums.priorities
 export const priorityLabel = (priority: string) =>
   PRIORITY_LABELS[priority] ?? { icon: faMinus, color: 'text-lichen', text: priority }
 
-const REPEAT_LABELS: Record<string, Label> = {
-  '': { icon: faArrowsRotate, color: 'text-lichen', text: 'Never' },
-  daily: { icon: faArrowsRotate, color: 'text-lichen', text: 'Daily' },
-  weekly: { icon: faArrowsRotate, color: 'text-lichen', text: 'Weekly' },
-  monthly: { icon: faArrowsRotate, color: 'text-lichen', text: 'Monthly' },
-}
+const REPEAT_TEXT: Record<string, string> = { '': 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 
 export const REPEATS = ['', ...enums.repeats]
 
-export const repeatLabel = (repeat: string | null) =>
-  REPEAT_LABELS[repeat ?? ''] ?? { icon: faArrowsRotate, color: 'text-lichen', text: repeat ?? '' }
+export const repeatLabel = (repeat: string | null): Label => ({
+  icon: faArrowsRotate,
+  color: 'text-lichen',
+  text: REPEAT_TEXT[repeat ?? ''] ?? '',
+})
 
 export const repeatText = (repeat: string | null) =>
   repeat ? `Repeats ${repeatLabel(repeat).text.toLowerCase()}` : 'Does not repeat'

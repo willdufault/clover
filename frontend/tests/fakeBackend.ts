@@ -28,7 +28,7 @@ export const seed = () => ({
   steps: [{ id: 'g1a', taskId: 'g1', title: '2% lactose free', stage: 'open', order: 0 }] as Item[],
 })
 
-type Anchor = { repeatDay: number; repeatEndOfMonth: boolean }
+type RepeatFields = { repeatDay: number; repeatEndOfMonth: boolean }
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
@@ -36,27 +36,27 @@ const monthLength = (year: number, month: number) => new Date(Date.UTC(year, mon
 
 const dateParts = (date: string) => date.split('-').map(Number) as [number, number, number]
 
-export const repeatAnchor = (due: string): Anchor => {
+export const repeatFields = (due: string): RepeatFields => {
   const [year, month, day] = dateParts(due)
   return { repeatDay: day, repeatEndOfMonth: day === monthLength(year, month) }
 }
 
-const nextMonth = (current: string, { repeatDay, repeatEndOfMonth }: Anchor) => {
+const nextMonth = (current: string, { repeatDay, repeatEndOfMonth }: RepeatFields) => {
   const [currentYear, currentMonth] = dateParts(current)
   const [year, month] = currentMonth === 12 ? [currentYear + 1, 1] : [currentYear, currentMonth + 1]
   const length = monthLength(year, month)
   return `${year}-${pad(month)}-${pad(repeatEndOfMonth ? length : Math.min(repeatDay, length))}`
 }
 
-const advanceOnce = (current: string, repeat: string, anchor: Anchor) => {
+const advanceOnce = (current: string, repeat: string, fields: RepeatFields) => {
   if (repeat === 'daily') return addDays(current, 1)
   if (repeat === 'weekly') return addDays(current, 7)
-  return nextMonth(current, anchor)
+  return nextMonth(current, fields)
 }
 
-export const nextDue = (due: string, today: string, repeat: string, anchor: Anchor) => {
-  let following = advanceOnce(due, repeat, anchor)
-  while (following <= today) following = advanceOnce(following, repeat, anchor)
+const nextDue = (due: string, today: string, repeat: string, fields: RepeatFields) => {
+  let following = advanceOnce(due, repeat, fields)
+  while (following <= today) following = advanceOnce(following, repeat, fields)
   return following
 }
 
@@ -74,11 +74,11 @@ const resolveTaskPatch = (current: Item, rawPatch: Item, today: string | null) =
   const merged = { ...current, ...cleared }
   if (typeof merged.repeat !== 'string') return { patch: cleared }
   if (typeof merged.due !== 'string') return null
-  const needsAnchor = 'due' in cleared || 'repeat' in cleared || !('repeatDay' in current)
-  const patch = needsAnchor ? { ...cleared, ...repeatAnchor(merged.due) } : cleared
+  const needsRepeatFields = 'due' in cleared || 'repeat' in cleared
+  const patch = needsRepeatFields ? { ...cleared, ...repeatFields(merged.due) } : cleared
   if (patch.stage !== 'done') return { patch }
   if (!today || !isDate(today)) return null
-  const due = nextDue(merged.due, today, merged.repeat, { ...current, ...patch } as Item & Anchor)
+  const due = nextDue(merged.due, today, merged.repeat, { ...current, ...patch } as Item & RepeatFields)
   return { patch: { ...patch, due, stage: 'open' }, restarted: true }
 }
 
@@ -88,15 +88,17 @@ const NOT_FOUND = { status: 404, body: { error: 'Not found' } }
 
 const batchSizeOk = (size: number) => size >= 1 && size <= limits.batchMax
 
-const update = (items: Item[], patches: Item[]) => {
-  if (patches.some((patch) => !items.some((item) => item.id === patch.id))) return NOT_FOUND
-  return {
-    status: 200,
-    body: patches.flatMap((patch) =>
-      items.filter((item) => item.id === patch.id).map((item) => Object.assign(item, patch)),
-    ),
-  }
-}
+const hasMissing = (items: Item[], patches: Item[]) =>
+  patches.some((patch) => !items.some((item) => item.id === patch.id))
+
+const applyAll = (items: Item[], patches: Item[]) => ({
+  status: 200,
+  body: patches.flatMap((patch) =>
+    items.filter((item) => item.id === patch.id).map((item) => Object.assign(item, patch)),
+  ),
+})
+
+const update = (items: Item[], patches: Item[]) => (hasMissing(items, patches) ? NOT_FOUND : applyAll(items, patches))
 
 export const createFakeBackend = (data = seed()) => {
   let nextId = 1
@@ -119,19 +121,23 @@ export const createFakeBackend = (data = seed()) => {
   const applyPatches = (kind: Kind, patches: Item[], today: string | null) =>
     kind === 'tasks' ? updateTasks(patches, today) : update(data[kind], patches)
   const updateTasks = (patches: Item[], today: string | null) => {
-    if (patches.some((taskPatch) => !data.tasks.some((item) => item.id === taskPatch.id))) return NOT_FOUND
-    const resolved = patches.map((taskPatch) => {
+    if (hasMissing(data.tasks, patches)) return NOT_FOUND
+
+    const resolved = []
+    for (const taskPatch of patches) {
       const current = data.tasks.find((item) => item.id === taskPatch.id) as Item
-      return resolveTaskPatch(current, taskPatch, today)
-    })
-    const valid = resolved.filter((result) => result !== null)
-    if (valid.length < resolved.length) return BAD_REQUEST
-    for (const { patch, restarted } of valid) {
+      const result = resolveTaskPatch(current, taskPatch, today)
+      if (!result) return BAD_REQUEST
+      resolved.push(result)
+    }
+
+    for (const { patch, restarted } of resolved) {
       if (restarted) data.steps.filter((step) => step.taskId === patch.id).forEach((step) => (step.stage = 'open'))
     }
-    return update(
+
+    return applyAll(
       data.tasks,
-      valid.map(({ patch }) => patch),
+      resolved.map(({ patch }) => patch),
     )
   }
   const create = (kind: Kind, body: unknown) => {
@@ -139,7 +145,7 @@ export const createFakeBackend = (data = seed()) => {
     if (kind === 'tasks') {
       if (!item.repeat) Object.assign(item, NO_REPEAT)
       else if (typeof item.due !== 'string') return BAD_REQUEST
-      else Object.assign(item, repeatAnchor(item.due))
+      else Object.assign(item, repeatFields(item.due))
     }
     data[kind].push(item)
     return { status: 201, body: item }

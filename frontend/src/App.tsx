@@ -79,12 +79,16 @@ const isReorderable = (list: TaskList | undefined, sort: SortCriteria | null) =>
 
 const toggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
 
-const reopenStepsOfCompletedRecurringTasks = (tasks: Task[], patches: (TaskPatch & { id: string })[]) =>
-  tasks.map((task) =>
-    task.repeat && patches.some((patch) => patch.id === task.id && patch.stage === 'done')
-      ? { ...task, steps: task.steps.map((step) => ({ ...step, stage: 'open' })) }
-      : task,
-  )
+const reopenStepsOfCompletedRecurringTasks = (
+  tasks: Task[],
+  patches: (TaskPatch & { id: string })[],
+  updated: Omit<Task, 'steps'>[],
+) =>
+  tasks.map((task) => {
+    const completed = patches.some((patch) => patch.id === task.id && patch.stage === 'done')
+    const recurring = updated.some((other) => other.id === task.id && other.repeat)
+    return completed && recurring ? { ...task, steps: task.steps.map((step) => ({ ...step, stage: 'open' })) } : task
+  })
 
 const mergeById = <T extends { id: string }>(items: T[], updated: (Partial<T> & { id: string })[]) =>
   items.map((item) => ({ ...item, ...updated.find((other) => other.id === item.id) }))
@@ -178,7 +182,7 @@ export default function App() {
 
   const patchTasks = async (patches: (TaskPatch & { id: string })[]) => {
     const updated = await api<Omit<Task, 'steps'>[]>('PATCH', `/tasks?today=${today()}`, patches)
-    setTasks((prev) => byOrder(mergeById(reopenStepsOfCompletedRecurringTasks(prev, patches), updated)))
+    setTasks((prev) => byOrder(mergeById(reopenStepsOfCompletedRecurringTasks(prev, patches, updated), updated)))
   }
 
   const patchLists = async (patches: Partial<TaskList>[]) => {

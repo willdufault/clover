@@ -15,11 +15,13 @@ dates = st.dates(min_value=date(2000, 1, 1), max_value=date(2060, 12, 31))
 
 
 def chain(repeat: str, due: str, today: str, steps: int) -> list:
-    anchor = recurrence.repeat_anchor(date.fromisoformat(due))
+    repeat_fields = recurrence.repeat_fields(date.fromisoformat(due))
     results = []
     current, now = date.fromisoformat(due), date.fromisoformat(today)
     for _ in range(steps):
-        current = recurrence.next_due(current, now, repeat, anchor["repeatDay"], anchor["repeatEndOfMonth"])
+        current = recurrence.next_due(
+            current, now, repeat, repeat_fields["repeatDay"], repeat_fields["repeatEndOfMonth"]
+        )
         results.append(current.isoformat())
         now = current
     return results
@@ -31,16 +33,16 @@ def test_scenario_matrix(case: dict) -> None:
 
 
 @given(dates)
-def test_repeat_anchor_end_of_month_only_on_last_day(day: date) -> None:
-    anchor = recurrence.repeat_anchor(day)
-    assert anchor["repeatDay"] == day.day
-    assert anchor["repeatEndOfMonth"] == ((day + timedelta(days=1)).month != day.month)
+def test_repeat_fields_end_of_month_only_on_last_day(day: date) -> None:
+    repeat_fields = recurrence.repeat_fields(day)
+    assert repeat_fields["repeatDay"] == day.day
+    assert repeat_fields["repeatEndOfMonth"] == ((day + timedelta(days=1)).month != day.month)
 
 
 @given(dates, dates, st.sampled_from(ENUMS["repeats"]), dates)
-def test_next_due_properties(due: date, today: date, repeat: str, anchor_date: date) -> None:
-    anchor = recurrence.repeat_anchor(anchor_date)
-    repeat_day, end_of_month = anchor["repeatDay"], anchor["repeatEndOfMonth"]
+def test_next_due_properties(due: date, today: date, repeat: str, reference_date: date) -> None:
+    repeat_fields = recurrence.repeat_fields(reference_date)
+    repeat_day, end_of_month = repeat_fields["repeatDay"], repeat_fields["repeatEndOfMonth"]
     result = recurrence.next_due(due, today, repeat, repeat_day, end_of_month)
     assert result > today
     assert result > due
@@ -110,14 +112,14 @@ def test_clearing_due_clears_repeat(call: Callable) -> None:
     assert call("PATCH /tasks", [{"id": task["id"], "due": None}]) == (200, [{**task, **cleared}])
 
 
-def test_clearing_repeat_clears_anchor(call: Callable) -> None:
+def test_clearing_repeat_clears_repeat_fields(call: Callable) -> None:
     task = recurring(call)
     cleared = {"repeat": None, "repeatDay": None, "repeatEndOfMonth": None}
     assert call("PATCH /tasks", [{"id": task["id"], "repeat": None}]) == (200, [{**task, **cleared}])
     assert call("GET /data")[1]["tasks"] == [{**task, **cleared}]
 
 
-def test_setting_due_rederives_anchor(call: Callable) -> None:
+def test_setting_due_rederives_repeat_fields(call: Callable) -> None:
     task = recurring(call, "monthly", "2027-01-15")
     assert call("PATCH /tasks", [{"id": task["id"], "due": "2027-04-30"}])[1] == [
         {**task, "due": "2027-04-30", "repeatDay": 30, "repeatEndOfMonth": True}
@@ -128,7 +130,7 @@ def test_setting_due_rederives_anchor(call: Callable) -> None:
     ]
 
 
-def test_anchor_survives_reload(call: Callable) -> None:
+def test_repeat_fields_survive_reload(call: Callable) -> None:
     task = recurring(call, "monthly", "2027-01-31")
     assert call("GET /data")[1]["tasks"] == [task]
 
@@ -143,7 +145,7 @@ def test_completing_recurring_task_needs_valid_today(call: Callable, query: dict
 
 
 @pytest.mark.parametrize("field", ["repeatDay", "repeatEndOfMonth"])
-def test_client_cannot_set_anchor(call: Callable, field: str) -> None:
+def test_client_cannot_set_repeat_fields(call: Callable, field: str) -> None:
     task = recurring(call)
     assert call("PATCH /tasks", [{"id": task["id"], field: 1}]) == (400, {"error": f"Unknown field: {field}"})
     assert call("POST /tasks", {"title": "T", field: 1, "order": 0})[0] == 400
@@ -164,7 +166,7 @@ def test_bulk_done_mixed_tasks(call: Callable) -> None:
     )
 
 
-def test_bulk_done_reopens_more_steps_than_one_transaction(call: Callable) -> None:
+def test_bulk_done_reopens_all_steps(call: Callable) -> None:
     tasks = [recurring(call) for _ in range(10)]
     steps = [
         call("POST /steps", {"title": f"S{i}", "taskId": task["id"], "stage": "done", "order": i})[1]
