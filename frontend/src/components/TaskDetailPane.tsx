@@ -73,10 +73,10 @@ function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPa
         onChange={(event) => setDraft(event.target.validity.badInput ? null : event.target.value)}
         onBlur={(event) => {
           const { value } = event.target
-          const partial = event.target.validity.badInput
+          const isPartial = event.target.validity.badInput
           event.target.value = task.due ?? ''
           setDraft(null)
-          if (!partial && value !== (task.due ?? '')) onUpdate({ due: value || null })
+          if (!isPartial && value !== (task.due ?? '')) onUpdate({ due: value || null })
         }}
         onClick={(event) => event.currentTarget.showPicker()}
         onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
@@ -124,7 +124,7 @@ export default function TaskDetailPane({
   onUpdateTask,
   onRenameStep,
   lists,
-  modal,
+  isModal,
   selectedStepIds,
   menuTargetIds,
   onSelectStep,
@@ -139,13 +139,13 @@ export default function TaskDetailPane({
   onUpdateTask: (patch: TaskPatch) => void
   onRenameStep: (id: string, text: string) => void
   lists: TaskList[]
-  modal: boolean
+  isModal: boolean
   selectedStepIds: string[]
   menuTargetIds: string[]
   onSelectStep: (id: string, event: React.MouseEvent) => void
   onContextMenu: OpenContextMenu
 }) {
-  const closeRef = useModalFocus<HTMLButtonElement>(modal)
+  const closeRef = useModalFocus<HTMLButtonElement>(isModal)
   const getListLabel = (id: string): Label => ({
     icon: faListUl,
     color: 'text-lichen',
@@ -163,7 +163,7 @@ export default function TaskDetailPane({
       tag="li"
       onClick={(event) => onSelectStep(step.id, event)}
       onContextMenu={onContextMenu(RowKind.Step, step.id)}
-      selected={selectedStepIds.includes(step.id)}
+      isSelected={selectedStepIds.includes(step.id)}
       className={
         'group flex select-none items-start gap-icon rounded-lg px-2 py-2 text-base ' +
         (selectedStepIds.includes(step.id) || menuTargetIds.includes(step.id)
@@ -195,8 +195,8 @@ export default function TaskDetailPane({
     <>
       <div onClick={onClose} className="fixed inset-0 z-30 hidden bg-moss/20 sm:block xl:hidden" />
       <aside
-        role={modal ? 'dialog' : undefined}
-        aria-modal={modal || undefined}
+        role={isModal ? 'dialog' : undefined}
+        aria-modal={isModal || undefined}
         aria-label={task.title}
         className={
           'fade-in fixed inset-0 z-30 flex shrink-0 flex-col bg-parchment sm:left-auto sm:w-100 sm:border-l sm:border-fieldstone sm:shadow-md xl:static xl:z-auto xl:shadow-none ' +
@@ -249,7 +249,7 @@ export default function TaskDetailPane({
             value={task.repeat ?? ''}
             options={REPEATS}
             getLabel={getRepeatLabel}
-            showIcons={false}
+            shouldShowIcons={false}
             disabled={!task.due}
             onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
           >
@@ -275,7 +275,7 @@ export default function TaskDetailPane({
               value={task.listId ?? ''}
               options={lists.map((list) => list.id)}
               getLabel={getListLabel}
-              showIcons={false}
+              shouldShowIcons={false}
               onChange={(listId) => onUpdateTask({ listId })}
             >
               <IconSlot {...listLabel} />

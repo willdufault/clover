@@ -45,8 +45,8 @@ const isDropAfter = ({ activatorEvent, delta, over }: DragMoveEvent) => {
 }
 
 const getClickModifiers = (event: React.MouseEvent) => ({
-  ctrl: event.ctrlKey || event.metaKey,
-  shift: event.shiftKey,
+  isToggle: event.ctrlKey || event.metaKey,
+  isRange: event.shiftKey,
 })
 
 const findSoleTask = (tasks: Task[], ids: string[]) =>
@@ -64,9 +64,9 @@ const useStepSelection = (task: Task | undefined) => {
 
 const getSharedValue = <T,>(values: T[]) => (values.every((value) => value === values[0]) ? values[0] : undefined)
 
-const DragStack = ({ stacked, children }: { stacked: boolean; children: React.ReactNode }) => (
+const DragStack = ({ isStacked, children }: { isStacked: boolean; children: React.ReactNode }) => (
   <div className="relative h-full opacity-80">
-    {stacked && (
+    {isStacked && (
       <div
         className={'absolute inset-0 translate-x-2 translate-y-2 rounded-lg shadow-md ' + getRowStateClass(true, false)}
       />
@@ -112,15 +112,15 @@ export default function App() {
   )
   const [lists, setLists] = useState<TaskList[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
-  const [loading, setLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedListId, setSelectedListId] = useState(ALL_LIST_ID)
   const [rawSelectedTaskIds, setSelectedTaskIds] = useState<string[]>([])
   const [sort, setSort] = useState<SortField | null>(null)
-  const [activeDrag, setActiveDrag] = useState<(DragInfo & { touch: boolean }) | null>(null)
+  const [activeDrag, setActiveDrag] = useState<(DragInfo & { isTouch: boolean }) | null>(null)
   const [dragIds, setDragIds] = useState<string[]>([])
   const [dragOverListId, setDragOverListId] = useState<string | null>(null)
-  const [dropAfter, setDropAfter] = useState(false)
+  const [isDroppingAfter, setIsDroppingAfter] = useState(false)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
 
   const visibleTasks = sortTasks(filterTasksInList(tasks, selectedListId), sort)
@@ -129,13 +129,13 @@ export default function App() {
   const selectedTaskIds = rawSelectedTaskIds.filter((id) => visibleTasks.some((task) => task.id === id))
   const detailTask = findSoleTask(visibleTasks, selectedTaskIds)
   const [detailSteps, selectedStepIds, setSelectedStepIds] = useStepSelection(detailTask)
-  const { drawerOpen, setDrawerOpen, detailModal, mainInert } = useOverlays(!!detailTask)
+  const { isDrawerOpen, setIsDrawerOpen, isDetailModal, isMainInert } = useOverlays(!!detailTask)
 
   const selectList = (id: string) => {
     setSelectedListId(id)
     setSort(null)
     setSelectedTaskIds([])
-    setDrawerOpen(false)
+    setIsDrawerOpen(false)
   }
 
   const selectTask = (id: string, event: React.MouseEvent) =>
@@ -185,7 +185,7 @@ export default function App() {
         setSelectedListId(sortedLists[0]?.id ?? ALL_LIST_ID)
       })
       .catch((e: Error) => setError(e.message))
-      .finally(() => setLoading(false))
+      .finally(() => setIsLoading(false))
   }, [])
 
   const hasStepSelection = selectedStepIds.length > 0
@@ -193,13 +193,13 @@ export default function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if ((event.target as HTMLElement).closest('input, textarea, select')) return
-      if (drawerOpen) return setDrawerOpen(false)
+      if (isDrawerOpen) return setIsDrawerOpen(false)
       if (hasStepSelection) return setSelectedStepIds([])
       setSelectedTaskIds([])
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [drawerOpen, setDrawerOpen, hasStepSelection, setSelectedStepIds])
+  }, [isDrawerOpen, setIsDrawerOpen, hasStepSelection, setSelectedStepIds])
 
   const patchSteps = (patches: Partial<Step>[]) => write('PATCH', '/steps', patches)
 
@@ -266,9 +266,9 @@ export default function App() {
       ids,
       title: ids.length > 1 ? `${ids.length} ${kind}s` : names[kind],
       moveTargets: lists.filter((list) => !menuTasks.every((task) => task.listId === list.id)),
-      anyHasDue: menuTasks.some((task) => task.due),
-      allHaveDue: menuTasks.every((task) => task.due),
-      allInToday: menuTasks.every((task) => task.addedToToday),
+      hasAnyDue: menuTasks.some((task) => task.due),
+      hasAllDue: menuTasks.every((task) => task.due),
+      isAllInToday: menuTasks.every((task) => task.addedToToday),
       stage: getSharedValue((kind === RowKind.Step ? menuSteps : menuTasks).map((item) => item.stage)),
       priority: getSharedValue(menuTasks.map((task) => task.priority)),
       due: getSharedValue(menuTasks.map((task) => task.due)),
@@ -299,7 +299,7 @@ export default function App() {
     })
 
   const getDropListId = (over: Over | null) => {
-    if (!over || activeDrag?.kind !== RowKind.Task || activeDrag.touch) return null
+    if (!over || activeDrag?.kind !== RowKind.Task || activeDrag.isTouch) return null
     const id = String(over.id)
     return id === TODAY_LIST_ID || lists.some((list) => list.id === id) ? id : null
   }
@@ -312,14 +312,14 @@ export default function App() {
 
   const updateDropTarget = (event: DragMoveEvent) => {
     setDragOverListId(getDropListId(event.over))
-    setDropAfter(isDropAfter(event))
+    setIsDroppingAfter(isDropAfter(event))
   }
 
   const handleDragStart = ({ active, activatorEvent }: DragStartEvent) => {
     const drag = active.data.current as DragInfo
-    const touch = activatorEvent.type === 'touchstart'
-    setActiveDrag({ ...drag, touch })
-    setDragIds(touch || drag.kind === RowKind.Step ? [String(active.id)] : getActionIds(drag.kind, String(active.id)))
+    const isTouch = activatorEvent.type === 'touchstart'
+    setActiveDrag({ ...drag, isTouch })
+    setDragIds(isTouch || drag.kind === RowKind.Step ? [String(active.id)] : getActionIds(drag.kind, String(active.id)))
   }
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -342,7 +342,7 @@ export default function App() {
         activeId: String(active.id),
         dragIds,
         overId: String(over.id),
-        after: isDropAfter(event),
+        isAfter: isDropAfter(event),
       },
     )
     if (!drop) return
@@ -352,7 +352,7 @@ export default function App() {
     runReportingErrors(() => patchers[drop.kind](patches))
   }
 
-  if (loading) return <p className="p-8 font-sans text-moss/80">Loading…</p>
+  if (isLoading) return <p className="p-8 font-sans text-moss/80">Loading…</p>
 
   return (
     <DndContext
@@ -365,7 +365,7 @@ export default function App() {
       onDragEnd={handleDragEnd}
       onDragCancel={resetDragState}
     >
-      <DropAfterContext value={dropAfter}>
+      <DropAfterContext value={isDroppingAfter}>
         <div className={'flex h-dvh overflow-hidden flex-col font-sans ' + SAFE_AREA_CLASS}>
           {error && (
             <div
@@ -389,18 +389,18 @@ export default function App() {
               selectedListId={selectedListId}
               dragOverListId={dragOverListId}
               menuTargetIds={menuTargetIds}
-              drawerOpen={drawerOpen}
-              onClose={() => setDrawerOpen(false)}
+              isDrawerOpen={isDrawerOpen}
+              onClose={() => setIsDrawerOpen(false)}
               onSelectList={selectList}
               onCreateList={addList}
               onContextMenu={openContextMenu}
-              inert={detailModal}
+              inert={isDetailModal}
             />
             <TaskPane
               selectedListId={selectedListId}
               listName={listName}
-              renamable={!!selectedList}
-              reorderable={isReorderable(selectedList, sort)}
+              isRenamable={!!selectedList}
+              isReorderable={isReorderable(selectedList, sort)}
               onRenameList={renameList}
               onDeleteList={(id) => deleteLists([id])}
               tasks={visibleTasks}
@@ -414,9 +414,9 @@ export default function App() {
               onClearSelection={() => setSelectedTaskIds([])}
               onToggleDone={toggleTaskDone}
               onContextMenu={openContextMenu}
-              onOpenLists={() => setDrawerOpen(true)}
-              inert={mainInert}
-              wide={!detailTask}
+              onOpenLists={() => setIsDrawerOpen(true)}
+              inert={isMainInert}
+              isWide={!detailTask}
             />
             {detailTask && (
               <TaskDetailPane
@@ -433,14 +433,14 @@ export default function App() {
                 menuTargetIds={menuTargetIds}
                 onSelectStep={selectStep}
                 onContextMenu={openContextMenu}
-                modal={detailModal}
+                isModal={isDetailModal}
               />
             )}
           </div>
         </div>
       </DropAfterContext>
       <DragOverlay>
-        <DragStack stacked={dragIds.length > 1}>{activeDrag?.clone}</DragStack>
+        <DragStack isStacked={dragIds.length > 1}>{activeDrag?.clone}</DragStack>
       </DragOverlay>
 
       {contextMenu && (

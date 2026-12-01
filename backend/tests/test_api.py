@@ -20,5 +20,5 @@ def test_parse_json_decodes_base64() -> None:
 
 @given(json_values)
 def test_parse_body_returns_dict_or_400(value: object) -> None:
-    ok, body = try_validate(api.parse_body, {"body": json.dumps(value)})
-    assert not ok or isinstance(body, dict)
+    is_ok, body = try_validate(api.parse_body, {"body": json.dumps(value)})
+    assert not is_ok or isinstance(body, dict)

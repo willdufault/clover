@@ -303,9 +303,9 @@ test('the submenu stays open while the mouse crosses the gap to it', async ({ pa
     const from = await getBox(stage)
     const to = await getBox(page.getByRole('menu').nth(1))
     const y = from.y + from.height / 2
-    const right = to.x > from.x
-    await page.mouse.move(right ? from.x + from.width - 2 : from.x + 2, y)
-    await page.mouse.move(right ? to.x + 10 : to.x + to.width - 10, y, { steps: 20 })
+    const isSubmenuRight = to.x > from.x
+    await page.mouse.move(isSubmenuRight ? from.x + from.width - 2 : from.x + 2, y)
+    await page.mouse.move(isSubmenuRight ? to.x + 10 : to.x + to.width - 10, y, { steps: 20 })
     await expect(page.getByRole('menuitemradio', { name: 'In progress' })).toBeVisible()
     await page.keyboard.press('Escape')
   }

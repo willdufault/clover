@@ -54,7 +54,7 @@ def parse_patches(event: dict, fields: dict) -> list:
     if not isinstance(body, list) or not all(isinstance(p, dict) for p in body):
         raise ApiError(400, "Body must be an array of objects")
     check_ids([p.get("id") for p in body])
-    return [(p["id"], validate(fields, {k: v for k, v in p.items() if k != "id"}, partial=True)) for p in body]
+    return [(p["id"], validate(fields, {k: v for k, v in p.items() if k != "id"}, is_partial=True)) for p in body]
 
 
 REQUIRED = object()
@@ -122,7 +122,7 @@ STEP_FIELDS = {
 STEP_EDITABLE_FIELDS = {k: v for k, v in STEP_FIELDS.items() if k != "taskId"}
 
 
-def validate(fields: dict, body: dict, partial: bool = False) -> dict:
+def validate(fields: dict, body: dict, is_partial: bool = False) -> dict:
     for name in body:
         if name not in fields:
             raise ApiError(400, f"Unknown field: {name}")
@@ -132,7 +132,7 @@ def validate(fields: dict, body: dict, partial: bool = False) -> dict:
             if not check(body[name]):
                 raise ApiError(400, f"Invalid {name}")
             data[name] = body[name]
-        elif not partial:
+        elif not is_partial:
             if default is REQUIRED:
                 raise ApiError(400, f"Missing {name}")
             data[name] = default

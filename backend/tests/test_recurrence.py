@@ -41,8 +41,8 @@ def test_repeat_fields_end_of_month_only_on_last_day(day: date) -> None:
 @given(dates, dates, st.sampled_from(ENUMS["repeats"]), dates)
 def test_next_due_properties(due: date, today: date, repeat: str, reference_date: date) -> None:
     derived = recurrence.derive_repeat_fields(reference_date)
-    repeat_day, end_of_month = derived["repeatDay"], derived["repeatEndOfMonth"]
-    result = recurrence.compute_next_due(due, today, repeat, repeat_day, end_of_month)
+    repeat_day, is_end_of_month = derived["repeatDay"], derived["repeatEndOfMonth"]
+    result = recurrence.compute_next_due(due, today, repeat, repeat_day, is_end_of_month)
     assert result > today
     assert result > due
     latest = max(today, due)
@@ -53,7 +53,7 @@ def test_next_due_properties(due: date, today: date, repeat: str, reference_date
         assert result <= latest + timedelta(weeks=1)
     if repeat == "monthly":
         length = recurrence.get_month_length(result.year, result.month)
-        assert result.day == (length if end_of_month else min(repeat_day, length))
+        assert result.day == (length if is_end_of_month else min(repeat_day, length))
 
 
 def create_recurring_task(call: Callable, repeat: str = "weekly", due: str = "2026-11-23") -> dict:

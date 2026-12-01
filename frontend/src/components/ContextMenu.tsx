@@ -18,7 +18,7 @@ type MenuItem = {
   icon?: MenuIcon
   action?: () => void
   checked?: boolean
-  pickDate?: boolean
+  isDatePicker?: boolean
   disabled?: boolean
   value?: React.ReactNode
   submenu?: MenuItem[]
@@ -64,7 +64,7 @@ function SubmenuRow({
   onOpenChange: (open: boolean) => void
   renderItem: (item: MenuItem) => React.ReactNode
 }) {
-  const [openLeft, setOpenLeft] = useState(false)
+  const [shouldOpenLeft, setShouldOpenLeft] = useState(false)
   const [topOffset, setTopOffset] = useState(0)
   const panelRef = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -73,7 +73,7 @@ function SubmenuRow({
     setTopOffset(clampToViewport(rect.top, rect.height, window.innerHeight) - rect.top)
   }, [open])
   const openPanel = (row: HTMLElement) => {
-    setOpenLeft(row.getBoundingClientRect().right + convertRemToPx(CONTEXT_MENU_WIDTH) + 18 > window.innerWidth)
+    setShouldOpenLeft(row.getBoundingClientRect().right + convertRemToPx(CONTEXT_MENU_WIDTH) + 18 > window.innerWidth)
     onOpenChange(true)
   }
   return (
@@ -102,7 +102,7 @@ function SubmenuRow({
         <div
           ref={panelRef}
           style={{ top: topOffset }}
-          className={'absolute top-0 ' + (openLeft ? 'right-full pr-2' : 'left-full pl-2')}
+          className={'absolute top-0 ' + (shouldOpenLeft ? 'right-full pr-2' : 'left-full pl-2')}
         >
           <div
             role="menu"
@@ -142,8 +142,8 @@ const buildDueItems = (menu: ContextMenuState, onUpdate: (patch: TaskPatch) => v
   return [
     ...presets.map(([label, due]) => ({ label, checked: due === menu.due, action: () => onUpdate({ due }) })),
     ...custom.map((due) => ({ label: formatDueDate(due), checked: true })),
-    { label: 'Pick a date…', pickDate: true },
-    ...(menu.anyHasDue ? [{ label: 'Remove due date', action: () => onUpdate({ due: null }) }] : []),
+    { label: 'Pick a date…', isDatePicker: true },
+    ...(menu.hasAnyDue ? [{ label: 'Remove due date', action: () => onUpdate({ due: null }) }] : []),
   ]
 }
 
@@ -155,9 +155,9 @@ export type ContextMenuState = {
   ids: string[]
   title?: string
   moveTargets: TaskList[]
-  anyHasDue: boolean
-  allHaveDue: boolean
-  allInToday: boolean
+  hasAnyDue: boolean
+  hasAllDue: boolean
+  isAllInToday: boolean
   stage?: string
   priority?: string
   due?: string | null
@@ -218,7 +218,7 @@ export default function ContextMenu({
 
   const taskItems: MenuItem[] = [
     buildStageItem(menu.stage, (stage) => onUpdateTasks({ stage })),
-    menu.allInToday
+    menu.isAllInToday
       ? {
           label: 'Remove from Today',
           icon: { icon: faSun, color: 'text-clover' },
@@ -238,7 +238,7 @@ export default function ContextMenu({
     {
       label: 'Set repeat',
       icon: getRepeatLabel(menu.repeat ?? null),
-      disabled: !menu.allHaveDue,
+      disabled: !menu.hasAllDue,
       submenu: REPEATS.map((repeat) => ({
         label: getRepeatLabel(repeat).text,
         checked: repeat === (menu.repeat ?? ''),
@@ -263,7 +263,7 @@ export default function ContextMenu({
   const kindItems = { [RowKind.List]: [], [RowKind.Task]: taskItems, [RowKind.Step]: stepItems }[menu.kind]
 
   const renderItem = (item: MenuItem) => {
-    if (item.pickDate)
+    if (item.isDatePicker)
       return (
         <PickDateItem
           key={item.label}
@@ -335,7 +335,7 @@ export default function ContextMenu({
             <MenuOption
               icon={{ icon: faTrashCan }}
               label="Delete"
-              danger
+              isDanger
               onClick={() => {
                 onDelete()
                 onClose()

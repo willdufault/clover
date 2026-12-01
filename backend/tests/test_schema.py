@@ -46,8 +46,8 @@ checks = {
 
 @given(st.one_of(json_values, id_lists))
 def test_check_ids_accepts_only_unique_string_batches(ids: object) -> None:
-    ok, _ = try_validate(schema.check_ids, ids)
-    if not ok:
+    is_ok, _ = try_validate(schema.check_ids, ids)
+    if not is_ok:
         return
     assert isinstance(ids, list)
     assert 1 <= len(ids) <= schema.BATCH_MAX
@@ -57,8 +57,8 @@ def test_check_ids_accepts_only_unique_string_batches(ids: object) -> None:
 
 @given(field_sets, st.one_of(json_values, patches))
 def test_parse_patches_returns_valid_patches_or_400(fields: dict, value: object) -> None:
-    ok, result = try_validate(schema.parse_patches, {"body": json.dumps(value)}, fields)
-    if not ok:
+    is_ok, result = try_validate(schema.parse_patches, {"body": json.dumps(value)}, fields)
+    if not is_ok:
         return
     assert isinstance(value, list)
     assert result == [(p["id"], {k: v for k, v in p.items() if k != "id"}) for p in value]
@@ -73,13 +73,13 @@ def test_parse_patches_returns_valid_patches_or_400(fields: dict, value: object)
     ),
     st.booleans(),
 )
-def test_validate_returns_valid_data_or_400(case: tuple, partial: bool) -> None:
+def test_validate_returns_valid_data_or_400(case: tuple, is_partial: bool) -> None:
     fields, body = case
-    ok, data = try_validate(schema.validate, fields, body, partial=partial)
-    if not ok:
+    is_ok, data = try_validate(schema.validate, fields, body, is_partial=is_partial)
+    if not is_ok:
         return
     assert set(body) <= set(data) <= set(fields)
-    if not partial:
+    if not is_partial:
         assert set(data) == set(fields)
     for name, value in body.items():
         assert data[name] == value
@@ -89,8 +89,8 @@ def test_validate_returns_valid_data_or_400(case: tuple, partial: bool) -> None:
 @given(st.sampled_from(["name", "title"]), st.text())
 def test_text_fields_respect_limits(name: str, value: str) -> None:
     fields = schema.LIST_FIELDS if name == "name" else schema.TASK_FIELDS
-    ok, _ = try_validate(schema.validate, fields, {name: value}, partial=True)
-    if ok:
+    is_ok, _ = try_validate(schema.validate, fields, {name: value}, is_partial=True)
+    if is_ok:
         assert value.strip() != ""
         assert len(value) <= (schema.LIST_NAME_MAX if name == "name" else schema.TITLE_MAX)
 
@@ -115,7 +115,7 @@ def test_optional_date_rejects_non_iso(value: str) -> None:
 
 def test_repeat_enum() -> None:
     assert REPEATS == ["daily", "weekly", "monthly"]
-    assert schema.validate(schema.TASK_FIELDS, {"repeat": "monthly"}, partial=True) == {"repeat": "monthly"}
-    assert schema.validate(schema.TASK_FIELDS, {"repeat": None}, partial=True) == {"repeat": None}
-    assert try_validate(schema.validate, schema.TASK_FIELDS, {"repeat": "yearly"}, partial=True) == (False, None)
-    assert try_validate(schema.validate, schema.TASK_FIELDS, {"repeatDay": 3}, partial=True) == (False, None)
+    assert schema.validate(schema.TASK_FIELDS, {"repeat": "monthly"}, is_partial=True) == {"repeat": "monthly"}
+    assert schema.validate(schema.TASK_FIELDS, {"repeat": None}, is_partial=True) == {"repeat": None}
+    assert try_validate(schema.validate, schema.TASK_FIELDS, {"repeat": "yearly"}, is_partial=True) == (False, None)
+    assert try_validate(schema.validate, schema.TASK_FIELDS, {"repeatDay": 3}, is_partial=True) == (False, None)

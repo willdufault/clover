@@ -17,7 +17,7 @@ export function Popover({
   anchorTop = y,
   width,
   title,
-  focusFirst = false,
+  shouldFocusFirst = false,
   onClose,
   onEscape = onClose,
   children,
@@ -27,7 +27,7 @@ export function Popover({
   anchorTop?: number
   width: number
   title?: string
-  focusFirst?: boolean
+  shouldFocusFirst?: boolean
   onClose: () => void
   onEscape?: () => void
   children: React.ReactNode
@@ -46,8 +46,8 @@ export function Popover({
   useEffect(() => {
     const panel = panelRef.current
     const first = panel?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')
-    ;(focusFirst ? first : panel)?.focus()
-  }, [focusFirst])
+    ;(shouldFocusFirst ? first : panel)?.focus()
+  }, [shouldFocusFirst])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

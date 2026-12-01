@@ -103,11 +103,11 @@ const selectMilkAndEggs = async (user: User) => {
   await user.keyboard('{/Control}')
 }
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-const dragDrop = async (kind: RowKind, activeId: string, overId: string, after = true) => {
+const dragDrop = async (kind: RowKind, activeId: string, overId: string, isAfter = true) => {
   const activatorEvent = new MouseEvent('mousedown')
   const active = { id: activeId, data: { current: { kind, clone: null } } }
   act(() => dnd.props.onDragStart?.({ active, activatorEvent } as unknown as DragStartEvent))
-  const over = { id: overId, rect: { top: after ? -2 : 2, height: 2 } }
+  const over = { id: overId, rect: { top: isAfter ? -2 : 2, height: 2 } }
   act(() => dnd.props.onDragEnd?.({ active, activatorEvent, over, delta: { x: 0, y: 0 } } as unknown as DragEndEvent))
   await flush()
 }

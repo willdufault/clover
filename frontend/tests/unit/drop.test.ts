@@ -24,7 +24,7 @@ const makeState = (): ListsAndTasks => ({
     makeTask('c1', { listId: 'C', steps: [makeStep('z1')] }),
   ],
 })
-const baseDrop = { selectedListId: 'A', detailTask: undefined as Task | undefined, after: true }
+const baseDrop = { selectedListId: 'A', detailTask: undefined as Task | undefined, isAfter: true }
 const getIds = (items: { id: string }[]) => items.map((item) => item.id)
 const getDropResult = (state: ListsAndTasks, drop: DropInput) => {
   const result = applyDrop(state, drop)
@@ -40,19 +40,27 @@ test('reorder lists returns the new list order', () => {
     kind: RowKind.List,
     ids: ['B', 'C', 'A'],
   })
-  expect(getListOrder(makeState(), { ...baseDrop, activeId: 'A', overId: 'C', after: false })).toEqual(['B', 'A', 'C'])
+  expect(getListOrder(makeState(), { ...baseDrop, activeId: 'A', overId: 'C', isAfter: false })).toEqual([
+    'B',
+    'A',
+    'C',
+  ])
 })
 
 test('dropping next to the original spot keeps the order', () => {
   const state = makeState()
   expect(getListOrder(state, { ...baseDrop, activeId: 'B', overId: 'A' })).toEqual(['A', 'B', 'C'])
-  expect(getListOrder(state, { ...baseDrop, activeId: 'B', overId: 'C', after: false })).toEqual(['A', 'B', 'C'])
+  expect(getListOrder(state, { ...baseDrop, activeId: 'B', overId: 'C', isAfter: false })).toEqual(['A', 'B', 'C'])
   expect(getShownOrder(state, { ...baseDrop, activeId: 'a2', overId: 'a3' })).toEqual(['a3', 'a2', 'a1'])
-  expect(getShownOrder(state, { ...baseDrop, activeId: 'a2', overId: 'a1', after: false })).toEqual(['a3', 'a2', 'a1'])
+  expect(getShownOrder(state, { ...baseDrop, activeId: 'a2', overId: 'a1', isAfter: false })).toEqual([
+    'a3',
+    'a2',
+    'a1',
+  ])
 })
 
 test('reorder tasks in a list returns only that list in stored order', () => {
-  expect(getDropResult(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a3', after: false })).toEqual({
+  expect(getDropResult(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a3', isAfter: false })).toEqual({
     kind: RowKind.Task,
     ids: ['a2', 'a3', 'a1'],
   })
@@ -61,7 +69,7 @@ test('reorder tasks in a list returns only that list in stored order', () => {
 test('a task dropped in the newest-first view lands where it was dropped', () => {
   expect(getShownOrder(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a1' })).toEqual(['a3', 'a2', 'a1'])
   expect(getShownOrder(makeState(), { ...baseDrop, activeId: 'a3', overId: 'a1' })).toEqual(['a2', 'a1', 'a3'])
-  expect(getShownOrder(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a2', after: false })).toEqual([
+  expect(getShownOrder(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a2', isAfter: false })).toEqual([
     'a3',
     'a1',
     'a2',
@@ -124,13 +132,13 @@ const caseArb = stateArb.chain((state) => {
         detailTask: fc.constantFrom(...filterTasksInList(state.tasks, selectedListId), undefined),
         activeId: fc.constantFrom(...allIds),
         overId: fc.constantFrom(...allIds),
-        after: fc.boolean(),
+        isAfter: fc.boolean(),
       }),
     }),
   )
 })
 
-const has = (items: { id: string }[], id: string) => items.some((item) => item.id === id)
+const hasId = (items: { id: string }[], id: string) => items.some((item) => item.id === id)
 const getGroupsByKind = (state: ListsAndTasks, drop: DropInput) => ({
   [RowKind.List]: state.lists,
   [RowKind.Task]: filterTasksInList(state.tasks, drop.selectedListId),
@@ -160,7 +168,7 @@ test('property: dropping an item on itself is a no-op', () => {
 test('property: drops outside lists, visible tasks, or detail steps are no-ops', () => {
   fc.assert(
     fc.property(caseArb, ({ state, drop }) => {
-      const isInBoth = (items: { id: string }[]) => has(items, drop.activeId) && has(items, drop.overId)
+      const isInBoth = (items: { id: string }[]) => hasId(items, drop.activeId) && hasId(items, drop.overId)
       fc.pre(!Object.values(getGroupsByKind(state, drop)).some(isInBoth))
       expect(applyDrop(state, drop)).toBeNull()
     }),
@@ -172,7 +180,7 @@ const orderArb = fc.integer({ min: 2, max: 8 }).chain((count) =>
     order: fc.constant(Array.from({ length: count }, (_, i) => `L${i}`)),
     from: fc.nat({ max: count - 1 }),
     over: fc.nat({ max: count - 1 }),
-    after: fc.boolean(),
+    isAfter: fc.boolean(),
   }),
 )
 const buildListState = (order: string[]): ListsAndTasks => ({ lists: order.map(makeList), tasks: [] })
@@ -187,11 +195,11 @@ const views = [
 
 test('property: dropping into the original gap leaves the order unchanged', () => {
   fc.assert(
-    fc.property(orderArb, ({ order, from, after }) => {
-      const overIndex = after ? from - 1 : from + 1
+    fc.property(orderArb, ({ order, from, isAfter }) => {
+      const overIndex = isAfter ? from - 1 : from + 1
       fc.pre(overIndex >= 0 && overIndex < order.length)
       for (const [build, getView] of views) {
-        const drop = { ...baseDrop, activeId: order[from] ?? '', overId: order[overIndex] ?? '', after }
+        const drop = { ...baseDrop, activeId: order[from] ?? '', overId: order[overIndex] ?? '', isAfter }
         expect(getView(build(order), drop)).toEqual(order)
       }
     }),
@@ -200,13 +208,13 @@ test('property: dropping into the original gap leaves the order unchanged', () =
 
 test('property: a drop lands before or after the hovered item and keeps the others in order', () => {
   fc.assert(
-    fc.property(orderArb, ({ order, from, over, after }) => {
+    fc.property(orderArb, ({ order, from, over, isAfter }) => {
       fc.pre(from !== over)
       const activeId = order[from] ?? ''
       const overId = order[over] ?? ''
       for (const [build, getView] of views) {
-        const result = getView(build(order), { ...baseDrop, activeId, overId, after })
-        expect(result.indexOf(activeId)).toBe(result.indexOf(overId) + (after ? 1 : -1))
+        const result = getView(build(order), { ...baseDrop, activeId, overId, isAfter })
+        expect(result.indexOf(activeId)).toBe(result.indexOf(overId) + (isAfter ? 1 : -1))
         expect(result.filter((id) => id !== activeId)).toEqual(order.filter((id) => id !== activeId))
       }
     }),
@@ -214,8 +222,8 @@ test('property: a drop lands before or after the hovered item and keeps the othe
 })
 
 const buildFiveTaskState = () => buildTaskState(['t0', 't1', 't2', 't3', 't4'])
-const dropMany = (dragIds: string[], overId: string, after: boolean) =>
-  getShownOrder(buildFiveTaskState(), { ...baseDrop, activeId: dragIds[0] ?? '', dragIds, overId, after })
+const dropMany = (dragIds: string[], overId: string, isAfter: boolean) =>
+  getShownOrder(buildFiveTaskState(), { ...baseDrop, activeId: dragIds[0] ?? '', dragIds, overId, isAfter })
 
 test('dragging several tasks moves them together in their shown order', () => {
   expect(dropMany(['t3', 't1'], 't0', false)).toEqual(['t1', 't3', 't0', 't2', 't4'])
@@ -233,21 +241,21 @@ const multiArb = fc.integer({ min: 2, max: 8 }).chain((count) =>
     order: fc.constant(Array.from({ length: count }, (_, i) => `T${i}`)),
     picks: fc.uniqueArray(fc.nat({ max: count - 1 }), { minLength: 1, maxLength: count }),
     over: fc.nat({ max: count - 1 }),
-    after: fc.boolean(),
+    isAfter: fc.boolean(),
   }),
 )
 
 test('property: dragged tasks land as one block next to the hovered task in their shown order', () => {
   fc.assert(
-    fc.property(multiArb, ({ order, picks, over, after }) => {
+    fc.property(multiArb, ({ order, picks, over, isAfter }) => {
       const dragIds = picks.map((i) => order[i] ?? '')
       const overId = order[over] ?? ''
       const activeId = dragIds[0] ?? ''
       fc.pre(!dragIds.includes(overId))
-      const result = getShownOrder(buildTaskState(order), { ...baseDrop, activeId, dragIds, overId, after })
+      const result = getShownOrder(buildTaskState(order), { ...baseDrop, activeId, dragIds, overId, isAfter })
       expect(result.toSorted()).toEqual(order.toSorted())
       const moved = order.filter((id) => dragIds.includes(id))
-      const start = result.indexOf(overId) + (after ? 1 : -moved.length)
+      const start = result.indexOf(overId) + (isAfter ? 1 : -moved.length)
       expect(result.slice(start, start + moved.length)).toEqual(moved)
       expect(result.filter((id) => !dragIds.includes(id))).toEqual(order.filter((id) => !dragIds.includes(id)))
     }),
@@ -256,10 +264,10 @@ test('property: dragged tasks land as one block next to the hovered task in thei
 
 test('property: dropping dragged tasks on one of themselves is a no-op', () => {
   fc.assert(
-    fc.property(multiArb, ({ order, picks, after }) => {
+    fc.property(multiArb, ({ order, picks, isAfter }) => {
       const dragIds = picks.map((i) => order[i] ?? '')
       for (const overId of dragIds) {
-        const drop = { ...baseDrop, activeId: dragIds[0] ?? '', dragIds, overId, after }
+        const drop = { ...baseDrop, activeId: dragIds[0] ?? '', dragIds, overId, isAfter }
         expect(getShownOrder(buildTaskState(order), drop)).toEqual(order)
       }
     }),

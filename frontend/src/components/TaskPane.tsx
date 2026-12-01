@@ -72,8 +72,8 @@ function Progress({
 export default function TaskPane({
   selectedListId,
   listName,
-  renamable,
-  reorderable,
+  isRenamable,
+  isReorderable,
   tasks,
   selectedIds,
   menuTargetIds,
@@ -89,12 +89,12 @@ export default function TaskPane({
   onDeleteList,
   onOpenLists,
   inert,
-  wide,
+  isWide,
 }: {
   selectedListId: string
   listName: string | undefined
-  renamable: boolean
-  reorderable: boolean
+  isRenamable: boolean
+  isReorderable: boolean
   tasks: Task[]
   selectedIds: string[]
   menuTargetIds: string[]
@@ -110,12 +110,12 @@ export default function TaskPane({
   onDeleteList: (id: string) => void
   onOpenLists: () => void
   inert: boolean
-  wide: boolean
+  isWide: boolean
 }) {
   const [listMenuAnchor, setListMenuAnchor] = useState<PickerAnchor | null>(null)
   const [renameRequest, setRenameRequest] = useState(0)
   const closeListMenu = () => setListMenuAnchor(null)
-  const columnClass = 'mx-auto w-full max-w-3xl ' + (wide ? 'xl:max-w-5xl' : '2xl:max-w-4xl')
+  const columnClass = 'mx-auto w-full max-w-3xl ' + (isWide ? 'xl:max-w-5xl' : '2xl:max-w-4xl')
 
   return (
     <main inert={inert} className={MAIN_CLASS}>
@@ -135,15 +135,15 @@ export default function TaskPane({
             tag="h1"
             text={listName ?? ''}
             maxLength={limits.listNameMax}
-            editable={renamable}
+            isEditable={isRenamable}
             onCommit={(name) => onRenameList(selectedListId, name)}
             className={
               '-mx-1.5 w-fit min-w-0 max-w-full break-words rounded-md px-1.5 font-serif text-3xl/10 font-medium text-moss sm:text-4xl/10' +
-              (renamable ? ' transition hover:bg-moss/5' : '')
+              (isRenamable ? ' transition hover:bg-moss/5' : '')
             }
             inputClassName={TITLE_RENAME_CLASS + ' text-3xl sm:text-4xl'}
           />
-          {renamable && (
+          {isRenamable && (
             <button
               aria-label="List actions"
               aria-haspopup="menu"
@@ -160,7 +160,7 @@ export default function TaskPane({
               y={listMenuAnchor.rect.bottom + 4}
               width={convertRemToPx(12)}
               title={listName}
-              focusFirst={listMenuAnchor.keyboard}
+              shouldFocusFirst={listMenuAnchor.isKeyboard}
               onClose={closeListMenu}
             >
               <MenuOption
@@ -174,7 +174,7 @@ export default function TaskPane({
               <MenuOption
                 icon={{ icon: faTrashCan }}
                 label="Delete list"
-                danger
+                isDanger
                 onClick={() => {
                   closeListMenu()
                   onDeleteList(selectedListId)
@@ -194,14 +194,14 @@ export default function TaskPane({
 
         <AddInput placeholder="Add a task" maxLength={limits.titleMax} onAdd={onAddTask} className="mt-4" />
 
-        <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !reorderable }}>
+        <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !isReorderable }}>
           {tasks.length > 0 && (
             <ul className="mt-1 flex flex-col gap-0.5">
               {tasks.map((task) => (
                 <TaskRow
                   key={task.id}
                   task={task}
-                  selected={selectedIds.includes(task.id)}
+                  isSelected={selectedIds.includes(task.id)}
                   isMenuTarget={menuTargetIds.includes(task.id)}
                   isDragged={dragIds.includes(task.id)}
                   onSelect={(event) => onSelectTask(task.id, event)}

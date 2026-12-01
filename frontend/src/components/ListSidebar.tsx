@@ -24,7 +24,7 @@ export default function ListSidebar({
   selectedListId,
   dragOverListId,
   menuTargetIds,
-  drawerOpen,
+  isDrawerOpen,
   inert,
   onClose,
   onSelectList,
@@ -36,7 +36,7 @@ export default function ListSidebar({
   selectedListId: string
   dragOverListId: string | null
   menuTargetIds: string[]
-  drawerOpen: boolean
+  isDrawerOpen: boolean
   inert: boolean
   onClose: () => void
   onSelectList: (id: string) => void
@@ -44,19 +44,19 @@ export default function ListSidebar({
   onContextMenu: OpenContextMenu
 }) {
   const { setNodeRef: setTodayRef } = useDroppable({ id: TODAY_LIST_ID })
-  const closeRef = useModalFocus<HTMLButtonElement>(drawerOpen)
+  const closeRef = useModalFocus<HTMLButtonElement>(isDrawerOpen)
   return (
     <>
-      {drawerOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-moss/30 lg:hidden" />}
+      {isDrawerOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-moss/30 lg:hidden" />}
       <div
         inert={inert}
-        role={drawerOpen ? 'dialog' : undefined}
-        aria-modal={drawerOpen || undefined}
+        role={isDrawerOpen ? 'dialog' : undefined}
+        aria-modal={isDrawerOpen || undefined}
         aria-label="Lists"
         className={
           'fixed inset-y-0 left-0 z-40 w-72 max-w-5/6 shrink-0 flex-col border-r border-fieldstone bg-parchment shadow-md lg:static lg:flex lg:z-auto lg:w-64 lg:p-0 lg:shadow-none 2xl:w-72 ' +
           SAFE_AREA_CLASS +
-          (drawerOpen ? ' flex fade-in' : ' hidden')
+          (isDrawerOpen ? ' flex fade-in' : ' hidden')
         }
       >
         <div className="flex items-center justify-between overflow-hidden [scrollbar-gutter:stable] px-3 pt-8 pb-4">

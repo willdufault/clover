@@ -69,13 +69,13 @@ const createGardenSeed = () => ({
   ],
 })
 
-for (const [width, height, touch] of VIEWPORTS)
+for (const [width, height, isTouch] of VIEWPORTS)
   test.describe(`${width}px screens`, () => {
     test.skip(!dir, 'Set SCREENS_DIR to capture screenshots')
     test.use({
       viewport: { width, height },
-      hasTouch: touch,
-      isMobile: touch,
+      hasTouch: isTouch,
+      isMobile: isTouch,
       deviceScaleFactor: 1,
       reducedMotion: 'reduce',
     })
@@ -85,17 +85,17 @@ for (const [width, height, touch] of VIEWPORTS)
       await mockApi(page, createGardenSeed())
       await page.goto('./')
       await page.evaluate(() => document.fonts.ready)
-      const takeShot = async (name: string, keepMouse = false) => {
-        if (!keepMouse && !touch) await page.mouse.move(width - 1, height - 1)
+      const takeShot = async (name: string, shouldKeepMouse = false) => {
+        if (!shouldKeepMouse && !isTouch) await page.mouse.move(width - 1, height - 1)
         await page.screenshot({ path: join(dir ?? '', `${width}-${name}.png`) })
       }
-      const press = (target: Locator) => (touch ? target.tap() : target.click())
-      const dismiss = () => (touch ? page.touchscreen.tap(width / 2, 4) : page.mouse.click(width / 2, 4))
-      const openMenuOn = (target: Locator) => (touch ? longPress(page, target) : target.click({ button: 'right' }))
+      const press = (target: Locator) => (isTouch ? target.tap() : target.click())
+      const dismiss = () => (isTouch ? page.touchscreen.tap(width / 2, 4) : page.mouse.click(width / 2, 4))
+      const openMenuOn = (target: Locator) => (isTouch ? longPress(page, target) : target.click({ button: 'right' }))
       const main = page.locator('main')
       const rows = main.locator('[data-kind="task"]')
       const compost = rows.filter({ hasText: 'Turn the compost heap' })
-      const narrow = width < 1024
+      const isNarrow = width < 1024
 
       await expect(compost).toBeVisible()
       await takeShot('list')
@@ -111,7 +111,7 @@ for (const [width, height, touch] of VIEWPORTS)
       await takeShot('list-menu')
       await dismiss()
 
-      if (!touch) {
+      if (!isTouch) {
         const mend = rows.filter({ hasText: 'Mend the gap' })
         await mend.hover()
         await takeShot('row-hover', true)
@@ -125,27 +125,27 @@ for (const [width, height, touch] of VIEWPORTS)
       await expect(page.getByRole('menu')).toBeVisible()
       await takeShot('context-menu')
       const dueItem = page.getByRole('menuitem', { name: /^Set due date/ })
-      await (touch ? dueItem.tap() : dueItem.hover())
+      await (isTouch ? dueItem.tap() : dueItem.hover())
       await expect(page.getByRole('menuitem', { name: 'Pick a date…' })).toBeVisible()
       await takeShot('context-submenu', true)
       await dismiss()
 
-      if (narrow) await press(page.getByLabel('Open lists'))
+      if (isNarrow) await press(page.getByLabel('Open lists'))
       await expect(page.locator('nav')).toBeInViewport({ ratio: 1 })
       await takeShot('sidebar')
       await press(page.locator('nav').getByText('Today'))
       await expect(main.getByRole('heading', { name: 'Today' })).toBeVisible()
       await takeShot('today-list')
-      if (narrow) await press(page.getByLabel('Open lists'))
+      if (isNarrow) await press(page.getByLabel('Open lists'))
       await press(page.locator('nav').getByText('All', { exact: true }))
       await expect(main.getByRole('heading', { name: 'All' })).toBeVisible()
       await takeShot('all-list')
-      if (narrow) await press(page.getByLabel('Open lists'))
+      if (isNarrow) await press(page.getByLabel('Open lists'))
       await press(page.locator('nav').getByText('Someday'))
       await expect(main.getByRole('heading', { name: 'Someday' })).toBeVisible()
       await takeShot('empty-list')
 
-      if (narrow) await press(page.getByLabel('Open lists'))
+      if (isNarrow) await press(page.getByLabel('Open lists'))
       await press(page.locator('nav').getByText('Garden'))
       await press(compost.getByText('Turn the compost heap'))
       const aside = page.locator('aside')
@@ -153,7 +153,7 @@ for (const [width, height, touch] of VIEWPORTS)
       await takeShot('detail')
       await openMenuOn(aside.locator('[data-kind="step"]').filter({ hasText: 'Water if dry' }))
       const buildStageItem = page.getByRole('menuitem', { name: 'Set stage' })
-      await (touch ? buildStageItem.tap() : buildStageItem.hover())
+      await (isTouch ? buildStageItem.tap() : buildStageItem.hover())
       await expect(page.getByRole('menuitemradio', { name: 'Cancelled' })).toBeVisible()
       await takeShot('step-stage-menu', true)
       await dismiss()

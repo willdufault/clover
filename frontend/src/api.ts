@@ -12,7 +12,7 @@ const userManager = new UserManager({
   revokeTokenTypes: ['refresh_token'],
 })
 
-let justSignedIn = false
+let didJustSignIn = false
 
 export const logout = async () => {
   await userManager.revokeTokens().catch(() => {})
@@ -24,7 +24,7 @@ export const logout = async () => {
 export const handleRedirect = async () => {
   const params = new URLSearchParams(window.location.search)
   if (!params.has('code') && !params.has('error')) return
-  justSignedIn = true
+  didJustSignIn = true
   await userManager.signinCallback().catch(() => {})
   window.history.replaceState(null, '', window.location.pathname)
 }
@@ -45,11 +45,11 @@ export const requestApi = async <T>(method: string, path: string, body?: object)
     body: body && JSON.stringify(body),
   })
   if (response.status === 401) {
-    if (justSignedIn) throw new Error('Sign-in failed')
+    if (didJustSignIn) throw new Error('Sign-in failed')
     await userManager.signinRedirect()
     throw new Error('Session expired')
   }
-  justSignedIn = false
+  didJustSignIn = false
   const data = (await response.json()) as { error?: string }
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`)
   return data as T

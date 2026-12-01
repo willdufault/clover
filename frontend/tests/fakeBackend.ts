@@ -70,8 +70,8 @@ const isDate = (value: string | null) => !!value && /^\d{4}-\d{2}-\d{2}$/.test(v
 const NO_REPEAT = { repeat: null, repeatDay: null, repeatEndOfMonth: null }
 
 const clearRepeat = (patch: Item): Item => {
-  const dueCleared = 'due' in patch && patch.due === null && !('repeat' in patch)
-  return dueCleared || ('repeat' in patch && patch.repeat === null) ? { ...patch, ...NO_REPEAT } : patch
+  const isDueCleared = 'due' in patch && patch.due === null && !('repeat' in patch)
+  return isDueCleared || ('repeat' in patch && patch.repeat === null) ? { ...patch, ...NO_REPEAT } : patch
 }
 
 const resolveTaskPatch = (current: Item, rawPatch: Item, today: string | null) => {
@@ -84,7 +84,7 @@ const resolveTaskPatch = (current: Item, rawPatch: Item, today: string | null) =
   if (patch.stage !== 'done') return { patch }
   if (!today || !isDate(today)) return null
   const due = computeNextDue(merged.due, today, merged.repeat, { ...current, ...patch } as Item & RepeatFields)
-  return { patch: { ...patch, due, stage: 'open' }, restarted: true }
+  return { patch: { ...patch, due, stage: 'open' }, wasRestarted: true }
 }
 
 const buildChanges = (groups: Partial<Record<Kind, Item[]>>) => ({ lists: [], tasks: [], steps: [], ...groups })
@@ -98,7 +98,7 @@ const NOT_FOUND = { status: 404, body: { error: 'Not found' } }
 
 const isBatchSizeOk = (size: number) => size >= 1 && size <= limits.batchMax
 
-const hasMissing = (items: Item[], patches: Item[]) =>
+const hasMissingItem = (items: Item[], patches: Item[]) =>
   patches.some((patch) => !items.some((item) => item.id === patch.id))
 
 const applyAll = (items: Item[], patches: Item[]) =>
@@ -125,11 +125,11 @@ export const createFakeBackend = (store = createSeed()) => {
   const applyPatches = (kind: Kind, patches: Item[], today: string | null) =>
     kind === 'tasks' ? updateTasks(patches, today) : update(kind, patches)
   const update = (kind: Kind, patches: Item[]) =>
-    hasMissing(store[kind], patches)
+    hasMissingItem(store[kind], patches)
       ? NOT_FOUND
       : { status: 200, body: buildChanges({ [kind]: applyAll(store[kind], patches) }) }
   const updateTasks = (patches: Item[], today: string | null) => {
-    if (hasMissing(store.tasks, patches)) return NOT_FOUND
+    if (hasMissingItem(store.tasks, patches)) return NOT_FOUND
 
     const resolved = []
     for (const taskPatch of patches) {
@@ -139,7 +139,7 @@ export const createFakeBackend = (store = createSeed()) => {
       resolved.push(result)
     }
 
-    const restartedIds = resolved.filter(({ restarted }) => restarted).map(({ patch }) => patch.id)
+    const restartedIds = resolved.filter(({ wasRestarted }) => wasRestarted).map(({ patch }) => patch.id)
     const reopened = store.steps.filter((step) => restartedIds.includes(step.taskId as string) && step.stage !== 'open')
     reopened.forEach((step) => (step.stage = 'open'))
 

@@ -6,11 +6,11 @@ import { Popover, convertRemToPx } from './Popover'
 
 const PICKER_WIDTH = 13
 
-export type PickerAnchor = { rect: DOMRect; keyboard: boolean }
+export type PickerAnchor = { rect: DOMRect; isKeyboard: boolean }
 
 export const getAnchor = (event: React.MouseEvent<HTMLElement>): PickerAnchor => ({
   rect: event.currentTarget.getBoundingClientRect(),
-  keyboard: event.detail === 0,
+  isKeyboard: event.detail === 0,
 })
 
 export function Picker({
@@ -19,7 +19,7 @@ export function Picker({
   value,
   options,
   getLabel,
-  showIcons = true,
+  shouldShowIcons = true,
   disabled = false,
   onChange,
   children,
@@ -29,7 +29,7 @@ export function Picker({
   value: string
   options: string[]
   getLabel: (option: string) => Label
-  showIcons?: boolean
+  shouldShowIcons?: boolean
   disabled?: boolean
   onChange: (option: string) => void
   children: React.ReactNode
@@ -55,7 +55,7 @@ export function Picker({
           anchorTop={anchor.rect.top - 4}
           width={Math.max(convertRemToPx(PICKER_WIDTH), anchor.rect.width)}
           title={title}
-          focusFirst={anchor.keyboard}
+          shouldFocusFirst={anchor.isKeyboard}
           onClose={close}
         >
           {options.map((option) => {
@@ -63,7 +63,7 @@ export function Picker({
             return (
               <MenuOption
                 key={option}
-                icon={showIcons ? label : undefined}
+                icon={shouldShowIcons ? label : undefined}
                 label={label.text}
                 checked={option === value}
                 onClick={() => {

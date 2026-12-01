@@ -13,10 +13,15 @@ const useMediaQuery = (query: string) => {
 }
 
 export const useOverlays = (hasDetail: boolean) => {
-  const [rawDrawerOpen, setDrawerOpen] = useState(false)
-  const narrow = !useMediaQuery('(min-width: 1024px)')
-  const xlUp = useMediaQuery('(min-width: 1280px)')
-  const drawerOpen = rawDrawerOpen && narrow
-  const detailModal = hasDetail && !xlUp
-  return { drawerOpen, setDrawerOpen, detailModal, mainInert: drawerOpen || detailModal }
+  const [isDrawerRequested, setIsDrawerRequested] = useState(false)
+  const isNarrow = !useMediaQuery('(min-width: 1024px)')
+  const isXlUp = useMediaQuery('(min-width: 1280px)')
+  const isDrawerOpen = isDrawerRequested && isNarrow
+  const isDetailModal = hasDetail && !isXlUp
+  return {
+    isDrawerOpen,
+    setIsDrawerOpen: setIsDrawerRequested,
+    isDetailModal,
+    isMainInert: isDrawerOpen || isDetailModal,
+  }
 }

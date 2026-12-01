@@ -54,7 +54,7 @@ export function SortMenu({ sort, onSort }: { sort: SortField | null; onSort: (cr
           y={anchor.rect.bottom + 4}
           width={convertRemToPx(SORT_MENU_WIDTH)}
           title="Sort by"
-          focusFirst={anchor.keyboard}
+          shouldFocusFirst={anchor.isKeyboard}
           onClose={close}
         >
           {OPTIONS.map(([criteria, optionLabel]) => (

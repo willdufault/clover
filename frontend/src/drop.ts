@@ -1,18 +1,18 @@
 import { RowKind, type Task, type TaskList } from './types'
 import { TODAY_LIST_ID, filterTasksInList } from './smartLists'
 
-const moveById = <T extends { id: string }>(items: T[], ids: string[], overId: string, after: boolean): T[] => {
+const moveById = <T extends { id: string }>(items: T[], ids: string[], overId: string, isAfter: boolean): T[] => {
   const over = items.find((item) => item.id === overId)
   const moved = items.filter((item) => ids.includes(item.id))
   if (!over || moved.length === 0 || ids.includes(overId)) return items
   const rest = items.filter((item) => !ids.includes(item.id))
-  const to = rest.indexOf(over) + (after ? 1 : 0)
+  const to = rest.indexOf(over) + (isAfter ? 1 : 0)
   return [...rest.slice(0, to), ...moved, ...rest.slice(to)]
 }
 
 type Ordered = { id: string; order: number }
 
-const has = (items: { id: string }[], id: string) => items.some((item) => item.id === id)
+const hasId = (items: { id: string }[], id: string) => items.some((item) => item.id === id)
 
 export type DropInput = {
   selectedListId: string
@@ -20,23 +20,23 @@ export type DropInput = {
   activeId: string
   dragIds?: string[]
   overId: string
-  after: boolean
+  isAfter: boolean
 }
 
 export type ListsAndTasks = { lists: TaskList[]; tasks: Task[] }
 
 export const applyDrop = (
   { lists, tasks }: ListsAndTasks,
-  { selectedListId, detailTask, activeId, dragIds = [activeId], overId, after }: DropInput,
+  { selectedListId, detailTask, activeId, dragIds = [activeId], overId, isAfter }: DropInput,
 ) => {
   const groups = [
-    { kind: RowKind.List, items: lists as Ordered[], ids: [activeId], after },
-    { kind: RowKind.Task, items: filterTasksInList(tasks, selectedListId), ids: dragIds, after: !after },
-    { kind: RowKind.Step, items: detailTask?.steps ?? [], ids: [activeId], after },
+    { kind: RowKind.List, items: lists as Ordered[], ids: [activeId], isAfter },
+    { kind: RowKind.Task, items: filterTasksInList(tasks, selectedListId), ids: dragIds, isAfter: !isAfter },
+    { kind: RowKind.Step, items: detailTask?.steps ?? [], ids: [activeId], isAfter },
   ]
-  const group = groups.find(({ items }) => has(items, activeId) && has(items, overId))
+  const group = groups.find(({ items }) => hasId(items, activeId) && hasId(items, overId))
   if (!group) return null
-  const items = moveById(group.items, group.ids, overId, group.after)
+  const items = moveById(group.items, group.ids, overId, group.isAfter)
   return items === group.items ? null : { kind: group.kind, items }
 }
 

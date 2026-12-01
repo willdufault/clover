@@ -53,14 +53,14 @@ const renderMetaItems = (task: Task) => {
   return items
 }
 
-const getActionsOpacity = (isMenuTarget: boolean, selected: boolean) => {
+const getActionsOpacity = (isMenuTarget: boolean, isSelected: boolean) => {
   if (isMenuTarget) return 'opacity-100'
-  return selected ? 'opacity-40' : 'opacity-0'
+  return isSelected ? 'opacity-40' : 'opacity-0'
 }
 
 export function TaskRow({
   task,
-  selected,
+  isSelected,
   isMenuTarget,
   isDragged,
   onSelect,
@@ -68,7 +68,7 @@ export function TaskRow({
   onContextMenu,
 }: {
   task: Task
-  selected: boolean
+  isSelected: boolean
   isMenuTarget: boolean
   isDragged: boolean
   onSelect: (event: React.MouseEvent) => void
@@ -84,10 +84,10 @@ export function TaskRow({
       onClick={onSelect}
       onContextMenu={onContextMenu(RowKind.Task, task.id)}
       isDragged={isDragged}
-      selected={selected}
+      isSelected={isSelected}
       className={
         'group relative flex cursor-pointer select-none items-start gap-icon rounded-lg py-2.5 pr-2 pl-2 transition motion-reduce:transition-none pointer-fine:pr-10 ' +
-        getRowStateClass(selected, isMenuTarget)
+        getRowStateClass(isSelected, isMenuTarget)
       }
     >
       <StageButton stage={task.stage} onToggle={onToggleDone} className="text-lg" />
@@ -119,7 +119,7 @@ export function TaskRow({
         className={
           ICON_BUTTON_CLASS +
           ' absolute top-2 right-1.5 size-8 text-lichen group-hover:opacity-100 focus-visible:opacity-100 group-focus-visible:opacity-100 pointer-coarse:hidden ' +
-          getActionsOpacity(isMenuTarget, selected)
+          getActionsOpacity(isMenuTarget, isSelected)
         }
       >
         <FontAwesomeIcon icon={faEllipsis} />

@@ -10,13 +10,13 @@ export function MenuOption({
   icon,
   label,
   checked,
-  danger,
+  isDanger,
   onClick,
 }: {
   icon?: MenuIcon
   label: string
   checked?: boolean
-  danger?: boolean
+  isDanger?: boolean
   onClick: () => void
 }) {
   return (
@@ -24,7 +24,7 @@ export function MenuOption({
       role={checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={checked}
       onClick={onClick}
-      className={MENU_ITEM_CLASS + (danger ? ' text-rosehip!' : '')}
+      className={MENU_ITEM_CLASS + (isDanger ? ' text-rosehip!' : '')}
     >
       {icon && <IconSlot icon={icon.icon} color={icon.color} />}
       <span title={label} className="min-w-0 flex-1 truncate">
