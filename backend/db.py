@@ -16,7 +16,7 @@ table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 RETRY_BASE_DELAY = 0.05
 TRANSACTION_RETRIES = 3
 RETRY_JITTER = 0.05
-HIDDEN_FIELDS = ("PK", "SK")
+KEY_FIELDS = ("PK", "SK")
 
 
 def build_key(user_id: str, kind: str, item_id: str) -> dict:
@@ -36,7 +36,7 @@ def get_id(item: dict) -> str:
 
 
 def serialize_item(item: dict) -> dict:
-    data = {k: int(v) if isinstance(v, Decimal) else v for k, v in item.items() if k not in HIDDEN_FIELDS}
+    data = {k: int(v) if isinstance(v, Decimal) else v for k, v in item.items() if k not in KEY_FIELDS}
     return {"id": get_id(item), **data}
 
 

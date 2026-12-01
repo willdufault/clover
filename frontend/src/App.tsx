@@ -18,7 +18,7 @@ import { requestApi } from './api'
 import { getToday } from './dates'
 import { applyDrop, filterIdsToMove, buildMovePatches, buildOrderPatches } from './drop'
 import { hasModifier, getNextSelection } from './selection'
-import { sortByOrder, getNextOrder, sortTasks, type SortCriteria } from './sort'
+import { sortByOrder, getNextOrder, sortTasks, type SortField } from './sort'
 import { RowKind, type Changes, type RemovedIds, type Step, type Task, type TaskList, type TaskPatch } from './types'
 import { ALL_LIST_ID, SMART_LIST_NAMES, findNeighborListId, TODAY_LIST_ID, filterTasksInList } from './smartLists'
 import ContextMenu, { type ContextMenuState, type OpenContextMenu } from './components/ContextMenu'
@@ -75,7 +75,7 @@ const DragStack = ({ stacked, children }: { stacked: boolean; children: React.Re
   </div>
 )
 
-const isReorderable = (list: TaskList | undefined, sort: SortCriteria | null) => !!list && !sort
+const isReorderable = (list: TaskList | undefined, sort: SortField | null) => !!list && !sort
 
 const getToggledStage = (stage: string) => (stage === 'done' ? 'open' : 'done')
 
@@ -116,7 +116,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [selectedListId, setSelectedListId] = useState(ALL_LIST_ID)
   const [rawSelectedTaskIds, setSelectedTaskIds] = useState<string[]>([])
-  const [sort, setSort] = useState<SortCriteria | null>(null)
+  const [sort, setSort] = useState<SortField | null>(null)
   const [activeDrag, setActiveDrag] = useState<(DragInfo & { touch: boolean }) | null>(null)
   const [dragIds, setDragIds] = useState<string[]>([])
   const [dragOverListId, setDragOverListId] = useState<string | null>(null)

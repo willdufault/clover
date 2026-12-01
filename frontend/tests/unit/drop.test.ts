@@ -1,5 +1,12 @@
 import * as fc from 'fast-check'
-import { applyDrop, filterIdsToMove, buildMovePatches, buildOrderPatches, type ListsAndTasks } from '../../src/drop'
+import {
+  applyDrop,
+  filterIdsToMove,
+  buildMovePatches,
+  buildOrderPatches,
+  type DropInput,
+  type ListsAndTasks,
+} from '../../src/drop'
 import { ALL_LIST_ID, TODAY_LIST_ID, filterTasksInList } from '../../src/smartLists'
 import { RowKind, type Step, type Task } from '../../src/types'
 import { makeTask } from './makeTask'
@@ -18,15 +25,14 @@ const makeState = (): ListsAndTasks => ({
   ],
 })
 const baseDrop = { selectedListId: 'A', detailTask: undefined as Task | undefined, after: true }
-type Drop = Parameters<typeof applyDrop>[1]
 const getIds = (items: { id: string }[]) => items.map((item) => item.id)
-const getDropResult = (state: ListsAndTasks, drop: Drop) => {
+const getDropResult = (state: ListsAndTasks, drop: DropInput) => {
   const result = applyDrop(state, drop)
   if (!result) throw new Error('No drop')
   return { kind: result.kind, ids: getIds(result.items) }
 }
-const getListOrder = (state: ListsAndTasks, drop: Drop) => getIds(applyDrop(state, drop)?.items ?? state.lists)
-const getShownOrder = (state: ListsAndTasks, drop: Drop) =>
+const getListOrder = (state: ListsAndTasks, drop: DropInput) => getIds(applyDrop(state, drop)?.items ?? state.lists)
+const getShownOrder = (state: ListsAndTasks, drop: DropInput) =>
   getIds(applyDrop(state, drop)?.items ?? filterTasksInList(state.tasks, drop.selectedListId)).toReversed()
 
 test('reorder lists returns the new list order', () => {
@@ -78,7 +84,7 @@ test('task dropped on its own list or on All is a no-op', () => {
 
 test('mismatched ids are no-ops', () => {
   const state = makeState()
-  const expectNoop = (drop: Partial<Drop>) =>
+  const expectNoop = (drop: Partial<DropInput>) =>
     expect(
       applyDrop(state, { ...baseDrop, detailTask: state.tasks[0], activeId: 'a1', overId: 'a2', ...drop }),
     ).toBeNull()
@@ -125,7 +131,7 @@ const caseArb = stateArb.chain((state) => {
 })
 
 const has = (items: { id: string }[], id: string) => items.some((item) => item.id === id)
-const getGroupsByKind = (state: ListsAndTasks, drop: Drop) => ({
+const getGroupsByKind = (state: ListsAndTasks, drop: DropInput) => ({
   [RowKind.List]: state.lists,
   [RowKind.Task]: filterTasksInList(state.tasks, drop.selectedListId),
   [RowKind.Step]: drop.detailTask?.steps ?? [],

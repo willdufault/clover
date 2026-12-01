@@ -1,7 +1,7 @@
 import { isCompleted, PRIORITIES, STAGES } from './labels'
 import type { Task } from './types'
 
-export type SortCriteria = 'stage' | 'due' | 'priority'
+export type SortField = 'stage' | 'due' | 'priority'
 
 const SORT_KEYS = {
   stage: (task: Task) => STAGES.indexOf(task.stage),
@@ -15,7 +15,7 @@ export const getNextOrder = (items: { order: number }[]) => Math.max(-1, ...item
 
 const compare = <T>(a: T, b: T) => Number(a > b) - Number(a < b)
 
-export const sortTasks = (tasks: Task[], sort: SortCriteria | null) => {
+export const sortTasks = (tasks: Task[], sort: SortField | null) => {
   const newestFirst = tasks.toReversed()
   if (!sort) return newestFirst
   const key = SORT_KEYS[sort]

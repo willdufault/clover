@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons'
 import { faBars, faEllipsis, faPen, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS, META_TEXT_CLASS } from '../styles'
-import type { SortCriteria } from '../sort'
+import type { SortField } from '../sort'
 import type { Task } from '../types'
 import { SMART_LIST_ICONS } from '../smartLists'
 import { AddInput } from './AddInput'
@@ -99,9 +99,9 @@ export default function TaskPane({
   selectedIds: string[]
   menuTargetIds: string[]
   dragIds: string[]
-  sort: SortCriteria | null
+  sort: SortField | null
   onAddTask: (text: string) => void
-  onSort: (criteria: SortCriteria | null) => void
+  onSort: (criteria: SortField | null) => void
   onSelectTask: (id: string, event: React.MouseEvent) => void
   onClearSelection: () => void
   onToggleDone: (task: Task) => void

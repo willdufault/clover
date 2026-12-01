@@ -14,7 +14,7 @@ type Ordered = { id: string; order: number }
 
 const has = (items: { id: string }[], id: string) => items.some((item) => item.id === id)
 
-type DropEvent = {
+export type DropInput = {
   selectedListId: string
   detailTask: Task | undefined
   activeId: string
@@ -27,7 +27,7 @@ export type ListsAndTasks = { lists: TaskList[]; tasks: Task[] }
 
 export const applyDrop = (
   { lists, tasks }: ListsAndTasks,
-  { selectedListId, detailTask, activeId, dragIds = [activeId], overId, after }: DropEvent,
+  { selectedListId, detailTask, activeId, dragIds = [activeId], overId, after }: DropInput,
 ) => {
   const groups = [
     { kind: RowKind.List, items: lists as Ordered[], ids: [activeId], after },

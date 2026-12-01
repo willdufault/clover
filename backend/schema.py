@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from collections.abc import Callable
 from datetime import date
 
@@ -57,6 +58,7 @@ def parse_patches(event: dict, fields: dict) -> list:
 
 
 REQUIRED = object()
+DATE_PATTERN = r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
 
 
 def make_text_check(max_len: int) -> Callable:
@@ -84,11 +86,18 @@ def is_optional_str(v: object) -> bool:
 
 
 def is_optional_date(v: object) -> bool:
+    if v is None:
+        return True
+
     if not isinstance(v, str):
-        return v is None
+        return False
+
+    if not re.fullmatch(DATE_PATTERN, v):
+        return False
+
     try:
-        # Only YYYY-MM-DD; fromisoformat also accepts forms like 20240101.
-        return date.fromisoformat(v).isoformat() == v
+        date.fromisoformat(v)
+        return True
     except ValueError:
         return False
 

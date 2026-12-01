@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowDownWideShort, faXmark } from '@fortawesome/free-solid-svg-icons'
-import type { SortCriteria } from '../sort'
+import type { SortField } from '../sort'
 import { ICON_BUTTON_CLASS } from '../styles'
 import { MenuOption } from './MenuOption'
 import { getAnchor, type PickerAnchor } from './Picker'
@@ -9,19 +9,13 @@ import { Popover, convertRemToPx } from './Popover'
 
 const SORT_MENU_WIDTH = 14
 
-const OPTIONS: [SortCriteria, string][] = [
+const OPTIONS: [SortField, string][] = [
   ['stage', 'Stage'],
   ['due', 'Due date'],
   ['priority', 'Priority'],
 ]
 
-export function SortMenu({
-  sort,
-  onSort,
-}: {
-  sort: SortCriteria | null
-  onSort: (criteria: SortCriteria | null) => void
-}) {
+export function SortMenu({ sort, onSort }: { sort: SortField | null; onSort: (criteria: SortField | null) => void }) {
   const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
   const sortButtonRef = useRef<HTMLButtonElement>(null)
   const close = () => setAnchor(null)

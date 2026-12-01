@@ -16,13 +16,11 @@ dates = st.dates(min_value=date(2000, 1, 1), max_value=date(2060, 12, 31))
 
 
 def compute_due_chain(repeat: str, due: str, today: str, count: int) -> list:
-    repeat_fields = recurrence.derive_repeat_fields(date.fromisoformat(due))
+    derived = recurrence.derive_repeat_fields(date.fromisoformat(due))
     results = []
     current, now = date.fromisoformat(due), date.fromisoformat(today)
     for _ in range(count):
-        current = recurrence.compute_next_due(
-            current, now, repeat, repeat_fields["repeatDay"], repeat_fields["repeatEndOfMonth"]
-        )
+        current = recurrence.compute_next_due(current, now, repeat, derived["repeatDay"], derived["repeatEndOfMonth"])
         results.append(current.isoformat())
         now = current
     return results
@@ -35,15 +33,15 @@ def test_next_due_matches_shared_cases(case: dict) -> None:
 
 @given(dates)
 def test_repeat_fields_end_of_month_only_on_last_day(day: date) -> None:
-    repeat_fields = recurrence.derive_repeat_fields(day)
-    assert repeat_fields["repeatDay"] == day.day
-    assert repeat_fields["repeatEndOfMonth"] == ((day + timedelta(days=1)).month != day.month)
+    derived = recurrence.derive_repeat_fields(day)
+    assert derived["repeatDay"] == day.day
+    assert derived["repeatEndOfMonth"] == ((day + timedelta(days=1)).month != day.month)
 
 
 @given(dates, dates, st.sampled_from(ENUMS["repeats"]), dates)
 def test_next_due_properties(due: date, today: date, repeat: str, reference_date: date) -> None:
-    repeat_fields = recurrence.derive_repeat_fields(reference_date)
-    repeat_day, end_of_month = repeat_fields["repeatDay"], repeat_fields["repeatEndOfMonth"]
+    derived = recurrence.derive_repeat_fields(reference_date)
+    repeat_day, end_of_month = derived["repeatDay"], derived["repeatEndOfMonth"]
     result = recurrence.compute_next_due(due, today, repeat, repeat_day, end_of_month)
     assert result > today
     assert result > due
