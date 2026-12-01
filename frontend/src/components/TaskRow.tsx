@@ -23,7 +23,9 @@ const metaItems = (task: Task) => {
     const icon = dueIcon(task.due)
     items.push(
       <span key="due" className={'flex items-center gap-icon' + (isOverdue(task.due) ? ' text-rosehip' : '')}>
-        <FontAwesomeIcon icon={icon.icon} title={icon.text} className={icon.color} />
+        <span title={icon.text} className="flex">
+          <FontAwesomeIcon icon={icon.icon} className={icon.color} />
+        </span>
         {formatDueDate(task.due)}
         {task.repeat && (
           <span title={repeatText(task.repeat)} className="flex">
