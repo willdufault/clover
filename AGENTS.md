@@ -25,7 +25,7 @@ Check your own work before finishing. Exercise the behavior you changed, not jus
 
 ## Setup
 
-- `shared/` (`limits.json`, `enums.json`, `test/repeat_cases.json`) is symlinked as `backend/shared` and `frontend/src/shared`.
+- `shared/` (`limits.json`, `enums.json`, `tests/repeat_cases.json`) is symlinked as `backend/shared` and `frontend/src/shared`.
 - Frontend: install with `npm install`. Run with `npm run dev` (http://localhost:5173/clover/). `frontend/.env` values come from Terraform outputs: `VITE_API_URL` = `api_url`, `VITE_COGNITO_URL` = `cognito_url`, `VITE_COGNITO_ISSUER` = `cognito_issuer`, `VITE_COGNITO_CLIENT_ID` = `client_id`.
 - Backend: install with `uv sync`.
 - Infra: run Terraform with `AWS_PROFILE=wduf_clover`. State lives in S3 bucket `wduf-clover-terraform-state` (`us-east-1`, created by hand, native lockfile). Variables: `region` (default `us-east-1`), `cognito_domain_prefix` (default `wduf-clover`), `app_origins` (default localhost:5173, `willdufault.dev`, `willdufault.github.io`; used for CORS and Cognito callback/logout at `<origin>/clover/`).

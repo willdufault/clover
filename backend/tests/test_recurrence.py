@@ -9,7 +9,7 @@ import recurrence
 from schema import ENUMS, load_shared
 from tests.helpers import changes, created
 
-REPEAT_CASES = load_shared("test/repeat_cases.json")
+REPEAT_CASES = load_shared("tests/repeat_cases.json")["cases"]
 
 TODAY = {"today": "2026-11-25"}
 dates = st.dates(min_value=date(2000, 1, 1), max_value=date(2060, 12, 31))

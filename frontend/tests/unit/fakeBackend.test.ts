@@ -1,4 +1,4 @@
-import repeatCases from '../../src/shared/test/repeat_cases.json' with { type: 'json' }
+import repeatCases from '../../src/shared/tests/repeat_cases.json' with { type: 'json' }
 import { createFakeBackend, repeatFields, task } from '../fakeBackend'
 
 const URL_BASE = 'https://api.example.amazonaws.com'
@@ -6,7 +6,7 @@ const URL_BASE = 'https://api.example.amazonaws.com'
 const checkOff = (backend: ReturnType<typeof createFakeBackend>, today: string) =>
   backend.handle('PATCH', `${URL_BASE}/tasks?today=${today}`, [{ id: 't', stage: 'done' }])
 
-test.each(repeatCases)('$repeat due $due checked off $today', ({ repeat, due, today, expected }) => {
+test.each(repeatCases.cases)('$repeat due $due checked off $today', ({ repeat, due, today, expected }) => {
   const backend = createFakeBackend({
     lists: [],
     tasks: [{ ...task('t', 'T', null), due, repeat, ...repeatFields(due) }],

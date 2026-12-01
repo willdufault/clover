@@ -57,7 +57,7 @@ Errors (`{"error": "..."}`; nothing is written):
 
 ## Limits
 
-Defined once in `shared/limits.json`. Both apps reach it through a `shared` folder symlink (`backend/shared`, `frontend/src/shared`), so the Lambda zip includes it. `backend/schema.py` reads it; the frontend uses the text limits as input `maxLength`. Stage, priority and repeat values live in `shared/enums.json` the same way. `shared/test/repeat_cases.json` holds recurrence cases checked by both the backend and the frontend fake backend tests.
+Defined once in `shared/limits.json`. Both apps reach it through a `shared` folder symlink (`backend/shared`, `frontend/src/shared`), so the Lambda zip includes it. `backend/schema.py` reads it; the frontend uses the text limits as input `maxLength`. Stage, priority and repeat values live in `shared/enums.json` the same way. `shared/tests/repeat_cases.json` holds recurrence cases checked by both the backend and the frontend fake backend tests.
 
 - Per user: 10 lists, 99 tasks, 100 steps.
 - Per parent: 20 tasks per list, 10 steps per task. Tasks with no list count only toward the user cap.
