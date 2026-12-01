@@ -26,23 +26,29 @@ export function SortMenu({
   const close = () => setAnchor(null)
   const label = OPTIONS.find(([key]) => key === sort)?.[1]
   return (
-    <>
+    <div className="-mr-2 flex items-center">
       <button
-        aria-label={label ? `Clear sort: ${label}` : 'Sort'}
-        aria-haspopup={label ? undefined : 'menu'}
-        aria-expanded={label ? undefined : !!anchor}
-        onClick={(event) => (label ? onSort(null) : setAnchor(anchorOf(event)))}
-        className={
-          ICON_BUTTON_CLASS + ' -mr-2.5 h-9 w-auto gap-icon px-2.5 text-sm text-moss/80 aria-expanded:bg-moss/5'
-        }
+        aria-label={label ? `Sort: ${label}` : 'Sort'}
+        aria-haspopup="menu"
+        aria-expanded={!!anchor}
+        onClick={(event) => setAnchor(anchorOf(event))}
+        className={ICON_BUTTON_CLASS + ' h-9 w-auto gap-icon px-2.5 text-sm text-moss/80 aria-expanded:bg-moss/5'}
       >
         <FontAwesomeIcon
           icon={faArrowDownWideShort}
           className={'text-base ' + (label ? 'text-clover' : 'text-lichen')}
         />
         {label ? <span>{label}</span> : <span className="hidden sm:inline">Sort</span>}
-        {label && <FontAwesomeIcon icon={faXmark} />}
       </button>
+      {label && (
+        <button
+          aria-label={`Clear sort: ${label}`}
+          onClick={() => onSort(null)}
+          className={ICON_BUTTON_CLASS + ' text-sm text-moss/80'}
+        >
+          <FontAwesomeIcon icon={faXmark} />
+        </button>
+      )}
       {anchor && (
         <Popover
           x={anchor.rect.right - rem(MENU_WIDTH)}
@@ -64,6 +70,6 @@ export function SortMenu({
           ))}
         </Popover>
       )}
-    </>
+    </div>
   )
 }
