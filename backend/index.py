@@ -6,8 +6,6 @@ import api
 import db
 import handlers
 
-STALE_RETRIES = 2
-
 with open(os.path.join(os.path.dirname(__file__), "routes.json")) as f:
     ROUTES = {route: getattr(handlers, name) for route, name in json.load(f).items()}
 
@@ -20,7 +18,7 @@ def handler(event: dict, context: object) -> dict:
     user_id = event["requestContext"]["authorizer"]["jwt"]["claims"]["sub"]
 
     try:
-        for attempt in range(STALE_RETRIES):
+        for attempt in range(db.RETRY_ATTEMPTS - 1):
             try:
                 return route_handler(event, user_id)
             except api.StaleError:

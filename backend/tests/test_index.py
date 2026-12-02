@@ -4,7 +4,6 @@ import pytest
 from mypy_boto3_dynamodb.service_resource import Table
 
 import db
-import index
 from handlers import build_changes
 from tests.helpers import get_meta_version
 
@@ -80,4 +79,4 @@ def test_exhausted_stale_retries_is_409(call: Callable, mock_table: Table, monke
 
     assert call("POST /lists", {"name": "B", "order": 0}) == (409, {"error": "Concurrent update"})
     assert len(attempts) == 3
-    assert sleeps == list(range(index.STALE_RETRIES))
+    assert sleeps == [0, 1]
