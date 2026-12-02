@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg-icons'
-import { faChevronDown, faListUl, faSun, faXmark } from '@fortawesome/free-solid-svg-icons'
+import { faListUl, faSun, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, isOverdue } from '../dates'
 import {
   getDueLabel,
@@ -41,12 +41,6 @@ import { useModalFocus } from '../useModalFocus'
 import { IconSlot } from './IconSlot'
 
 const REMOVE_BUTTON_CLASS = ICON_BUTTON_CLASS + ' relative ' + TRAILING_ICON_CLASS
-
-const Chevron = () => (
-  <span className={'ml-auto flex shrink-0 items-center justify-center ' + TRAILING_ICON_CLASS}>
-    <FontAwesomeIcon icon={faChevronDown} />
-  </span>
-)
 
 const describeDue = (due: string | null) => {
   if (!due) return { text: 'No due date', color: 'text-moss/80' }
@@ -156,11 +150,6 @@ export default function TaskDetailPane({
     text: lists.find((list) => list.id === id)?.name ?? 'No list',
   })
 
-  const stageLabel = getStageLabel(task.stage)
-  const priorityLabel = getPriorityLabel(task.priority)
-  const listLabel = getListLabel(task.listId ?? '')
-  const repeatLabel = getRepeatLabel(task.repeat)
-
   const renderStepRow = (step: Step) => (
     <SortableRow
       key={step.id}
@@ -244,9 +233,7 @@ export default function TaskDetailPane({
             getLabel={getStageLabel}
             onChange={(stage) => onUpdateTask({ stage })}
           >
-            <IconSlot {...stageLabel} />
-            {stageLabel.text}
-            <Chevron />
+            {getStageLabel(task.stage).text}
           </Picker>
           <TodayField task={task} onUpdate={onUpdateTask} />
           <DueDateField task={task} onUpdate={onUpdateTask} />
@@ -259,9 +246,7 @@ export default function TaskDetailPane({
             disabled={!task.due}
             onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
           >
-            <IconSlot {...repeatLabel} />
             {describeRepeat(task.repeat)}
-            <Chevron />
           </Picker>
           <Picker
             name="Priority"
@@ -270,9 +255,7 @@ export default function TaskDetailPane({
             getLabel={getPriorityLabel}
             onChange={(priority) => onUpdateTask({ priority })}
           >
-            <IconSlot {...priorityLabel} />
-            {priorityLabel.text} priority
-            <Chevron />
+            {getPriorityLabel(task.priority).text} priority
           </Picker>
           {lists.length > 0 && (
             <Picker
@@ -284,9 +267,7 @@ export default function TaskDetailPane({
               shouldShowIcons={false}
               onChange={(listId) => onUpdateTask({ listId })}
             >
-              <IconSlot {...listLabel} />
-              <span className="min-w-0 truncate">{listLabel.text}</span>
-              <Chevron />
+              <span className="min-w-0 truncate">{getListLabel(task.listId ?? '').text}</span>
             </Picker>
           )}
           <button

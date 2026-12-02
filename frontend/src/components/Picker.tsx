@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
 import type { Label } from '../labels'
-import { DISABLED_CLASS, PROPERTY_ROW_CLASS } from '../styles'
+import { DISABLED_CLASS, PROPERTY_ROW_CLASS, TRAILING_ICON_CLASS } from '../styles'
+import { IconSlot } from './IconSlot'
 import { MenuOption } from './MenuOption'
 import { Popover, convertRemToPx } from './Popover'
 
@@ -36,18 +39,23 @@ export function Picker({
 }) {
   const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
   const close = () => setAnchor(null)
+  const valueLabel = getLabel(value)
 
   return (
     <>
       <button
-        aria-label={`${name}: ${getLabel(value).text}`}
+        aria-label={`${name}: ${valueLabel.text}`}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
         disabled={disabled}
         onClick={(event) => setAnchor(getAnchor(event))}
         className={PROPERTY_ROW_CLASS + DISABLED_CLASS}
       >
+        <IconSlot {...valueLabel} />
         {children}
+        <span className={'ml-auto flex shrink-0 items-center justify-center ' + TRAILING_ICON_CLASS}>
+          <FontAwesomeIcon icon={faChevronDown} />
+        </span>
       </button>
       {anchor && (
         <Popover
