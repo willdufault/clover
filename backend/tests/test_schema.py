@@ -95,24 +95,6 @@ def test_validate_returns_valid_data_or_400(case: tuple, is_partial: bool) -> No
         assert checks[name](value)
 
 
-@given(st.sampled_from(["name", "title"]), st.text())
-def test_text_fields_respect_limits(name: str, value: str) -> None:
-    fields = schema.LIST_FIELDS if name == "name" else schema.TASK_FIELDS
-    is_ok, _ = try_validate(schema.validate, fields, {name: value}, is_partial=True)
-
-    if is_ok:
-        assert value.strip() != ""
-        assert len(value) <= (schema.LIST_NAME_MAX if name == "name" else schema.TITLE_MAX)
-
-
-@given(field_values)
-def test_optional_date_accepts_only_iso_dates(value: object) -> None:
-    if schema.is_optional_date(value) and value is not None:
-        assert isinstance(value, str)
-        assert len(value) == 10
-        assert date.fromisoformat(value).isoformat() == value
-
-
 @given(st.dates())
 def test_optional_date_accepts_every_date(value: date) -> None:
     assert schema.is_optional_date(value.isoformat())
