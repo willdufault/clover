@@ -7,14 +7,15 @@ from decimal import Decimal
 
 import boto3
 from boto3.dynamodb.conditions import Key
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from api import ApiError, StaleError
 
-table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+table = boto3.resource("dynamodb", config=Config(retries={"mode": "standard"})).Table(os.environ["TABLE_NAME"])
 
+RETRY_ATTEMPTS = 3
 RETRY_BASE_DELAY = 0.05
-TRANSACTION_RETRIES = 3
 RETRY_JITTER = 0.05
 KEY_FIELDS = ("PK", "SK")
 
@@ -86,7 +87,7 @@ def sleep_backoff(attempt: int) -> None:
 # the transaction with TransactionConflict, and AWS SDKs don't retry it. Retry
 # with exponential backoff, plus jitter so colliding requests don't retry in sync.
 def transact(writes: list) -> None:
-    for attempt in range(TRANSACTION_RETRIES + 1):
+    for attempt in range(RETRY_ATTEMPTS):
         try:
             table.meta.client.transact_write_items(TransactItems=writes)
             return
@@ -102,7 +103,7 @@ def transact(writes: list) -> None:
             if "TransactionConflict" not in reasons:
                 raise
 
-            if attempt == TRANSACTION_RETRIES:
+            if attempt == RETRY_ATTEMPTS - 1:
                 raise ApiError(409, "Concurrent update") from e
 
             sleep_backoff(attempt)
@@ -116,20 +117,20 @@ def create(user_id: str, kind: str, data: dict, items: list) -> dict:
 
 def build_update(user_id: str, kind: str, item_id: str, data: dict) -> dict:
     return {
-        "Update": {
-            "TableName": table.name,
-            "Key": build_key(user_id, kind, item_id),
-            "UpdateExpression": "SET " + ", ".join(f"#{k} = :{k}" for k in data),
-            "ExpressionAttributeNames": {f"#{k}": k for k in data},
-            "ExpressionAttributeValues": {f":{k}": v for k, v in data.items()},
-            "ConditionExpression": "attribute_exists(PK)",
-        }
+        "TableName": table.name,
+        "Key": build_key(user_id, kind, item_id),
+        "UpdateExpression": "SET " + ", ".join(f"#{k} = :{k}" for k in data),
+        "ExpressionAttributeNames": {f"#{k}": k for k in data},
+        "ExpressionAttributeValues": {f":{k}": v for k, v in data.items()},
+        "ConditionExpression": "attribute_exists(PK)",
     }
 
 
 def update_atomic(user_id: str, kind: str, patches: list, items: list, extra_writes: Iterable = ()) -> list:
     found = get_by_ids(items, kind, [i for i, _ in patches])
-    writes = list(extra_writes) + [build_update(user_id, kind, item_id, data) for item_id, data in patches if data]
+    writes = list(extra_writes) + [
+        {"Update": build_update(user_id, kind, item_id, data)} for item_id, data in patches if data
+    ]
 
     if writes:
         transact(writes)
@@ -141,13 +142,26 @@ def update_existing(user_id: str, kind: str, item_ids: list, data: dict) -> list
     updated = []
 
     for item_id in item_ids:
-        try:
-            result = table.update_item(**build_update(user_id, kind, item_id, data)["Update"], ReturnValues="ALL_NEW")
-        except ClientError as e:
-            if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
-                raise
-        else:
-            updated.append(serialize_item(result["Attributes"]))
+        update = build_update(user_id, kind, item_id, data)
+
+        for attempt in range(RETRY_ATTEMPTS):
+            try:
+                result = table.update_item(**update, ReturnValues="ALL_NEW")
+            except ClientError as e:
+                error_code = e.response["Error"]["Code"]
+                if error_code == "ConditionalCheckFailedException":
+                    break
+
+                if error_code != "TransactionConflictException":
+                    raise
+
+                if attempt == RETRY_ATTEMPTS - 1:
+                    raise ApiError(409, "Concurrent update") from e
+
+                sleep_backoff(attempt)
+            else:
+                updated.append(serialize_item(result["Attributes"]))
+                break
 
     return updated
 
