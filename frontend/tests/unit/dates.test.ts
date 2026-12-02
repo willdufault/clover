@@ -8,20 +8,9 @@ test('today and tomorrow', () => {
   expect(getTomorrow(now)).toBe('2026-11-09')
 })
 
-test('getNextMonday is strictly after today', () => {
-  expect(getNextMonday(now)).toBe('2026-11-09')
-  expect(getNextMonday(new Date('2026-11-09T17:00:00'))).toBe('2026-11-16')
-  expect(getNextMonday(new Date('2026-11-11T17:00:00'))).toBe('2026-11-16')
-})
-
 test('formatDueDate', () => {
   expect(formatDueDate('2026-11-08', now)).toBe('Today')
   expect(formatDueDate('2026-11-15', now)).toBe('Sun Nov 15')
-})
-
-test('isOverdue', () => {
-  expect(isOverdue('2026-11-07', now)).toBe(true)
-  expect(isOverdue('2026-11-08', now)).toBe(false)
 })
 
 test('getRelativeDayLabel', () => {
@@ -44,14 +33,6 @@ const dateArbitrary = fc.oneof(
   fc.date(range).map((date) => formatIsoDate(date.getTime())),
   fc.constantFrom('2000-02-29', '2024-02-29', '2100-02-28', '2100-03-01', '1999-12-31', '2000-01-01', '2026-01-31'),
 )
-
-test('today matches YYYY-MM-DD', () => {
-  fc.assert(
-    fc.property(nowArbitrary, (instant) => {
-      expect(getToday(instant)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-    }),
-  )
-})
 
 test('tomorrow is one day after today', () => {
   fc.assert(

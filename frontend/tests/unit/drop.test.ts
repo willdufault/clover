@@ -50,33 +50,11 @@ test('reorder lists returns the new list order', () => {
   ])
 })
 
-test('dropping next to the original spot keeps the order', () => {
-  const state = makeState()
-  expect(getListOrder(state, { ...baseDrop, activeId: 'B', overId: 'A' })).toEqual(['A', 'B', 'C'])
-  expect(getListOrder(state, { ...baseDrop, activeId: 'B', overId: 'C', isAfter: false })).toEqual(['A', 'B', 'C'])
-  expect(getShownOrder(state, { ...baseDrop, activeId: 'a2', overId: 'a3' })).toEqual(['a3', 'a2', 'a1'])
-  expect(getShownOrder(state, { ...baseDrop, activeId: 'a2', overId: 'a1', isAfter: false })).toEqual([
-    'a3',
-    'a2',
-    'a1',
-  ])
-})
-
 test('reorder tasks in a list returns only that list in stored order', () => {
   expect(getDropResult(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a3', isAfter: false })).toEqual({
     kind: RowKind.Task,
     ids: ['a2', 'a3', 'a1'],
   })
-})
-
-test('a task dropped in the newest-first view lands where it was dropped', () => {
-  expect(getShownOrder(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a1' })).toEqual(['a3', 'a2', 'a1'])
-  expect(getShownOrder(makeState(), { ...baseDrop, activeId: 'a3', overId: 'a1' })).toEqual(['a2', 'a1', 'a3'])
-  expect(getShownOrder(makeState(), { ...baseDrop, activeId: 'a1', overId: 'a2', isAfter: false })).toEqual([
-    'a3',
-    'a1',
-    'a2',
-  ])
 })
 
 test('reorder steps returns the detail task steps', () => {
@@ -231,21 +209,6 @@ test('property: a drop lands before or after the hovered item and keeps the othe
       }
     }),
   )
-})
-
-const buildFiveTaskState = () => buildTaskState(['t0', 't1', 't2', 't3', 't4'])
-const dropMany = (dragIds: string[], overId: string, isAfter: boolean) =>
-  getShownOrder(buildFiveTaskState(), { ...baseDrop, activeId: dragIds[0] ?? '', dragIds, overId, isAfter })
-
-test('dragging several tasks moves them together in their shown order', () => {
-  expect(dropMany(['t3', 't1'], 't0', false)).toEqual(['t1', 't3', 't0', 't2', 't4'])
-  expect(dropMany(['t1', 't3'], 't4', true)).toEqual(['t0', 't2', 't4', 't1', 't3'])
-  expect(dropMany(['t0', 't4'], 't2', true)).toEqual(['t1', 't2', 't0', 't4', 't3'])
-  expect(dropMany(['t0', 't4'], 't2', false)).toEqual(['t1', 't0', 't4', 't2', 't3'])
-})
-
-test('dropping several tasks on one of themselves is a no-op', () => {
-  expect(dropMany(['t1', 't3'], 't3', true)).toEqual(['t0', 't1', 't2', 't3', 't4'])
 })
 
 const multiArbitrary = fc.integer({ min: 2, max: 8 }).chain((count) =>

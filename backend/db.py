@@ -138,32 +138,29 @@ def update_atomic(user_id: str, kind: str, patches: list, items: list, extra_wri
     return [serialize_item({**found[i], **data}) for i, data in patches]
 
 
+def update_if_exists(update: dict) -> dict | None:
+    for attempt in range(RETRY_ATTEMPTS):
+        try:
+            return table.update_item(**update, ReturnValues="ALL_NEW")["Attributes"]
+        except ClientError as e:
+            error_code = e.response["Error"]["Code"]
+            if error_code == "ConditionalCheckFailedException":
+                return None
+
+            if error_code != "TransactionConflictException":
+                raise
+
+            if attempt == RETRY_ATTEMPTS - 1:
+                raise ApiError(409, "Concurrent update") from e
+
+            sleep_backoff(attempt)
+
+    return None
+
+
 def update_existing(user_id: str, kind: str, item_ids: list, data: dict) -> list:
-    updated = []
-
-    for item_id in item_ids:
-        update = build_update(user_id, kind, item_id, data)
-
-        for attempt in range(RETRY_ATTEMPTS):
-            try:
-                result = table.update_item(**update, ReturnValues="ALL_NEW")
-            except ClientError as e:
-                error_code = e.response["Error"]["Code"]
-                if error_code == "ConditionalCheckFailedException":
-                    break
-
-                if error_code != "TransactionConflictException":
-                    raise
-
-                if attempt == RETRY_ATTEMPTS - 1:
-                    raise ApiError(409, "Concurrent update") from e
-
-                sleep_backoff(attempt)
-            else:
-                updated.append(serialize_item(result["Attributes"]))
-                break
-
-    return updated
+    results = [update_if_exists(build_update(user_id, kind, item_id, data)) for item_id in item_ids]
+    return [serialize_item(result) for result in results if result is not None]
 
 
 def delete(*groups: list) -> None:
