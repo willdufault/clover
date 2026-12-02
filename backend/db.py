@@ -117,20 +117,20 @@ def create(user_id: str, kind: str, data: dict, items: list) -> dict:
 
 def build_update(user_id: str, kind: str, item_id: str, data: dict) -> dict:
     return {
-        "Update": {
-            "TableName": table.name,
-            "Key": build_key(user_id, kind, item_id),
-            "UpdateExpression": "SET " + ", ".join(f"#{k} = :{k}" for k in data),
-            "ExpressionAttributeNames": {f"#{k}": k for k in data},
-            "ExpressionAttributeValues": {f":{k}": v for k, v in data.items()},
-            "ConditionExpression": "attribute_exists(PK)",
-        }
+        "TableName": table.name,
+        "Key": build_key(user_id, kind, item_id),
+        "UpdateExpression": "SET " + ", ".join(f"#{k} = :{k}" for k in data),
+        "ExpressionAttributeNames": {f"#{k}": k for k in data},
+        "ExpressionAttributeValues": {f":{k}": v for k, v in data.items()},
+        "ConditionExpression": "attribute_exists(PK)",
     }
 
 
 def update_atomic(user_id: str, kind: str, patches: list, items: list, extra_writes: Iterable = ()) -> list:
     found = get_by_ids(items, kind, [i for i, _ in patches])
-    writes = list(extra_writes) + [build_update(user_id, kind, item_id, data) for item_id, data in patches if data]
+    writes = list(extra_writes) + [
+        {"Update": build_update(user_id, kind, item_id, data)} for item_id, data in patches if data
+    ]
 
     if writes:
         transact(writes)
@@ -142,7 +142,7 @@ def update_existing(user_id: str, kind: str, item_ids: list, data: dict) -> list
     updated = []
 
     for item_id in item_ids:
-        update = build_update(user_id, kind, item_id, data)["Update"]
+        update = build_update(user_id, kind, item_id, data)
 
         for attempt in range(RETRY_ATTEMPTS):
             try:
