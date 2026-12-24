@@ -1,17 +1,15 @@
 # 🍀 clover
 
-A simple todo app.
+A simple todo app: https://willdufault.dev/clover/
 
 <!-- demo gif -->
 
-## Description
-
-Organize tasks into lists, break them into steps, and set due dates, priority, and stage. The Today view shows what's due now, and drag and drop handles reordering.
+Organize tasks into lists, break them into steps, and set due dates, priority, and stage. The Today view shows what's due now. Drag and drop to reorder.
 
 ## Stack
 
-- Frontend: React + TypeScript (Vite, Tailwind)
-- Backend: Python Lambda, DynamoDB, Cognito
+- Frontend: React, TypeScript, Vite, Tailwind
+- Backend: Python Lambda, DynamoDB, Cognito (Google sign-in)
 - Infra: Terraform on AWS
 
 ## Layout
