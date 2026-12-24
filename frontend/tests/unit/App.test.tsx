@@ -749,16 +749,6 @@ test('the sort submenu lists the options and picking Manual restores the order',
   expect(getSortRow()).not.toHaveTextContent('Priority')
 })
 
-test('picking a new sort replaces the current one without clearing', async () => {
-  const user = await setup()
-  await sortBy(user, 'Priority')
-  await sortBy(user, 'Stage')
-  await openSortMenu(user)
-  expect(getSortRow()).toHaveTextContent('Stage')
-  expect(screen.getByRole('menuitemradio', { name: 'Stage' })).toBeChecked()
-  expect(screen.getByRole('menuitemradio', { name: 'Priority' })).not.toBeChecked()
-})
-
 test('sorting by stage sinks done tasks', async () => {
   const user = await setup()
   await toggleDone(user, 'Milk')

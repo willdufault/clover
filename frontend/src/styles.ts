@@ -19,10 +19,8 @@ export const MENU_ITEM_CLASS =
 
 export const getDoneTextClass = (isDone: boolean) => (isDone ? 'text-muted line-through' : 'text-ink')
 
-export const getRowStateClass = (isSelected: boolean, isMenuTarget: boolean) => {
-  if (isSelected || isMenuTarget) return 'bg-highlight'
-  return 'pointer-fine:hover:bg-highlight'
-}
+export const getRowStateClass = (isHighlighted: boolean) =>
+  isHighlighted ? 'bg-highlight' : 'pointer-fine:hover:bg-highlight'
 
 export const SIDEBAR_ROW_SIZE_CLASS = 'h-11.5 shrink-0 gap-2.5 rounded-md px-3 text-md pointer-fine:lg:h-10 '
 

@@ -36,7 +36,4 @@ export const getRepeatLabel = (repeat: string | null): Label => ({
   text: REPEAT_TEXT[repeat ?? ''] ?? '',
 })
 
-export const describeRepeat = (repeat: string | null) =>
-  repeat ? `Repeats ${getRepeatLabel(repeat).text.toLowerCase()}` : 'Does not repeat'
-
 export const getDueLabel = (due: string) => (isOverdue(due) ? 'Overdue' : 'Due')

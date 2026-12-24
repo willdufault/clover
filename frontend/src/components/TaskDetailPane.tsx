@@ -153,9 +153,7 @@ export default function TaskDetailPane({
       isSelected={selectedStepIds.includes(step.id)}
       className={
         'group flex min-h-11 select-none items-center gap-3 rounded-md px-2 py-2 text-md ' +
-        (selectedStepIds.includes(step.id) || menuTargetIds.includes(step.id)
-          ? getRowStateClass(true, false)
-          : 'hover:bg-highlight')
+        getRowStateClass(selectedStepIds.includes(step.id) || menuTargetIds.includes(step.id))
       }
     >
       <StageButton stage={step.stage} onToggle={() => onToggleStep(step)} />

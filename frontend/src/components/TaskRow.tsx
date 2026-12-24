@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { formatDueDate, isOverdue } from '../dates'
-import { getDueLabel, isCompleted, getPriorityLabel, getRepeatLabel, describeRepeat } from '../labels'
+import { getDueLabel, isCompleted, getPriorityLabel, getRepeatLabel } from '../labels'
 import { ICON_BUTTON_CLASS, getDoneTextClass, getRowStateClass } from '../styles'
 import { RowKind, type Task } from '../types'
 import { CONTEXT_MENU_WIDTH, type OpenContextMenu } from './ContextMenu'
@@ -37,7 +37,7 @@ const renderMetaItems = (task: Task) => {
         <Emoji
           symbol={task.repeat ? getRepeatLabel(task.repeat).emoji : '🗓️'}
           size="small"
-          label={task.repeat ? `${describeRepeat(task.repeat)}, ${dueText.toLowerCase()}` : dueText}
+          label={task.repeat ? `Repeats ${task.repeat}, ${dueText.toLowerCase()}` : dueText}
         />
         <span className={isOverdue(task.due) ? 'text-danger' : ''}>{formatDueDate(task.due)}</span>
       </span>,
@@ -79,7 +79,7 @@ export function TaskRow({
       isSelected={isSelected}
       className={
         'group relative flex min-h-12 cursor-pointer select-none items-start gap-3 rounded-md p-3 transition motion-reduce:transition-none sm:items-center pointer-fine:pr-11 ' +
-        getRowStateClass(isSelected, isMenuTarget)
+        getRowStateClass(isSelected || isMenuTarget)
       }
     >
       <StageButton stage={task.stage} onToggle={onToggleDone} />
