@@ -2,15 +2,19 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { handleRedirect } from './api'
+import AuthGate from './components/AuthGate.tsx'
+import { getAccessToken, handleRedirect } from './api'
 
-await handleRedirect()
+const signInError = await handleRedirect()
+const isSignedIn = !!(await getAccessToken())
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <AuthGate isSignedIn={isSignedIn} signInError={signInError}>
+      <App />
+    </AuthGate>
   </StrictMode>,
 )

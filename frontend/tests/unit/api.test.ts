@@ -4,6 +4,7 @@ import { UserManager } from 'oidc-client-ts'
 let requestApi: typeof import('../../src/api').requestApi
 let handleRedirect: typeof import('../../src/api').handleRedirect
 let logout: typeof import('../../src/api').logout
+let onSignedOut: typeof import('../../src/api').onSignedOut
 let signinRedirect: MockInstance
 
 const issuer = import.meta.env.VITE_COGNITO_ISSUER
@@ -61,7 +62,7 @@ beforeEach(async () => {
   vi.resetModules()
 
   signinRedirect = vi.spyOn(UserManager.prototype, 'signinRedirect').mockResolvedValue()
-  ;({ requestApi, handleRedirect, logout } = await import('../../src/api'))
+  ;({ requestApi, handleRedirect, logout, onSignedOut } = await import('../../src/api'))
 })
 
 test('requestApi sends the access token and throws the server error message', async () => {
@@ -90,45 +91,42 @@ test('handleRedirect does nothing without a code', async () => {
   expect(replaceState).not.toHaveBeenCalled()
 })
 
-test('handleRedirect swallows a failed callback and strips the code', async () => {
+test('handleRedirect reports a failed callback and strips the code', async () => {
   const replaceState = redirectTo('?code=c')
-  await expect(handleRedirect()).resolves.toBeUndefined()
+  await expect(handleRedirect()).resolves.toBe('Sign-in failed')
   expect(replaceState).toHaveBeenCalledWith(null, '', '/')
   expect(localStorage.getItem(userKey)).toBeNull()
 })
 
-test('requestApi throws instead of redirecting after a failed callback', async () => {
-  redirectTo('?code=c')
-  await handleRedirect()
+test('handleRedirect reports a Cognito error and strips it', async () => {
+  const replaceState = redirectTo('?error=access_denied')
+  await expect(handleRedirect()).resolves.toBe('Sign-in failed')
+  expect(replaceState).toHaveBeenCalledWith(null, '', '/')
+})
 
+test('handleRedirect reports nothing after a successful callback', async () => {
+  const replaceState = redirectTo('?code=c')
+  vi.spyOn(UserManager.prototype, 'signinCallback').mockResolvedValue(undefined)
+
+  await expect(handleRedirect()).resolves.toBeUndefined()
+  expect(replaceState).toHaveBeenCalledWith(null, '', '/')
+})
+
+test('requestApi signs out on a 401 without redirecting', async () => {
+  storeUser(9999999999)
+  const listener = vi.fn()
+  onSignedOut(listener)
   vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
-  await expect(requestApi('GET', '/data')).rejects.toThrow('Sign-in failed')
+
+  await expect(requestApi('GET', '/data')).rejects.toThrow('Session expired')
+  expect(listener).toHaveBeenCalled()
+  expect(localStorage.getItem(userKey)).toBeNull()
   expect(signinRedirect).not.toHaveBeenCalled()
 })
 
 test('requestApi throws a generic error when the response has no error field', async () => {
   vi.stubGlobal('fetch', async () => ({ status: 500, ok: false, json: async () => ({}) }))
   await expect(requestApi('GET', '/data')).rejects.toThrow('Request failed (500)')
-})
-
-test('requestApi throws instead of redirecting after a successful callback', async () => {
-  redirectTo('?code=c')
-  vi.spyOn(UserManager.prototype, 'signinCallback').mockResolvedValue(undefined)
-  await handleRedirect()
-
-  vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
-  await expect(requestApi('GET', '/data')).rejects.toThrow('Sign-in failed')
-  expect(signinRedirect).not.toHaveBeenCalled()
-})
-
-test('handleRedirect strips a Cognito error and blocks a second redirect', async () => {
-  const replaceState = redirectTo('?error=access_denied')
-  await handleRedirect()
-  expect(replaceState).toHaveBeenCalledWith(null, '', '/')
-
-  vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
-  await expect(requestApi('GET', '/data')).rejects.toThrow('Sign-in failed')
-  expect(signinRedirect).not.toHaveBeenCalled()
 })
 
 test('requestApi refreshes an expired token before the request', async () => {
@@ -160,11 +158,12 @@ test('requestApi does not refresh a valid token', async () => {
   )
 })
 
-test('requestApi redirects to login when the refresh fails', async () => {
+test('requestApi signs out when the refresh fails', async () => {
   storeUser(1)
   mockCognito(buildJsonResponse({ error: 'invalid_grant' }, 400), new Response(null, { status: 401 }))
   await expect(requestApi('GET', '/data')).rejects.toThrow('Session expired')
-  expect(signinRedirect).toHaveBeenCalled()
+  expect(localStorage.getItem(userKey)).toBeNull()
+  expect(signinRedirect).not.toHaveBeenCalled()
 })
 
 test('logout revokes only the refresh token and redirects to Cognito logout', async () => {
@@ -181,25 +180,11 @@ test('logout revokes only the refresh token and redirects to Cognito logout', as
   expect(assign).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${cognitoUrl}/logout\\?`)))
 })
 
-test('requestApi redirects to login without a stored user and never tries a silent sign-in', async () => {
+test('requestApi never tries a silent sign-in without a stored user', async () => {
   const fetch = mockCognito(buildJsonResponse({}), new Response(null, { status: 401 }))
   const signinSilent = vi.spyOn(UserManager.prototype, 'signinSilent').mockResolvedValue(null)
 
   await expect(requestApi('GET', '/data')).rejects.toThrow('Session expired')
   expect(signinSilent).not.toHaveBeenCalled()
-  expect(signinRedirect).toHaveBeenCalled()
   expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/data$/), expect.anything())
-})
-
-test('requestApi redirects on a later 401 once a request after the callback succeeds', async () => {
-  redirectTo('?code=c')
-  vi.spyOn(UserManager.prototype, 'signinCallback').mockResolvedValue(undefined)
-  await handleRedirect()
-
-  vi.stubGlobal('fetch', async () => ({ status: 200, ok: true, json: async () => ({}) }))
-  await requestApi('GET', '/data')
-
-  vi.stubGlobal('fetch', async () => ({ status: 401, ok: false }))
-  await expect(requestApi('GET', '/data')).rejects.toThrow('Session expired')
-  expect(signinRedirect).toHaveBeenCalled()
 })
