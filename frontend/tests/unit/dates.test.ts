@@ -10,7 +10,10 @@ test('today and tomorrow', () => {
 
 test('formatDueDate', () => {
   expect(formatDueDate('2026-11-08', now)).toBe('Today')
-  expect(formatDueDate('2026-11-15', now)).toBe('Sun Nov 15')
+  expect(formatDueDate('2026-11-10', now)).toBe('Tue')
+  expect(formatDueDate('2026-11-15', now)).toBe('Sun')
+  expect(formatDueDate('2026-11-16', now)).toBe('Mon Nov 16')
+  expect(formatDueDate('2026-11-06', now)).toBe('Fri Nov 6')
 })
 
 test('getRelativeDayLabel', () => {

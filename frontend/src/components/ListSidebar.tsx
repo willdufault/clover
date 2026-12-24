@@ -1,14 +1,13 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faClover, faRightFromBracket, faXmark } from '@fortawesome/free-solid-svg-icons'
-import { SAFE_AREA_CLASS, ICON_BUTTON_CLASS, getSidebarRowClass } from '../styles'
+import { SAFE_AREA_CLASS, ICON_BUTTON_CLASS, getSidebarRowClass, SIDEBAR_ROW_SIZE_CLASS } from '../styles'
 import { isCompleted } from '../labels'
 import { RowKind, type Task, type TaskList } from '../types'
-import { ALL_LIST_ID, SMART_LIST_ICONS, SMART_LIST_NAMES, TODAY_LIST_ID, filterTasksInList } from '../smartLists'
+import { ALL_LIST_ID, SMART_LIST_EMOJIS, SMART_LIST_NAMES, TODAY_LIST_ID, filterTasksInList } from '../smartLists'
 import { logout } from '../api'
 import { TaskCountBadge } from './TaskCountBadge'
-import { IconSlot } from './IconSlot'
+import { Emoji } from './Emoji'
+import { Logo } from './Logo'
 import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { SortableRow } from './SortableRow'
@@ -48,55 +47,55 @@ export default function ListSidebar({
 
   return (
     <>
-      {isDrawerOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-moss/30 lg:hidden" />}
+      {isDrawerOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-scrim lg:hidden" />}
       <div
         inert={inert}
         role={isDrawerOpen ? 'dialog' : undefined}
         aria-modal={isDrawerOpen || undefined}
         aria-label="Lists"
         className={
-          'fixed inset-y-0 left-0 z-40 w-72 max-w-5/6 shrink-0 flex-col border-r border-fieldstone bg-parchment shadow-md lg:static lg:flex lg:z-auto lg:w-64 lg:p-0 lg:shadow-none 2xl:w-72 ' +
+          'fixed inset-y-0 left-0 z-40 w-full shrink-0 flex-col bg-sidebar sm:w-72 sm:border-r sm:border-line lg:static lg:flex lg:z-auto lg:w-60 lg:border-r-0 ' +
           SAFE_AREA_CLASS +
           (isDrawerOpen ? ' flex fade-in' : ' hidden')
         }
       >
-        <div className="flex items-center justify-between overflow-hidden [scrollbar-gutter:stable] px-3 pt-8 pb-4">
-          <div className="flex items-center gap-icon px-3 py-1 font-serif text-2xl font-medium text-moss">
-            <FontAwesomeIcon icon={faClover} className="text-xl text-clover" />
-            Clover
-          </div>
+        <div className="flex min-h-11 items-center justify-between pt-4 pr-4 pb-5 pl-7 lg:min-h-0 lg:pt-7 lg:pb-7">
+          <Logo />
           <button
             ref={closeRef}
             onClick={onClose}
             aria-label="Close lists"
-            className={ICON_BUTTON_CLASS + ' size-9 text-lg text-lichen lg:hidden'}
+            className={ICON_BUTTON_CLASS + ' size-11 lg:hidden'}
           >
-            <FontAwesomeIcon icon={faXmark} />
+            <Emoji symbol="✖️" />
           </button>
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable] px-3 pb-4">
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-clip overflow-y-auto px-4 pb-4 [scrollbar-color:var(--color-edge)_transparent] [scrollbar-width:thin]">
           <div
             ref={setTodayRef}
             onClick={() => onSelectList(TODAY_LIST_ID)}
             className={getSidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID)}
           >
-            <span className="flex items-center gap-icon">
-              <IconSlot icon={SMART_LIST_ICONS[TODAY_LIST_ID]} color="text-clover" />
+            <span className="flex items-center gap-2.5">
+              <Emoji symbol={SMART_LIST_EMOJIS[TODAY_LIST_ID]} size="small" />
               {SMART_LIST_NAMES[TODAY_LIST_ID]}
             </span>
-            <TaskCountBadge count={countOpenTasks(tasks, TODAY_LIST_ID)} />
+            <TaskCountBadge
+              count={countOpenTasks(tasks, TODAY_LIST_ID)}
+              isSelected={selectedListId === TODAY_LIST_ID}
+            />
           </div>
           <div
             onClick={() => onSelectList(ALL_LIST_ID)}
             className={getSidebarRowClass(selectedListId === ALL_LIST_ID, false)}
           >
-            <span className="flex items-center gap-icon">
-              <IconSlot icon={SMART_LIST_ICONS[ALL_LIST_ID]} color="text-clover" />
+            <span className="flex items-center gap-2.5">
+              <Emoji symbol={SMART_LIST_EMOJIS[ALL_LIST_ID]} size="small" />
               {SMART_LIST_NAMES[ALL_LIST_ID]}
             </span>
-            <TaskCountBadge count={countOpenTasks(tasks, ALL_LIST_ID)} />
+            <TaskCountBadge count={countOpenTasks(tasks, ALL_LIST_ID)} isSelected={selectedListId === ALL_LIST_ID} />
           </div>
-          <hr className="mx-3 my-3 border-fieldstone" />
+          <hr className="h-5 shrink-0 border-0" />
           <SortableContext items={lists} strategy={verticalListSortingStrategy}>
             {lists.map((list) => (
               <SortableRow
@@ -112,8 +111,11 @@ export default function ListSidebar({
                   menuTargetIds.includes(list.id),
                 )}
               >
-                <span className="line-clamp-1 min-w-0 break-words">{list.name}</span>
-                <TaskCountBadge count={countOpenTasks(tasks, list.id)} />
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Emoji symbol="🟰" size="small" />
+                  <span className="line-clamp-1 min-w-0 break-words">{list.name}</span>
+                </span>
+                <TaskCountBadge count={countOpenTasks(tasks, list.id)} isSelected={list.id === selectedListId} />
               </SortableRow>
             ))}
           </SortableContext>
@@ -122,16 +124,19 @@ export default function ListSidebar({
             placeholder="Add a list"
             maxLength={limits.list_name_max}
             onAdd={onCreateList}
-            className="mt-2 shrink-0"
+            emojiSize="small"
+            className={SIDEBAR_ROW_SIZE_CLASS + 'focus-within:bg-highlight'}
           />
         </nav>
-        <button
-          onClick={() => void logout()}
-          className="touch-hit mx-4 mb-2 flex w-fit cursor-pointer items-center gap-icon rounded-md px-2 py-2.5 text-base text-rosehip transition hover:bg-rosehip/5 pointer-fine:mb-5 pointer-fine:py-1"
-        >
-          <IconSlot icon={faRightFromBracket} />
-          Log out
-        </button>
+        <div className="mx-7 flex flex-col border-t border-line pt-3 pb-4">
+          <button
+            onClick={() => void logout()}
+            className="touch-hit flex h-11 cursor-pointer items-center gap-2.5 rounded-md text-md text-danger -mx-3 px-3 transition hover:bg-highlight"
+          >
+            <Emoji symbol="🚪" size="small" />
+            Log out
+          </button>
+        </div>
       </div>
     </>
   )

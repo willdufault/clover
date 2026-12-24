@@ -24,17 +24,17 @@ test('dragging a task onto the last sidebar list moves it, and onto Today adds i
   await drag(page, main.getByText('Milk', { exact: true }), nav.getByText('Home'))
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g1')?.listId).toBe('home')
   await expect(main.getByText('Milk', { exact: true })).toHaveCount(0)
-  await expect(getNavRow(page, 'Home')).toHaveText('Home1')
+  await expect(getNavRow(page, 'Home')).toHaveText('🟰Home1')
 
   await waitForDropAnimation(page)
-  await drag(page, main.getByText('Eggs', { exact: true }), nav.getByText('Today', { exact: true }))
+  await drag(page, main.getByText('Eggs', { exact: true }), getNavRow(page, 'Today'))
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.isAddedToToday).toBe(true)
   await expect(main.locator('[data-kind="task"]', { hasText: 'Eggs' }).getByTitle('In Today')).toBeVisible()
 
   await waitForDropAnimation(page)
   const patches: string[] = []
   page.on('request', (request) => request.method() === 'PATCH' && patches.push(request.url()))
-  await drag(page, main.getByText('Eggs', { exact: true }), nav.getByText('Today', { exact: true }))
+  await drag(page, main.getByText('Eggs', { exact: true }), getNavRow(page, 'Today'))
   await waitForDropAnimation(page)
   expect(patches).toEqual([])
 
@@ -235,21 +235,19 @@ const dropOn = async (page: Page, row: Locator, to: Locator, at: number) => {
   await waitForDropAnimation(page)
 }
 
-const getTexts = async (rows: Locator) => (await rows.allInnerTexts()).map((text) => text.trim())
-
 test('a dragged list order survives a reload', async ({ page }) => {
   const errors = captureErrors(page)
   await mockApi(page)
   await page.goto('./')
   const lists = page.locator('nav [data-kind="list"]')
   const getNames = () => lists.allTextContents()
-  await expect.poll(getNames).toEqual(['Groceries2', 'Work3', 'Home'])
+  await expect.poll(getNames).toEqual(['🟰Groceries2', '🟰Work3', '🟰Home'])
 
   await dropOn(page, lists.first(), lists.last(), 0.75)
-  await expect.poll(getNames).toEqual(['Work3', 'Home', 'Groceries2'])
+  await expect.poll(getNames).toEqual(['🟰Work3', '🟰Home', '🟰Groceries2'])
 
   await page.reload()
-  await expect.poll(getNames).toEqual(['Work3', 'Home', 'Groceries2'])
+  await expect.poll(getNames).toEqual(['🟰Work3', '🟰Home', '🟰Groceries2'])
   await expect(page.locator('main').getByRole('heading', { name: 'Work' })).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -266,14 +264,14 @@ test('a dragged step order survives a reload', async ({ page }) => {
     await input.fill(name)
     await input.press('Enter')
   }
-  await expect.poll(() => getTexts(steps)).toEqual(['2% lactose free', 'aaa', 'bbb'])
+  await expect.poll(() => getTitles(steps)).toEqual(['2% lactose free', 'aaa', 'bbb'])
 
   await dropOn(page, steps.last(), steps.first(), 0.25)
-  await expect.poll(() => getTexts(steps)).toEqual(['bbb', '2% lactose free', 'aaa'])
+  await expect.poll(() => getTitles(steps)).toEqual(['bbb', '2% lactose free', 'aaa'])
 
   await page.reload()
   await milk.click()
-  await expect.poll(() => getTexts(steps)).toEqual(['bbb', '2% lactose free', 'aaa'])
+  await expect.poll(() => getTitles(steps)).toEqual(['bbb', '2% lactose free', 'aaa'])
   expect(errors).toEqual([])
 })
 
@@ -367,7 +365,7 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
   await waitForDropAnimation(page)
 
   await selectBoth('Bread', 'Butter')
-  await drag(page, getRow('Bread'), nav.getByText('Today', { exact: true }))
+  await drag(page, getRow('Bread'), getNavRow(page, 'Today'))
   await expect
     .poll(() => ['g3', 'g4'].map((id) => backend.store.tasks.find((task) => task.id === id)?.isAddedToToday))
     .toEqual([true, true])
@@ -384,7 +382,7 @@ test('dragging a selected task moves every selected task', async ({ page }) => {
   await expect(getRow('Bread')).toBeHidden()
   await expect(getRow('Butter')).toBeHidden()
 
-  await glide(page, again, nav.getByText('Today', { exact: true }))
+  await glide(page, again, getNavRow(page, 'Today'))
   await page.mouse.up()
   await waitForDropAnimation(page)
   await expect(getRow('Bread')).toBeVisible()

@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
 import type { Label } from '../labels'
-import { DISABLED_CLASS, PROPERTY_ROW_CLASS, TRAILING_ICON_CLASS } from '../styles'
-import { IconSlot } from './IconSlot'
+import { DISABLED_CLASS, PROPERTY_ROW_CLASS } from '../styles'
+import { Emoji } from './Emoji'
 import { MenuOption } from './MenuOption'
 import { Popover, convertRemToPx } from './Popover'
 
@@ -51,11 +49,8 @@ export function Picker({
         onClick={(event) => setAnchor(getAnchor(event))}
         className={PROPERTY_ROW_CLASS + DISABLED_CLASS}
       >
-        <IconSlot {...valueLabel} />
+        <Emoji symbol={valueLabel.emoji} size="large" />
         {children}
-        <span className={'ml-auto flex shrink-0 items-center justify-center ' + TRAILING_ICON_CLASS}>
-          <FontAwesomeIcon icon={faChevronDown} />
-        </span>
       </button>
       {anchor && (
         <Popover
@@ -72,7 +67,7 @@ export function Picker({
             return (
               <MenuOption
                 key={option}
-                icon={shouldShowIcons ? label : undefined}
+                emoji={shouldShowIcons ? label.emoji : undefined}
                 label={label.text}
                 checked={option === value}
                 onClick={() => {

@@ -3,39 +3,42 @@
 @custom-variant sheet (@media (pointer: coarse) and (width < 40rem));
 @custom-variant hover {
   @media (hover: hover) {
-    body:not(:has([role='menu'])) &:hover {
+    body:not(:has([role='menu'])) &:hover,
+    [role='menu'] &:hover {
       @slot;
     }
   }
 }
 
 @theme {
-  --spacing-icon: 0.5em;
+  --font-sans: 'Instrument Sans', system-ui, sans-serif;
 
-  --font-sans: 'Alegreya Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Alegreya', ui-serif, Georgia, serif;
+  --text-md: 0.9375rem;
+  --text-md--line-height: 1.375rem;
 
-  --color-linen: #f6eee1;
-  --color-parchment: #fcf8f1;
-  --color-fieldstone: #e8dcc8;
-  --color-moss: #3a3528;
-  --color-lichen: #7a7160;
-  --color-clover: #58793a;
-  --color-rosehip: #a8503b;
-  --color-cornflower: #5f7e98;
-  --color-selection: color-mix(in srgb, var(--color-clover) 8%, var(--color-parchment));
+  --color-surface: #fff;
+  --color-sidebar: #f7fbf8;
+  --color-selected: #ddf2e3;
+  --color-selected-ink: #2b5e3c;
+  --color-highlight: #eff8f1;
+  --color-ink: #26332c;
+  --color-muted: #5f6b64;
+  --color-line: #e6ece8;
+  --color-edge: #d5ded8;
+  --color-danger: #c1474e;
+  --color-scrim: rgb(38 51 44 / 0.28);
 }
 
 body {
-  background: var(--color-linen);
-  color: var(--color-moss);
+  background: var(--color-surface);
+  color: var(--color-ink);
   font-variant-numeric: lining-nums;
   -webkit-font-smoothing: antialiased;
 }
 
 input {
   color-scheme: light;
-  accent-color: var(--color-clover);
+  accent-color: var(--color-selected-ink);
 }
 
 input[type='date']::-webkit-calendar-picker-indicator {
@@ -79,7 +82,7 @@ input[type='date']::-webkit-calendar-picker-indicator {
 
 @layer base {
   :where(button, [role='button']):focus-visible {
-    outline: 2px solid var(--color-clover);
+    outline: 2px solid var(--color-selected-ink);
     outline-offset: 2px;
   }
 

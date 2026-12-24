@@ -11,11 +11,13 @@ import {
   sweep,
   touchDrag,
   waitForDropAnimation,
+  getNavRow,
 } from './helpers'
 
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
 
-const getFirstLines = async (rows: Locator) => (await rows.allInnerTexts()).map((text) => text.split('\n')[0])
+const getTitles = async (rows: Locator) =>
+  (await rows.locator('span.break-words').allInnerTexts()).map((title) => title.trim())
 
 test('the lists drawer opens and closes', async ({ page }) => {
   const errors = captureErrors(page)
@@ -32,8 +34,14 @@ test('the lists drawer opens and closes', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Work' })).toBeVisible()
 
   await page.getByLabel('Open lists').tap()
-  await page.mouse.click(360, 300)
+  await page.getByLabel('Close lists').tap()
   await expect(nav).toBeHidden()
+
+  await page.setViewportSize({ width: 700, height: 800 })
+  await page.getByLabel('Open lists').tap()
+  await page.mouse.click(600, 300)
+  await expect(nav).toBeHidden()
+  await page.setViewportSize({ width: 375, height: 667 })
 
   await page.getByLabel('Open lists').focus()
   await page.keyboard.press('Enter')
@@ -92,7 +100,7 @@ test('long-press opens the context menu on screen and a submenu replaces it in p
   await expect(deleteItem).toBeHidden()
 
   await waitForDropAnimation(page)
-  await expect.poll(() => getFirstLines(rows)).toEqual(['Eggs', 'Milk'])
+  await expect.poll(() => getTitles(rows)).toEqual(['Eggs', 'Milk'])
 
   await row.tap()
   await expect(page.locator('aside').getByRole('heading', { name: 'Eggs' })).toBeVisible()
@@ -111,7 +119,7 @@ test('long-press on a sidebar list opens its menu and step x buttons show on tou
 
   await page.getByRole('menuitem', { name: 'Delete' }).tap()
   await expect.poll(() => backend.store.lists.map((list) => list.id)).toEqual(['groceries', 'work'])
-  await page.mouse.click(360, 300)
+  await page.getByLabel('Close lists').tap()
 
   await page.locator('[data-kind="task"]', { hasText: 'Milk' }).tap()
   const deleteStepButton = page.getByRole('button', { name: /^Delete step/ })
@@ -164,7 +172,7 @@ const touchReorder = async (
   await expect(rows).toHaveCount(expected.length)
 
   await touchDrag(page, rows.last(), rows.first())
-  await expect.poll(() => getFirstLines(rows)).toEqual(expected)
+  await expect.poll(() => getTitles(rows)).toEqual(expected)
   expect(errors).toEqual([])
 }
 
@@ -198,7 +206,7 @@ test('a slow touch drag reorders instead of opening the menu', async ({ page }) 
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(2)
 
-  const before = await getFirstLines(rows)
+  const before = await getTitles(rows)
   const from = await getCenter(rows.last())
   const to = await getCenter(rows.first(), 0.25)
 
@@ -222,7 +230,7 @@ test('a slow touch drag reorders instead of opening the menu', async ({ page }) 
     { pointerX: from.x, top: to.y, bottom: from.y },
   )
 
-  await expect.poll(() => getFirstLines(rows)).toEqual(before.toReversed())
+  await expect.poll(() => getTitles(rows)).toEqual(before.toReversed())
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -236,7 +244,7 @@ test('a touch drag from the middle collapses the row and marks the drop target',
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(5)
 
-  const before = await getFirstLines(rows)
+  const before = await getTitles(rows)
   const third = await rows.nth(2).boundingBox()
 
   const touch = await startTouch(page, await getCenter(rows.nth(2)))
@@ -244,11 +252,11 @@ test('a touch drag from the middle collapses the row and marks the drop target',
   await touch.move(await getCenter(rows.first()))
   expect(await rows.nth(2).boundingBox()).toBeNull()
   expect((await rows.nth(3).boundingBox())?.y).toBe(third?.y)
-  await expect(rows.first()).toHaveClass(/before:bg-clover/)
+  await expect(rows.first()).toHaveClass(/before:bg-selected-ink/)
   expect(await rows.first().evaluate((element) => getComputedStyle(element, '::before').height)).toBe('2px')
   await touch.up()
 
-  await expect.poll(() => getFirstLines(rows)).toEqual([before[2], before[0], before[1], before[3], before[4]])
+  await expect.poll(() => getTitles(rows)).toEqual([before[2], before[0], before[1], before[3], before[4]])
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -262,7 +270,7 @@ test('a touch drop back in its gap keeps the order and the hovered half picks th
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(5)
 
-  const before = await getFirstLines(rows)
+  const before = await getTitles(rows)
   const touch = await startTouch(page, await getCenter(rows.nth(2)))
   await page.locator('[data-overlay]').waitFor()
   const hover = async (index: number, at: number, side: 'above' | 'below') => {
@@ -279,7 +287,7 @@ test('a touch drop back in its gap keeps the order and the hovered half picks th
   await hover(3, 0.25, 'above')
   await touch.up()
   await waitForDropAnimation(page)
-  expect(await getFirstLines(rows)).toEqual(before)
+  expect(await getTitles(rows)).toEqual(before)
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -312,7 +320,7 @@ test('holding still keeps the list in place and shows no drop line before the me
   const touch = await startTouch(page, await getCenter(rows.first()))
   await page.locator('[data-overlay]').waitFor()
   expect(await rows.last().boundingBox()).toEqual(below)
-  await expect(page.locator('main [class*="before:bg-clover"]')).toHaveCount(0)
+  await expect(page.locator('main [class*="before:bg-selected-ink"]')).toHaveCount(0)
   await expect(page.getByRole('menu')).toBeVisible()
 
   await touch.up()
@@ -334,7 +342,7 @@ test.describe('touch laptop', () => {
 
     await touchDrag(page, rows.filter({ hasText: 'Update' }), rows.first())
 
-    await expect.poll(() => getFirstLines(rows)).toEqual(['Update docs', 'Review PR', 'Reply to emails'])
+    await expect.poll(() => getTitles(rows)).toEqual(['Update docs', 'Review PR', 'Reply to emails'])
     expect(errors).toEqual([])
   })
 
@@ -347,7 +355,7 @@ test.describe('touch laptop', () => {
 
     await touchDrag(page, milk, nav.getByText('Home'))
     await waitForDropAnimation(page)
-    await touchDrag(page, milk, nav.getByText('Today', { exact: true }))
+    await touchDrag(page, milk, getNavRow(page, 'Today'))
     await waitForDropAnimation(page)
 
     await expect(milk).toBeVisible()

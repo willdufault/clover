@@ -1,17 +1,8 @@
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { getStageLabel } from '../labels'
-import { ICON_SLOT_CLASS } from '../styles'
+import { Emoji } from './Emoji'
 import { ignoreRowEvents } from './ignoreRowEvents'
 
-export function StageButton({
-  stage,
-  onToggle,
-  className = '',
-}: {
-  stage: string
-  onToggle: () => void
-  className?: string
-}) {
+export function StageButton({ stage, onToggle }: { stage: string; onToggle: () => void }) {
   const stageLabel = getStageLabel(stage)
 
   return (
@@ -23,9 +14,9 @@ export function StageButton({
         event.stopPropagation()
         onToggle()
       }}
-      className={`touch-hit h-6 cursor-pointer rounded-full transition active:scale-90 ${ICON_SLOT_CLASS} ${stageLabel.color} ${className}`}
+      className="touch-hit flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition active:scale-90"
     >
-      <FontAwesomeIcon icon={stageLabel.icon} />
+      <Emoji symbol={stageLabel.emoji} size="large" />
     </button>
   )
 }

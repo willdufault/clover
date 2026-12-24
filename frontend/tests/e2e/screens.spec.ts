@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test'
 import { join } from 'node:path'
 import { addDays, getToday } from '../../src/dates'
 import { makeSeedTask } from '../fakeBackend'
-import { captureErrors, longPress, mockApi } from './helpers'
+import { captureErrors, getNavRow, longPress, mockApi } from './helpers'
 
 const screensDirectory = process.env.SCREENS_DIR
 
@@ -139,12 +139,12 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await expect(page.locator('nav')).toBeInViewport({ ratio: 1 })
 
       await takeShot('sidebar')
-      await press(page.locator('nav').getByText('Today'))
+      await press(getNavRow(page, 'Today'))
       await expect(main.getByRole('heading', { name: 'Today' })).toBeVisible()
 
       await takeShot('today-list')
       if (isNarrow) await press(page.getByLabel('Open lists'))
-      await press(page.locator('nav').getByText('All', { exact: true }))
+      await press(getNavRow(page, 'All'))
       await expect(main.getByRole('heading', { name: 'All' })).toBeVisible()
 
       await takeShot('all-list')

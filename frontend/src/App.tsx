@@ -26,9 +26,8 @@ import TaskDetailPane from './components/TaskDetailPane'
 import ListSidebar from './components/ListSidebar'
 import TaskPane from './components/TaskPane'
 import { DropAfterContext } from './components/SortableRow'
-import { ICON_BUTTON_CLASS, SAFE_AREA_CLASS, getRowStateClass } from './styles'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faXmark } from '@fortawesome/free-solid-svg-icons'
+import { ICON_BUTTON_CLASS, SAFE_AREA_CLASS } from './styles'
+import { Emoji } from './components/Emoji'
 import { useOverlays } from './useOverlays'
 
 type DragInfo = { kind: RowKind; clone: React.ReactNode }
@@ -69,9 +68,7 @@ const getSharedValue = <T,>(values: T[]) => (values.every((value) => value === v
 const DragStack = ({ isStacked, children }: { isStacked: boolean; children: React.ReactNode }) => (
   <div className="relative h-full opacity-80">
     {isStacked && (
-      <div
-        className={'absolute inset-0 translate-x-2 translate-y-2 rounded-lg shadow-md ' + getRowStateClass(true, false)}
-      />
+      <div className="absolute inset-0 translate-x-2 translate-y-2 rounded-md border border-edge bg-highlight" />
     )}
     <div className="relative h-full">{children}</div>
   </div>
@@ -354,7 +351,7 @@ export default function App() {
     runReportingErrors(() => patchers[drop.kind](patches))
   }
 
-  if (isLoading) return <p className="p-8 font-sans text-moss/80">Loading…</p>
+  if (isLoading) return <p className="p-8 font-sans text-muted">Loading…</p>
 
   return (
     <DndContext
@@ -372,15 +369,11 @@ export default function App() {
           {error && (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 bg-rosehip/10 px-4 py-2 text-base text-moss"
+              className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-md text-danger"
             >
               <span className="min-w-0 break-words">{error}</span>
-              <button
-                onClick={() => setError(null)}
-                aria-label="Dismiss error"
-                className={ICON_BUTTON_CLASS + ' text-rosehip'}
-              >
-                <FontAwesomeIcon icon={faXmark} />
+              <button onClick={() => setError(null)} aria-label="Dismiss error" className={ICON_BUTTON_CLASS}>
+                <Emoji symbol="✖️" />
               </button>
             </div>
           )}

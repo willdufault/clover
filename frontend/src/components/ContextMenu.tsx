@@ -1,29 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg-icons'
-import { faArrowLeft, faChevronRight, faListUl, faSun } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, getNextMonday, getToday, getTomorrow } from '../dates'
-import {
-  getDueLabel,
-  PRIORITIES,
-  getPriorityLabel,
-  REPEAT_FREQUENCIES,
-  getRepeatLabel,
-  STAGES,
-  getStageLabel,
-} from '../labels'
+import { PRIORITIES, getPriorityLabel, REPEAT_FREQUENCIES, getRepeatLabel, STAGES, getStageLabel } from '../labels'
 import { DISABLED_CLASS, MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
 import { clampToViewport, Popover, convertRemToPx } from './Popover'
-import { IconSlot } from './IconSlot'
-import { MenuOption, type MenuIcon } from './MenuOption'
+import { Emoji } from './Emoji'
+import { MenuOption } from './MenuOption'
 
 export const CONTEXT_MENU_WIDTH = 16
+
+const SUBMENU_WIDTH = 12.5
 
 type MenuItem = {
   key?: string
   label: string
-  icon?: MenuIcon
+  emoji?: string
   action?: () => void
   checked?: boolean
   isDatePicker?: boolean
@@ -54,7 +45,7 @@ function PickDateItem({ onPick }: { onPick: (date: string) => void }) {
 
 function SubmenuRow({
   label,
-  icon,
+  emoji,
   value,
   submenu,
   disabled,
@@ -64,7 +55,7 @@ function SubmenuRow({
   renderItem,
 }: {
   label: string
-  icon?: MenuIcon
+  emoji?: string
   value?: React.ReactNode
   disabled?: boolean
   submenu: MenuItem[]
@@ -84,7 +75,7 @@ function SubmenuRow({
   }, [open])
 
   const openPanel = (row: HTMLElement) => {
-    setShouldOpenLeft(row.getBoundingClientRect().right + convertRemToPx(CONTEXT_MENU_WIDTH) + 18 > window.innerWidth)
+    setShouldOpenLeft(row.getBoundingClientRect().right + convertRemToPx(SUBMENU_WIDTH) + 18 > window.innerWidth)
     onOpenChange(true)
   }
 
@@ -105,10 +96,12 @@ function SubmenuRow({
         onClick={(event) => (open ? onOpenChange(false) : openPanel(event.currentTarget))}
         className={MENU_ITEM_CLASS + DISABLED_CLASS}
       >
-        {icon && <IconSlot icon={icon.icon} color={icon.color} />}
+        {emoji && <Emoji symbol={emoji} />}
         <span className="flex-1 whitespace-nowrap">{label}</span>
         {value}
-        <FontAwesomeIcon icon={faChevronRight} className="text-xs text-lichen" />
+        <span aria-hidden className="text-muted">
+          ›
+        </span>
       </button>
       {open && (
         <div
@@ -118,7 +111,7 @@ function SubmenuRow({
         >
           <div
             role="menu"
-            style={{ width: convertRemToPx(CONTEXT_MENU_WIDTH) }}
+            style={{ width: convertRemToPx(SUBMENU_WIDTH) }}
             className={'max-h-96 overflow-y-auto ' + MENU_CLASS}
           >
             {submenu.map(renderItem)}
@@ -134,7 +127,7 @@ const buildMoveItems = (lists: TaskList[], onUpdate: (patch: TaskPatch) => void)
     ? [
         {
           label: 'Move to list',
-          icon: { icon: faListUl, color: 'text-lichen' },
+          emoji: '🟰',
           submenu: lists.map((list) => ({
             key: list.id,
             label: list.name,
@@ -183,10 +176,10 @@ export type OpenContextMenu = (kind: RowKind, id: string) => (event: MenuAnchor)
 
 const buildStageItem = (current: string | undefined, onSet: (stage: string) => void): MenuItem => ({
   label: 'Set stage',
-  icon: getStageLabel(current ?? 'open'),
+  emoji: getStageLabel(current ?? 'open').emoji,
   submenu: STAGES.map((stage) => ({
     label: getStageLabel(stage).text,
-    icon: getStageLabel(stage),
+    emoji: getStageLabel(stage).emoji,
     checked: stage === current,
     action: () => onSet(stage),
   })),
@@ -237,23 +230,23 @@ export default function ContextMenu({
     menu.isAllInToday
       ? {
           label: 'Remove from Today',
-          icon: { icon: faSun, color: 'text-clover' },
+          emoji: '☀️',
           action: () => onUpdateTasks({ isAddedToToday: false }),
         }
       : {
           label: 'Add to Today',
-          icon: { icon: faSunRegular, color: 'text-lichen' },
+          emoji: '☀️',
           action: () => onUpdateTasks({ isAddedToToday: true }),
         },
     {
       label: 'Set due date',
-      icon: getDueLabel(menu.due ?? null),
-      value: menu.due && <span className="truncate text-sm text-moss/80">{formatDueDate(menu.due)}</span>,
+      emoji: '🗓️',
+      value: menu.due && <span className="truncate text-[0.8125rem] text-muted">{formatDueDate(menu.due)}</span>,
       submenu: buildDueItems(menu, onUpdateTasks),
     },
     {
       label: 'Set repeat',
-      icon: getRepeatLabel(menu.repeat ?? null),
+      emoji: getRepeatLabel(menu.repeat ?? null).emoji,
       disabled: !menu.hasAllDue,
       submenu: REPEAT_FREQUENCIES.map((repeat) => ({
         label: getRepeatLabel(repeat).text,
@@ -263,10 +256,10 @@ export default function ContextMenu({
     },
     {
       label: 'Set priority',
-      icon: getPriorityLabel(menu.priority ?? 'medium'),
+      emoji: getPriorityLabel(menu.priority ?? 'medium').emoji,
       submenu: PRIORITIES.map((priority) => ({
         label: getPriorityLabel(priority).text,
-        icon: getPriorityLabel(priority),
+        emoji: getPriorityLabel(priority).emoji,
         checked: priority === menu.priority,
         action: () => onUpdateTasks({ priority }),
       })),
@@ -296,7 +289,7 @@ export default function ContextMenu({
         <SubmenuRow
           key={item.label}
           label={item.label}
-          icon={item.icon}
+          emoji={item.emoji}
           value={item.value}
           submenu={submenu}
           disabled={item.disabled}
@@ -312,7 +305,7 @@ export default function ContextMenu({
     return (
       <MenuOption
         key={item.key ?? item.label}
-        icon={item.icon}
+        emoji={item.emoji}
         label={item.label}
         checked={item.checked}
         onClick={() => {
@@ -336,22 +329,20 @@ export default function ContextMenu({
       <div ref={contentRef}>
         {sheet ? (
           <div key={sheet.label} className="fade-in">
-            <div className="sticky -top-1 z-10 mx-2 mb-1 flex items-center border-b border-fieldstone bg-parchment py-1 sheet:top-0">
-              <button aria-label="Back" onClick={goBack} className={ICON_BUTTON_CLASS + ' -ml-1 text-lichen'}>
-                <FontAwesomeIcon icon={faArrowLeft} />
+            <div className="sticky -top-1 z-10 -mt-1 flex items-center gap-1 bg-surface pt-1 sheet:-top-4 sheet:-mt-4 sheet:pt-4">
+              <button aria-label="Back" onClick={goBack} className={ICON_BUTTON_CLASS + ' size-11'}>
+                <Emoji symbol="⬅️" />
               </button>
-              <p className="ml-[calc(var(--spacing-icon)-0.25rem)] font-serif text-lg font-medium text-moss">
-                {sheet.label}
-              </p>
+              <p className="text-[1.0625rem] leading-6 font-semibold">{sheet.label}</p>
             </div>
             {sheet.submenu.map(renderItem)}
           </div>
         ) : (
           <div className={mainClass}>
             {kindItems.map(renderItem)}
-            {kindItems.length > 0 && <hr className="mx-2 my-1 border-fieldstone" />}
+            {kindItems.length > 0 && <hr className="mx-3 my-1 border-line" />}
             <MenuOption
-              icon={{ icon: faTrashCan }}
+              emoji="🗑️"
               label="Delete"
               isDanger
               onClick={() => {

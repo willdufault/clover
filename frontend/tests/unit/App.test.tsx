@@ -44,11 +44,13 @@ const getNav = () => screen.getByRole('navigation')
 const getMain = () => screen.getByRole('main')
 const getAside = () => screen.getByRole('complementary')
 
-const getRowName = (rowElement: HTMLElement) => {
-  const clone = rowElement.cloneNode(true) as HTMLElement
-  clone.querySelectorAll('button, p').forEach((node) => node.remove())
+const getTextWithout = (element: HTMLElement, selector: string) => {
+  const clone = element.cloneNode(true) as HTMLElement
+  clone.querySelectorAll(selector).forEach((node) => node.remove())
   return clone.textContent ?? ''
 }
+
+const getRowName = (rowElement: HTMLElement) => getTextWithout(rowElement, 'button, p, [aria-hidden]')
 
 const getRowsIn = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[data-kind]')]
 const getNamesIn = (root: HTMLElement) => getRowsIn(root).map(getRowName)
@@ -58,7 +60,7 @@ const getStepNames = () => getNamesIn(getAside())
 const getListNames = () =>
   within(getNav())
     .getAllByRole('button')
-    .map((button) => (button.textContent ?? '').replace(/\d+$/, ''))
+    .map((button) => getTextWithout(button, '[aria-hidden]').replace(/\d+$/, ''))
 
 const getRow = (name: string, root: HTMLElement = getMain()) => {
   const match = getRowsIn(root).find((rowElement) => getRowName(rowElement) === name)
@@ -777,7 +779,7 @@ test('task properties follow one order in the menu, panel and row', async () => 
   expect(
     within(screen.getByRole('menu'))
       .getAllByRole('menuitem')
-      .map((item) => item.ariaLabel ?? item.textContent),
+      .map((item) => item.ariaLabel ?? getTextWithout(item, '[aria-hidden]')),
   ).toEqual(['Set stage', 'Add to Today', 'Set due date', 'Set repeat', 'Set priority', 'Move to list', 'Delete'])
 
   await user.keyboard('{Escape}')
@@ -799,12 +801,11 @@ test('task properties follow one order in the menu, panel and row', async () => 
   await pick(user, panel.getByRole('button', { name: /^Priority: / }), 'High')
   fireEvent.blur(getDueInput(), { target: { value: '2026-12-01' } })
   await flush()
-  expect([...getRow('Milk').querySelectorAll('p > span')].map((span) => span.textContent)).toEqual([
-    'Today',
-    'Tue Dec 1',
-    'High',
-    '0/1',
-  ])
+  expect(
+    [...getRow('Milk').querySelectorAll('p > span:not([aria-hidden])')].map(
+      (span) => span.getAttribute('title') ?? span.textContent,
+    ),
+  ).toEqual(['0/1', 'In Today', 'High priority', 'Due'])
 })
 
 const getRepeatIcon = (name: string) => within(getRow(name)).queryByTitle(/^Repeats /)
@@ -815,7 +816,7 @@ test('the repeat picker is disabled without a due date and sets the repeat', asy
   const user = await setup()
   await user.click(getRow('Milk'))
   expect(getRepeatButton()).toBeDisabled()
-  expect(getRepeatButton()).toHaveTextContent('Does not repeat')
+  expect(getRepeatButton()).toHaveTextContent('Repeat')
 
   fireEvent.blur(getDueInput(), { target: { value: '2030-01-07' } })
   await flush()
@@ -823,10 +824,10 @@ test('the repeat picker is disabled without a due date and sets the repeat', asy
 
   await pick(user, getRepeatButton(), 'Weekly')
   expect(findTask('g1')?.repeat).toBe('weekly')
-  expect(getRepeatButton()).toHaveTextContent('Repeats weekly')
+  expect(getRepeatButton()).toHaveTextContent('Weekly')
   expect(getRepeatIcon('Milk')).toBeInTheDocument()
   expect(getRepeatIcon('Eggs')).toBeNull()
-  expect(within(getRow('Milk')).getByTitle('Repeats weekly').parentElement).toHaveTextContent(/^Mon Jan 7$/)
+  expect(within(getRow('Milk')).getByTitle('Repeats weekly').parentElement).toHaveTextContent(/^🔁Mon Jan 7$/)
   expect(within(getRow('Milk')).getByTitle('Due')).toBeInTheDocument()
   expect(within(getAside()).getByTitle('Due')).toBeInTheDocument()
 })
@@ -842,7 +843,7 @@ test('checking off a recurring task moves the due date and reopens it and its st
   const user = await setup()
   await toggleDone(user, 'Milk')
   expect(findTask('g1')).toMatchObject({ due: '2026-11-30', stage: 'open', repeat: 'weekly' })
-  expect(within(getRow('Milk')).getByText('Mon Nov 30')).toBeInTheDocument()
+  expect(within(getRow('Milk')).getByText('Mon')).toBeInTheDocument()
   expect(getToggleButton('Milk')).toHaveAttribute('title', 'Open')
   expect(within(getRow('Milk')).getByText('0/1')).toBeInTheDocument()
   expect(getStepStage('2% lactose free')).toBe('open')

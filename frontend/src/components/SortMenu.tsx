@@ -1,13 +1,12 @@
 import { useRef, useState } from 'react'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowDownWideShort, faXmark } from '@fortawesome/free-solid-svg-icons'
 import type { SortField } from '../sort'
 import { ICON_BUTTON_CLASS } from '../styles'
+import { Emoji } from './Emoji'
 import { MenuOption } from './MenuOption'
 import { getAnchor, type PickerAnchor } from './Picker'
 import { Popover, convertRemToPx } from './Popover'
 
-const SORT_MENU_WIDTH = 14
+const SORT_MENU_WIDTH = 12.5
 
 const OPTIONS: [SortField, string][] = [
   ['stage', 'Stage'],
@@ -22,20 +21,17 @@ export function SortMenu({ sort, onSort }: { sort: SortField | null; onSort: (cr
   const label = OPTIONS.find(([key]) => key === sort)?.[1]
 
   return (
-    <div className="-mr-2 flex items-center">
+    <div className="flex items-center">
       <button
         ref={sortButtonRef}
         aria-label={label ? `Sort: ${label}` : 'Sort'}
         aria-haspopup="menu"
         aria-expanded={!!anchor}
         onClick={(event) => setAnchor(getAnchor(event))}
-        className={ICON_BUTTON_CLASS + ' h-9 w-auto gap-icon px-2.5 text-sm text-moss/80 aria-expanded:bg-moss/5'}
+        className={ICON_BUTTON_CLASS + ' h-11 w-auto min-w-11 gap-2 px-3 text-sm aria-expanded:bg-highlight'}
       >
-        <FontAwesomeIcon
-          icon={faArrowDownWideShort}
-          className={'text-base ' + (label ? 'text-clover' : 'text-lichen')}
-        />
-        {label ? <span>{label}</span> : <span className="hidden sm:inline">Sort</span>}
+        <Emoji symbol="↕️" />
+        {label}
       </button>
       {label && (
         <button
@@ -44,9 +40,9 @@ export function SortMenu({ sort, onSort }: { sort: SortField | null; onSort: (cr
             onSort(null)
             sortButtonRef.current?.focus()
           }}
-          className={ICON_BUTTON_CLASS + ' text-sm text-moss/80'}
+          className={ICON_BUTTON_CLASS + ' size-11'}
         >
-          <FontAwesomeIcon icon={faXmark} />
+          <Emoji symbol="✖️" />
         </button>
       )}
       {anchor && (
@@ -62,6 +58,7 @@ export function SortMenu({ sort, onSort }: { sort: SortField | null; onSort: (cr
             <MenuOption
               key={criteria}
               label={optionLabel}
+              isMarked={criteria === sort}
               onClick={() => {
                 onSort(criteria)
                 close()

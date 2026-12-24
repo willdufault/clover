@@ -1,8 +1,5 @@
 import { useState } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faSun as faSunRegular, faTrashCan } from '@fortawesome/free-regular-svg-icons'
-import { faListUl, faSun, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { formatDueDate, isOverdue } from '../dates'
 import {
   getDueLabel,
@@ -11,7 +8,6 @@ import {
   getPriorityLabel,
   REPEAT_FREQUENCIES,
   getRepeatLabel,
-  describeRepeat,
   STAGES,
   getStageLabel,
   type Label,
@@ -19,13 +15,12 @@ import {
 import {
   getDoneTextClass,
   PROPERTY_ROW_CLASS,
-  ICON_SLOT_CLASS,
   RENAME_CLASS,
   SAFE_AREA_CLASS,
   STATIC_ROW_CLASS,
   ICON_BUTTON_CLASS,
+  REMOVE_BUTTON_CLASS,
   TITLE_RENAME_CLASS,
-  TRAILING_ICON_CLASS,
   getRowStateClass,
 } from '../styles'
 import { RowKind, type Step, type Task, type TaskList, type TaskPatch } from '../types'
@@ -38,28 +33,26 @@ import { SortableRow } from './SortableRow'
 import { StageButton } from './StageButton'
 import { ignoreRowEvents } from './ignoreRowEvents'
 import { useModalFocus } from '../useModalFocus'
-import { IconSlot } from './IconSlot'
-
-const REMOVE_BUTTON_CLASS = ICON_BUTTON_CLASS + ' relative ' + TRAILING_ICON_CLASS
+import { Emoji } from './Emoji'
 
 const describeDue = (due: string | null) => {
-  if (!due) return { text: 'No due date', color: 'text-moss/80' }
-  if (isOverdue(due)) return { text: `${formatDueDate(due)}, overdue`, color: 'text-rosehip' }
-  return { text: formatDueDate(due), color: 'text-moss' }
+  if (!due) return { text: 'Due date', color: 'text-muted' }
+  return { text: formatDueDate(due), color: isOverdue(due) ? 'text-danger' : 'text-ink' }
 }
 
 function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatch) => void }) {
   const [draft, setDraft] = useState<string | null>(null)
 
   const due = draft ?? task.due
-  const dueLabel = getDueLabel(due)
   const dueDisplay = describeDue(due)
 
   return (
-    <div className={PROPERTY_ROW_CLASS + ' relative has-focus-visible:outline-2 has-focus-visible:outline-clover'}>
-      <span title={due ? dueLabel.text : undefined} className={ICON_SLOT_CLASS + ' ' + dueLabel.color}>
-        <FontAwesomeIcon icon={dueLabel.icon} />
-      </span>
+    <div
+      className={
+        PROPERTY_ROW_CLASS + ' group relative has-focus-visible:outline-2 has-focus-visible:outline-selected-ink'
+      }
+    >
+      <Emoji symbol="🗓️" size="large" label={due ? getDueLabel(due) : undefined} />
       <span className={'flex-1 ' + dueDisplay.color}>{dueDisplay.text}</span>
       <input
         type="date"
@@ -80,7 +73,7 @@ function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPa
       />
       {task.due && (
         <button onClick={() => onUpdate({ due: null })} aria-label="Clear due date" className={REMOVE_BUTTON_CLASS}>
-          <FontAwesomeIcon icon={faXmark} />
+          <Emoji symbol="✖️" size="small" />
         </button>
       )}
     </div>
@@ -91,21 +84,21 @@ function TodayField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatc
   if (!task.isAddedToToday)
     return (
       <button onClick={() => onUpdate({ isAddedToToday: true })} className={PROPERTY_ROW_CLASS}>
-        <IconSlot icon={faSunRegular} color="text-lichen" />
-        Add to Today
+        <Emoji symbol="☀️" size="large" />
+        <span className="text-muted">Add to Today</span>
       </button>
     )
 
   return (
-    <div className={STATIC_ROW_CLASS}>
-      <IconSlot icon={faSun} color="text-clover" />
+    <div className={STATIC_ROW_CLASS + ' group'}>
+      <Emoji symbol="☀️" size="large" />
       <span className="flex-1">Added to Today</span>
       <button
         onClick={() => onUpdate({ isAddedToToday: false })}
         aria-label="Remove from Today"
         className={REMOVE_BUTTON_CLASS}
       >
-        <FontAwesomeIcon icon={faXmark} />
+        <Emoji symbol="✖️" size="small" />
       </button>
     </div>
   )
@@ -145,8 +138,7 @@ export default function TaskDetailPane({
   const closeRef = useModalFocus<HTMLButtonElement>(isModal)
 
   const getListLabel = (id: string): Label => ({
-    icon: faListUl,
-    color: 'text-lichen',
+    emoji: '🟰',
     text: lists.find((list) => list.id === id)?.name ?? 'No list',
   })
 
@@ -160,10 +152,10 @@ export default function TaskDetailPane({
       onContextMenu={onContextMenu(RowKind.Step, step.id)}
       isSelected={selectedStepIds.includes(step.id)}
       className={
-        'group flex select-none items-start gap-icon rounded-lg px-2 py-2 text-base ' +
+        'group flex min-h-11 select-none items-center gap-3 rounded-md px-2 py-2 text-md ' +
         (selectedStepIds.includes(step.id) || menuTargetIds.includes(step.id)
           ? getRowStateClass(true, false)
-          : 'hover:bg-moss/5')
+          : 'hover:bg-highlight')
       }
     >
       <StageButton stage={step.stage} onToggle={() => onToggleStep(step)} />
@@ -173,59 +165,64 @@ export default function TaskDetailPane({
         maxLength={limits.title_max}
         onCommit={(title) => onRenameStep(step.id, title)}
         className={'min-w-0 flex-1 break-words ' + getDoneTextClass(isCompleted(step.stage))}
-        inputClassName={RENAME_CLASS + ' min-w-0 flex-1 px-1 text-base'}
+        inputClassName={RENAME_CLASS + ' min-w-0 flex-1 px-1 text-md'}
       />
       <button
         {...ignoreRowEvents}
         onClick={() => onDeleteStep(step.id)}
         aria-label={`Delete step: ${step.title}`}
-        className={`${ICON_BUTTON_CLASS} ${TRAILING_ICON_CLASS} hover:text-rosehip! pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100`}
+        className={REMOVE_BUTTON_CLASS}
       >
-        <FontAwesomeIcon icon={faTrashCan} />
+        <Emoji symbol="🗑️" size="small" />
       </button>
     </SortableRow>
   )
 
   return (
     <>
-      <div onClick={onClose} className="fixed inset-0 z-30 hidden bg-moss/20 sm:block xl:hidden" />
+      <div onClick={onClose} className="fixed inset-0 z-30 hidden bg-scrim sm:block xl:hidden" />
       <aside
         role={isModal ? 'dialog' : undefined}
         aria-modal={isModal || undefined}
         aria-label={task.title}
         className={
-          'fade-in fixed inset-0 z-30 flex shrink-0 flex-col bg-parchment sm:left-auto sm:w-100 sm:border-l sm:border-fieldstone sm:shadow-md xl:static xl:z-auto xl:shadow-none ' +
+          'fade-in fixed inset-0 z-30 flex shrink-0 flex-col bg-surface sm:left-auto sm:w-100 sm:border-l sm:border-line xl:static xl:z-auto xl:w-90 ' +
           SAFE_AREA_CLASS
         }
       >
-        <div className="flex select-none items-start gap-3 px-4 pt-5 pb-3 sm:px-6 lg:pt-9">
-          <div className="min-w-0 flex-1">
+        <div className="flex select-none items-start justify-between gap-3 px-6 pt-5 pb-5 xl:px-7 xl:pt-9">
+          <div className="min-w-0 flex-1 pt-[0.4375rem]">
             <EditableText
               key={task.id}
               tag="h2"
               text={task.title}
               maxLength={limits.title_max}
               onCommit={(title) => onUpdateTask({ title })}
-              className="-mx-1.5 w-fit max-w-full rounded-md px-1.5 font-serif text-2xl font-medium break-words text-moss transition hover:bg-moss/5"
-              inputClassName={TITLE_RENAME_CLASS + ' text-2xl'}
+              className="-mx-1.5 w-fit max-w-full rounded-md px-1.5 text-[1.375rem] leading-[1.875rem] font-semibold tracking-[-0.02em] break-words transition hover:bg-highlight"
+              inputClassName={TITLE_RENAME_CLASS + ' text-[1.375rem]'}
             />
           </div>
           <button
             ref={closeRef}
             onClick={onClose}
             aria-label="Close panel"
-            className={ICON_BUTTON_CLASS + ' -mr-1.5 size-8 text-lg text-lichen'}
+            className={ICON_BUTTON_CLASS + ' -mr-3 size-11'}
           >
-            <FontAwesomeIcon icon={faXmark} />
+            <Emoji symbol="✖️" />
           </button>
         </div>
 
-        <div className="min-w-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable] px-2 pb-16 sm:px-4">
+        <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 pb-5 [scrollbar-color:var(--color-edge)_transparent] [scrollbar-width:thin] xl:px-5">
           <SortableContext items={task.steps} strategy={verticalListSortingStrategy}>
             <ul className="flex w-full flex-col gap-0.5">{task.steps.map(renderStepRow)}</ul>
           </SortableContext>
-          <AddInput placeholder="Add a step" maxLength={limits.title_max} onAdd={onAddStep} />
-          <hr className="mx-2 my-3 border-fieldstone" />
+          <AddInput
+            placeholder="Add a step"
+            maxLength={limits.title_max}
+            onAdd={onAddStep}
+            className="h-11 gap-3 px-2 text-md focus-within:bg-highlight"
+          />
+          <hr className="mx-2 mt-5 mb-4 border-line" />
           <Picker
             name="Stage"
             value={task.stage}
@@ -246,7 +243,7 @@ export default function TaskDetailPane({
             disabled={!task.due}
             onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
           >
-            {describeRepeat(task.repeat)}
+            {task.repeat ? getRepeatLabel(task.repeat).text : <span className="text-muted">Repeat</span>}
           </Picker>
           <Picker
             name="Priority"
@@ -255,7 +252,7 @@ export default function TaskDetailPane({
             getLabel={getPriorityLabel}
             onChange={(priority) => onUpdateTask({ priority })}
           >
-            {getPriorityLabel(task.priority).text} priority
+            {getPriorityLabel(task.priority).text}
           </Picker>
           {lists.length > 0 && (
             <Picker
@@ -270,11 +267,14 @@ export default function TaskDetailPane({
               <span className="min-w-0 truncate">{getListLabel(task.listId ?? '').text}</span>
             </Picker>
           )}
+        </div>
+
+        <div className="mx-6 flex flex-col border-t border-line pt-3 pb-4 xl:mx-7">
           <button
             onClick={onDeleteTask}
-            className="mt-6 flex h-11 cursor-pointer items-center gap-icon rounded-lg px-2 text-base text-rosehip transition hover:bg-rosehip/5 pointer-fine:h-10"
+            className="flex h-11 cursor-pointer items-center gap-3 rounded-md text-md text-danger -mx-2 px-2 transition hover:bg-highlight"
           >
-            <IconSlot icon={faTrashCan} />
+            <Emoji symbol="🗑️" size="large" />
             Delete task
           </button>
         </div>
