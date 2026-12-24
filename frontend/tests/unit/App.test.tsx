@@ -270,6 +270,10 @@ test('the due date row picks a date and choosing the current one clears it', asy
   expect(findTask('g1')?.due).toBe('2030-01-15')
   expect(screen.queryByRole('menu')).toBeNull()
 
+  await user.click(getDueButton())
+  expect(screen.getByLabelText('Pick a date')).toHaveValue('2030-01-15')
+  await user.keyboard('{Escape}')
+
   await pick(user, getDueButton(), 'Tue Jan 15', 'menuitemcheckbox')
   expect(findTask('g1')?.due).toBeNull()
   expect(getDueButton()).toHaveAccessibleName('Due date')

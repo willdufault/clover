@@ -20,7 +20,7 @@ export type MenuItem = {
   submenu?: MenuItem[]
 }
 
-function PickDateItem({ onPick }: { onPick: (date: string) => void }) {
+function PickDateItem({ value, onPick }: { value?: string; onPick: (date: string) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
 
   return (
@@ -31,6 +31,7 @@ function PickDateItem({ onPick }: { onPick: (date: string) => void }) {
       <input
         ref={inputRef}
         type="date"
+        defaultValue={value}
         tabIndex={-1}
         aria-label="Pick a date"
         onChange={(event) => event.target.value && onPick(event.target.value)}
@@ -166,6 +167,7 @@ export function Menu({
       return (
         <PickDateItem
           key={item.label}
+          value={item.value}
           onPick={(date) => {
             onPickDate(date)
             onClose()

@@ -19,5 +19,8 @@ export const buildDueItems = (due: string | null | undefined, onUpdate: (patch: 
     action: () => onUpdate({ due: date === due ? null : date }),
   }))
 
-  return [...dateItems, { label: 'Pick a date…', onPickDate: (date) => onUpdate({ due: date }) }]
+  return [
+    ...dateItems,
+    { label: 'Pick a date…', value: due ?? undefined, onPickDate: (date) => onUpdate({ due: date }) },
+  ]
 }
