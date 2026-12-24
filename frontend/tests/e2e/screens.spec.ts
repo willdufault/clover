@@ -1,10 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { join } from 'node:path'
 import { addDays, getToday } from '../../src/dates'
 import { makeSeedTask } from '../fakeBackend'
 import { captureErrors, getNavRow, longPress, mockApi } from './helpers'
-
-const screensDirectory = process.env.SCREENS_DIR
 
 const VIEWPORTS: [number, number, boolean][] = [
   [320, 568, true],
@@ -71,7 +68,6 @@ const createGardenSeed = () => ({
 
 for (const [width, height, isTouch] of VIEWPORTS)
   test.describe(`${width}px screens`, () => {
-    test.skip(!screensDirectory, 'Set SCREENS_DIR to capture screenshots')
     test.use({
       viewport: { width, height },
       hasTouch: isTouch,
@@ -80,14 +76,14 @@ for (const [width, height, isTouch] of VIEWPORTS)
       reducedMotion: 'reduce',
     })
 
-    test('capture', async ({ page }) => {
+    test('capture', async ({ page }, testInfo) => {
       const errors = captureErrors(page)
       await mockApi(page, createGardenSeed())
       await page.goto('./')
       await page.evaluate(() => document.fonts.ready)
       const takeShot = async (name: string, shouldKeepMouse = false) => {
         if (!shouldKeepMouse && !isTouch) await page.mouse.move(width - 1, height - 1)
-        await page.screenshot({ path: join(screensDirectory ?? '', `${width}-${name}.png`) })
+        await page.screenshot({ path: testInfo.outputPath(`${width}-${name}.png`) })
       }
 
       const press = (target: Locator) => (isTouch ? target.tap() : target.click())
