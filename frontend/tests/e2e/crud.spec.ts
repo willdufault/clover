@@ -97,7 +97,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
 
   await nav.getByText('📚 Books').click()
   await task.click()
-  await pick(page, aside.getByRole('button', { name: /^Due date: / }), 'Wed Jan 2', 'menuitemcheckbox')
+  await pick(page, aside.getByRole('button', { name: /^Due date: / }), 'Wed Jan 2 2030', 'menuitemcheckbox')
   await expect(task).not.toContainText('Wed Jan 2')
   await expect.poll(() => backend.store.tasks.find((storedTask) => storedTask.title === 'Dune Messiah')?.due).toBeNull()
 
@@ -286,7 +286,7 @@ test('a failed due date save keeps the saved date', async ({ page }) => {
   await dueButton.click()
   await page.getByLabel('Pick a date').fill('2031-05-06')
   await expect(page.getByRole('alert')).toHaveText(/Boom/)
-  await expect(dueButton).toHaveAccessibleName('Due date: Wed Jan 2')
+  await expect(dueButton).toHaveAccessibleName('Due date: Wed Jan 2 2030')
 
   await page.screenshot({ path: 'test-results/due-failed-save.png' })
   expect(backend.store.tasks.find((task) => task.id === 'g1')?.due).toBe('2030-01-02')

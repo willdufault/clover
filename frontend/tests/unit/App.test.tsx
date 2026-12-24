@@ -274,7 +274,7 @@ test('the due date row picks a date and choosing the current one clears it', asy
   expect(screen.getByLabelText('Pick a date')).toHaveValue('2030-01-15')
   await user.keyboard('{Escape}')
 
-  await pick(user, getDueButton(), 'Tue Jan 15', 'menuitemcheckbox')
+  await pick(user, getDueButton(), 'Tue Jan 15 2030', 'menuitemcheckbox')
   expect(findTask('g1')?.due).toBeNull()
   expect(getDueButton()).toHaveAccessibleName('Due date')
 })
@@ -805,7 +805,7 @@ test('the due submenu picks a date and clears it for every selected task', async
   expect(screen.queryByRole('menu')).toBeNull()
 
   await rightClick(user, getRow('Milk'))
-  await clickSubmenuItem(user, 'Set due date', 'Tue Jan 15')
+  await clickSubmenuItem(user, 'Set due date', 'Tue Jan 15 2030')
   expect([findTask('g1')?.due, findTask('g2')?.due]).toEqual([null, null])
 })
 
@@ -955,7 +955,7 @@ test('the due submenu checks the current preset or custom date', async () => {
   await flush()
   await rightClick(user, getRow('Milk'))
   await user.hover(screen.getByText('Set due date'))
-  expect(screen.getByRole('menuitemcheckbox', { name: 'Tue Jan 15' })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Tue Jan 15 2030' })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('the detail pane moves the task to another list', async () => {
