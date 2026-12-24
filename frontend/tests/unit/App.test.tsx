@@ -627,16 +627,32 @@ test('Move to list offers the other lists and moves every selected task', async 
   await user.hover(screen.getByText('Move to list'))
   const submenu = screen.getAllByRole('menu')[1]
   if (!submenu) throw new Error('No submenu')
-  expect(within(submenu).getAllByRole('menuitemradio')).toHaveLength(3)
-  expect(within(submenu).getByRole('menuitemradio', { name: 'Groceries' })).toBeChecked()
-  await user.click(within(submenu).getByRole('menuitemradio', { name: 'Groceries' }))
-  expect(findTask('g1')?.listId).toBe('groceries')
+  expect(within(submenu).getAllByRole('menuitemcheckbox')).toHaveLength(3)
+  expect(within(submenu).getByRole('menuitemcheckbox', { name: 'Groceries' })).toBeChecked()
+  await user.keyboard('{Escape}{Escape}')
 
   await selectMilkAndEggs(user)
   await rightClick(user, getRow('Eggs'))
   await clickSubmenuItem(user, 'Move to list', 'Home')
   expect(getTaskNames()).toEqual([])
   expect(backend.store.tasks.filter((task) => task.listId === 'home').map((task) => task.id)).toEqual(['g1', 'g2'])
+})
+
+test('choosing the current list in the menu removes every selected task from it', async () => {
+  const user = await setup()
+  await selectMilkAndEggs(user)
+  await rightClick(user, getRow('Eggs'))
+  await clickSubmenuItem(user, 'Move to list', 'Groceries')
+  expect([findTask('g1')?.listId, findTask('g2')?.listId]).toEqual([null, null])
+  expect(getTaskNames()).toEqual([])
+})
+
+test('Move to list shows when the only list is the current one', async () => {
+  backend.store.lists.splice(1)
+  const user = await setup()
+  await rightClick(user, getRow('Milk'))
+  await user.hover(screen.getByText('Move to list'))
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Groceries' })).toBeChecked()
 })
 
 test('on phones a submenu replaces the sheet and Back returns to the main list', async () => {
@@ -673,7 +689,7 @@ test('on phones choosing a submenu item runs it and closes the menu', async () =
   const user = await setup()
   await rightClick(user, getRow('Milk'))
   await user.click(screen.getByText('Move to list'))
-  await user.click(screen.getByRole('menuitemradio', { name: 'Home' }))
+  await user.click(screen.getByRole('menuitemcheckbox', { name: 'Home' }))
   await flush()
   expect(screen.queryByRole('menu')).toBeNull()
   expect(findTask('g1')?.listId).toBe('home')
@@ -964,11 +980,20 @@ test('the detail pane moves the task to another list', async () => {
   await user.click(within(getAside()).getByRole('button', { name: /^List: / }))
   expect(screen.getByText('Move to list')).toBeInTheDocument()
 
-  await user.click(screen.getByRole('menuitemradio', { name: /Work/ }))
+  await user.click(screen.getByRole('menuitemcheckbox', { name: /Work/ }))
   await flush()
   expect(backend.store.tasks.find((task) => task.title === 'Milk')?.listId).toBe(
     backend.store.lists.find((list) => list.name === 'Work')?.id,
   )
+})
+
+test('choosing the current list in the panel removes the task from it', async () => {
+  const user = await setup()
+  await user.click(within(getNav()).getByText('All'))
+  await user.click(getRow('Milk'))
+  await pick(user, within(getAside()).getByRole('button', { name: 'List: Groceries' }), 'Groceries', 'menuitemcheckbox')
+  expect(findTask('g1')?.listId).toBeNull()
+  expect(within(getAside()).getByRole('button', { name: 'List' })).toBeInTheDocument()
 })
 
 test('the list menu renames and deletes the list', async () => {

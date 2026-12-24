@@ -470,8 +470,8 @@ test('long-press Move to list moves the task to another list', async ({ page }) 
 
   await longPress(page, page.locator('[data-kind="task"]', { hasText: 'Eggs' }))
   await page.getByRole('menuitem', { name: 'Move to list' }).tap()
-  await expect(page.getByRole('menuitemradio', { name: 'Groceries' })).toBeChecked()
-  await page.getByRole('menuitemradio', { name: 'Work' }).tap()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Groceries' })).toBeChecked()
+  await page.getByRole('menuitemcheckbox', { name: 'Work' }).tap()
 
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('work')
   await expect(page.locator('main [data-kind="task"]', { hasText: 'Eggs' })).toHaveCount(0)
@@ -597,7 +597,7 @@ test.describe('tablet', () => {
     const backBox = await back.boundingBox()
     expect(menuBox && backBox && backBox.y >= menuBox.y && backBox.y - menuBox.y < 12).toBe(true)
 
-    const last = menu.getByRole('menuitemradio', { name: 'List 20' })
+    const last = menu.getByRole('menuitemcheckbox', { name: 'List 20' })
     await expect(last).toBeInViewport()
 
     await last.tap()

@@ -183,7 +183,7 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await takeShot('stage-picker')
       await dismiss()
       await press(aside.getByRole('button', { name: /^List: / }))
-      await expect(page.getByRole('menuitemradio', { name: /Errands/ })).toBeVisible()
+      await expect(page.getByRole('menuitemcheckbox', { name: /Errands/ })).toBeVisible()
 
       await takeShot('move-to-list')
       await dismiss()

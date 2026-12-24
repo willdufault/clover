@@ -12,7 +12,7 @@ const buildMoveItems = (
   currentListId: string | null | undefined,
   onUpdate: (patch: TaskPatch) => void,
 ): MenuItem[] =>
-  lists.some((list) => list.id !== currentListId)
+  lists.length > 0
     ? [
         {
           label: 'Move to list',
@@ -22,7 +22,8 @@ const buildMoveItems = (
             key: list.id,
             label: list.name,
             checked: list.id === currentListId,
-            action: list.id === currentListId ? undefined : () => onUpdate({ listId: list.id }),
+            isClearable: true,
+            action: () => onUpdate({ listId: list.id === currentListId ? null : list.id }),
           })),
         },
       ]

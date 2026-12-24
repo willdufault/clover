@@ -303,8 +303,8 @@ test('Move to list from the context menu moves the task', async ({ page }) => {
 
   await page.locator('main [data-kind="task"]', { hasText: 'Milk' }).click({ button: 'right' })
   await page.getByText('Move to list').hover()
-  await expect(page.getByRole('menuitemradio', { name: 'Groceries' })).toBeChecked()
-  await page.getByRole('menuitemradio', { name: 'Home' }).click()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Groceries' })).toBeChecked()
+  await page.getByRole('menuitemcheckbox', { name: 'Home' }).click()
 
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g1')?.listId).toBe('home')
   await expect(getNavRow(page, 'Home')).toHaveText(/Home1$/)

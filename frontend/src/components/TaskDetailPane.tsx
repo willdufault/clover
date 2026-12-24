@@ -132,7 +132,7 @@ export default function TaskDetailPane({
 
   const getListLabel = (id: string): Label => ({
     emoji: '📋',
-    text: lists.find((list) => list.id === id)?.name ?? 'No list',
+    text: lists.find((list) => list.id === id)?.name ?? '',
   })
 
   const renderStepRow = (step: Step) => (
@@ -251,10 +251,11 @@ export default function TaskDetailPane({
               name="List"
               title="Move to list"
               value={task.listId ?? ''}
+              clearedValue=""
               options={lists.map((list) => list.id)}
               getLabel={getListLabel}
               shouldShowIcons={false}
-              onChange={(listId) => onUpdateTask({ listId })}
+              onChange={(listId) => onUpdateTask({ listId: listId || null })}
             >
               {getListLabel(task.listId ?? '').text}
             </Picker>
