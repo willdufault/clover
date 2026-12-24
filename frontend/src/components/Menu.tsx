@@ -12,11 +12,12 @@ export type MenuItem = {
   emoji?: string
   action?: () => void
   checked?: boolean
+  isClearable?: boolean
   onPickDate?: (date: string) => void
   isDanger?: boolean
   hasDivider?: boolean
   disabled?: boolean
-  value?: React.ReactNode
+  value?: string
   submenu?: MenuItem[]
 }
 
@@ -53,7 +54,7 @@ function SubmenuRow({
 }: {
   label: string
   emoji?: string
-  value?: React.ReactNode
+  value?: string
   disabled?: boolean
   submenu: MenuItem[]
   isTouch: boolean
@@ -95,7 +96,7 @@ function SubmenuRow({
       >
         {emoji && <Emoji symbol={emoji} />}
         <span className="flex-1 whitespace-nowrap">{label}</span>
-        {value}
+        {value && <span className="min-w-0 truncate text-sm text-muted">{value}</span>}
         <span aria-hidden className="text-muted">
           ›
         </span>
@@ -203,6 +204,7 @@ export function Menu({
         emoji={item.emoji}
         label={item.label}
         checked={item.checked}
+        isClearable={item.isClearable}
         isDanger={item.isDanger}
         onClick={() => {
           item.action?.()

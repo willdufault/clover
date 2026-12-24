@@ -5,18 +5,22 @@ export function MenuOption({
   emoji,
   label,
   checked,
+  isClearable,
   isDanger,
   onClick,
 }: {
   emoji?: string
   label: string
   checked?: boolean
+  isClearable?: boolean
   isDanger?: boolean
   onClick: () => void
 }) {
+  const checkableRole = isClearable ? 'menuitemcheckbox' : 'menuitemradio'
+
   return (
     <button
-      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+      role={checked === undefined ? 'menuitem' : checkableRole}
       aria-checked={checked}
       onClick={onClick}
       className={MENU_ITEM_CLASS + (isDanger ? ' text-danger!' : '')}
@@ -25,7 +29,7 @@ export function MenuOption({
       <span title={label} className="min-w-0 flex-1 truncate">
         {label}
       </span>
-      {checked && <Emoji symbol="✔️" size="small" />}
+      {checked && <Emoji symbol={isClearable ? '✖️' : '✔️'} size="small" />}
     </button>
   )
 }

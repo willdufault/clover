@@ -454,8 +454,8 @@ test('long-press Move to list moves the task to another list', async ({ page }) 
 
   await longPress(page, page.locator('[data-kind="task"]', { hasText: 'Eggs' }))
   await page.getByRole('menuitem', { name: 'Move to list' }).tap()
-  await expect(page.getByRole('menuitem', { name: 'Groceries' })).toHaveCount(0)
-  await page.getByRole('menuitem', { name: 'Work' }).tap()
+  await expect(page.getByRole('menuitemradio', { name: 'Groceries' })).toBeChecked()
+  await page.getByRole('menuitemradio', { name: 'Work' }).tap()
 
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('work')
   await expect(page.locator('main [data-kind="task"]', { hasText: 'Eggs' })).toHaveCount(0)
@@ -483,15 +483,15 @@ test('the sort menu stays on screen and Sort hides on an empty list', async ({ p
   await expect(page.getByLabel('Back')).toBeVisible()
   expect(await isMenuOnScreen()).toBe(true)
 
-  await page.getByRole('menuitemradio', { name: 'Priority' }).tap()
+  await page.getByRole('menuitemcheckbox', { name: 'Priority' }).tap()
   await expect(menu).toHaveCount(0)
   await openSortMenu(page, true)
-  await expect(page.getByRole('menuitemradio', { name: 'Priority' })).toBeChecked()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Priority' })).toBeChecked()
   await page.getByLabel('Back').tap()
   await expect(sortRow).toContainText('Priority')
   await page.keyboard.press('Escape')
 
-  await pickSort(page, 'Manual', true)
+  await pickSort(page, 'Priority', true)
   await actions.tap()
   await expect(sortRow).not.toContainText('Priority')
   await page.keyboard.press('Escape')
@@ -532,7 +532,7 @@ test.describe('phone sheet submenus', () => {
     await expect(menu.getByLabel('Back')).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
 
-    await menu.getByRole('menuitemradio', { name: 'Tomorrow' }).tap()
+    await menu.getByRole('menuitemcheckbox', { name: 'Tomorrow' }).tap()
     await expect(menu).toHaveCount(0)
     await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.due).toBe(getTomorrow())
     expect(errors).toEqual([])
@@ -581,7 +581,7 @@ test.describe('tablet', () => {
     const backBox = await back.boundingBox()
     expect(menuBox && backBox && backBox.y >= menuBox.y && backBox.y - menuBox.y < 12).toBe(true)
 
-    const last = menu.getByRole('menuitem', { name: 'List 20' })
+    const last = menu.getByRole('menuitemradio', { name: 'List 20' })
     await expect(last).toBeInViewport()
 
     await last.tap()

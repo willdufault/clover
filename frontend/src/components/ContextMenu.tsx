@@ -1,41 +1,40 @@
-import { formatDueDate, getNextMonday, getToday, getTomorrow } from '../dates'
-import { PRIORITIES, getPriorityLabel, REPEAT_FREQUENCIES, getRepeatLabel, STAGES, getStageLabel } from '../labels'
+import { formatDueDate } from '../dates'
+import {
+  CHOOSABLE_PRIORITIES,
+  DEFAULT_PRIORITY,
+  getPriorityLabel,
+  REPEAT_FREQUENCIES,
+  getRepeatLabel,
+  STAGES,
+  getStageLabel,
+} from '../labels'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
 import { convertRemToPx } from './Popover'
 import { Menu, type MenuItem } from './Menu'
+import { buildDueItems } from './buildDueItems'
 
 export const CONTEXT_MENU_WIDTH = 16
 
-const buildMoveItems = (lists: TaskList[], onUpdate: (patch: TaskPatch) => void): MenuItem[] =>
-  lists.length
+const buildMoveItems = (
+  lists: TaskList[],
+  currentListId: string | null | undefined,
+  onUpdate: (patch: TaskPatch) => void,
+): MenuItem[] =>
+  lists.some((list) => list.id !== currentListId)
     ? [
         {
           label: 'Move to list',
           emoji: '📋',
+          value: lists.find((list) => list.id === currentListId)?.name,
           submenu: lists.map((list) => ({
             key: list.id,
             label: list.name,
-            action: () => onUpdate({ listId: list.id }),
+            checked: list.id === currentListId,
+            action: list.id === currentListId ? undefined : () => onUpdate({ listId: list.id }),
           })),
         },
       ]
     : []
-
-const buildDueItems = (menu: ContextMenuState, onUpdate: (patch: TaskPatch) => void): MenuItem[] => {
-  const presets: [string, string][] = [
-    ['Today', getToday()],
-    ['Tomorrow', getTomorrow()],
-    ['Next week', getNextMonday()],
-  ]
-
-  const custom = menu.due && !presets.some(([, due]) => due === menu.due) ? [menu.due] : []
-  return [
-    ...presets.map(([label, due]) => ({ label, checked: due === menu.due, action: () => onUpdate({ due }) })),
-    ...custom.map((due) => ({ label: formatDueDate(due), checked: true })),
-    { label: 'Pick a date…', onPickDate: (due) => onUpdate({ due }) },
-    ...(menu.hasAnyDue ? [{ label: 'Remove due date', action: () => onUpdate({ due: null }) }] : []),
-  ]
-}
 
 export type ContextMenuState = {
   x: number
@@ -44,8 +43,8 @@ export type ContextMenuState = {
   kind: RowKind
   ids: string[]
   title?: string
-  moveTargets: TaskList[]
-  hasAnyDue: boolean
+  lists: TaskList[]
+  listId?: string | null
   hasAllDue: boolean
   isAllInToday: boolean
   stage?: string
@@ -61,6 +60,7 @@ export type OpenContextMenu = (kind: RowKind, id: string) => (event: MenuAnchor)
 const buildStageItem = (current: string | undefined, onSet: (stage: string) => void): MenuItem => ({
   label: 'Set stage',
   emoji: getStageLabel(current ?? 'open').emoji,
+  value: current && getStageLabel(current).text,
   submenu: STAGES.map((stage) => ({
     label: getStageLabel(stage).text,
     emoji: getStageLabel(stage).emoji,
@@ -98,30 +98,34 @@ export default function ContextMenu({
     {
       label: 'Set due date',
       emoji: '🗓️',
-      value: menu.due && <span className="truncate text-sm text-muted">{formatDueDate(menu.due)}</span>,
-      submenu: buildDueItems(menu, onUpdateTasks),
+      value: menu.due ? formatDueDate(menu.due) : undefined,
+      submenu: buildDueItems(menu.due, onUpdateTasks),
     },
     {
       label: 'Set repeat',
       emoji: getRepeatLabel(menu.repeat ?? null).emoji,
+      value: menu.repeat ? getRepeatLabel(menu.repeat).text : undefined,
       disabled: !menu.hasAllDue,
       submenu: REPEAT_FREQUENCIES.map((repeat) => ({
         label: getRepeatLabel(repeat).text,
-        checked: repeat === (menu.repeat ?? ''),
-        action: () => onUpdateTasks({ repeat: repeat || null }),
+        checked: repeat === menu.repeat,
+        isClearable: true,
+        action: () => onUpdateTasks({ repeat: repeat === menu.repeat ? null : repeat }),
       })),
     },
     {
       label: 'Set priority',
-      emoji: getPriorityLabel(menu.priority ?? 'medium').emoji,
-      submenu: PRIORITIES.map((priority) => ({
+      emoji: getPriorityLabel(menu.priority ?? DEFAULT_PRIORITY).emoji,
+      value: menu.priority && menu.priority !== DEFAULT_PRIORITY ? getPriorityLabel(menu.priority).text : undefined,
+      submenu: CHOOSABLE_PRIORITIES.map((priority) => ({
         label: getPriorityLabel(priority).text,
         emoji: getPriorityLabel(priority).emoji,
         checked: priority === menu.priority,
-        action: () => onUpdateTasks({ priority }),
+        isClearable: true,
+        action: () => onUpdateTasks({ priority: priority === menu.priority ? DEFAULT_PRIORITY : priority }),
       })),
     },
-    ...buildMoveItems(menu.moveTargets, onUpdateTasks),
+    ...buildMoveItems(menu.lists, menu.listId, onUpdateTasks),
   ]
 
   const stepItems: MenuItem[] = [buildStageItem(menu.stage, onSetStepsStage)]

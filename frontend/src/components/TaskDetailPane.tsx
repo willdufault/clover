@@ -4,7 +4,8 @@ import { formatDueDate, isOverdue } from '../dates'
 import {
   getDueLabel,
   isCompleted,
-  PRIORITIES,
+  CHOOSABLE_PRIORITIES,
+  DEFAULT_PRIORITY,
   getPriorityLabel,
   REPEAT_FREQUENCIES,
   getRepeatLabel,
@@ -28,55 +29,48 @@ import { AddInput } from './AddInput'
 import type { OpenContextMenu } from './ContextMenu'
 import limits from '../shared/limits.json'
 import { EditableText } from './EditableText'
-import { Picker } from './Picker'
+import { getAnchor, getPickerWidth, Picker, PickerRow, type PickerAnchor } from './Picker'
+import { Menu } from './Menu'
+import { buildDueItems } from './buildDueItems'
 import { SortableRow } from './SortableRow'
 import { StageButton } from './StageButton'
 import { ignoreRowEvents } from './ignoreRowEvents'
 import { useModalFocus } from '../useModalFocus'
 import { Emoji } from './Emoji'
 
-const describeDue = (due: string | null) => {
-  if (!due) return { text: 'Due date', color: 'text-muted' }
-  return { text: formatDueDate(due), color: isOverdue(due) ? 'text-danger' : 'text-ink' }
-}
-
 function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatch) => void }) {
-  const [draft, setDraft] = useState<string | null>(null)
-
-  const due = draft ?? task.due
-  const dueDisplay = describeDue(due)
+  const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
+  const dueText = task.due && formatDueDate(task.due)
+  const isLate = !!task.due && isOverdue(task.due)
 
   return (
-    <div
-      className={
-        PROPERTY_ROW_CLASS + ' group relative has-focus-visible:outline-2 has-focus-visible:outline-selected-ink'
-      }
-    >
-      <Emoji symbol="🗓️" size="large" label={due ? getDueLabel(due) : undefined} />
-      <span className={'flex-1 ' + dueDisplay.color}>{dueDisplay.text}</span>
-      <input
-        type="date"
-        aria-label="Due date"
-        key={task.id + (task.due ?? '')}
-        defaultValue={task.due ?? ''}
-        onChange={(event) => setDraft(event.target.validity.badInput ? null : event.target.value)}
-        onBlur={(event) => {
-          const { value } = event.target
-          const isPartial = event.target.validity.badInput
-          event.target.value = task.due ?? ''
-          setDraft(null)
-          if (!isPartial && value !== (task.due ?? '')) onUpdate({ due: value || null })
-        }}
-        onClick={(event) => event.currentTarget.showPicker()}
-        onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        className="absolute inset-0 cursor-pointer text-base opacity-0"
-      />
-      {task.due && (
-        <button onClick={() => onUpdate({ due: null })} aria-label="Clear due date" className={REMOVE_BUTTON_CLASS}>
-          <Emoji symbol="✖️" size="small" />
-        </button>
+    <>
+      <PickerRow
+        label={dueText ? `Due date: ${dueText}${isLate ? ', overdue' : ''}` : 'Due date'}
+        emoji="🗓️"
+        emojiLabel={task.due ? getDueLabel(task.due) : undefined}
+        isOpen={!!anchor}
+        onClick={(event) => setAnchor(getAnchor(event))}
+      >
+        {dueText ? (
+          <span className={isLate ? 'text-danger' : ''}>{dueText}</span>
+        ) : (
+          <span className="text-muted">Due date</span>
+        )}
+      </PickerRow>
+      {anchor && (
+        <Menu
+          items={buildDueItems(task.due, onUpdate)}
+          x={anchor.rect.left}
+          y={anchor.rect.bottom + 4}
+          anchorTop={anchor.rect.top - 4}
+          width={getPickerWidth(anchor)}
+          title="Set due date"
+          shouldFocusFirst={anchor.isKeyboard}
+          onClose={() => setAnchor(null)}
+        />
       )}
-    </div>
+    </>
   )
 }
 
@@ -235,18 +229,20 @@ export default function TaskDetailPane({
           <Picker
             name="Repeat"
             value={task.repeat ?? ''}
+            clearedValue=""
             options={REPEAT_FREQUENCIES}
             getLabel={getRepeatLabel}
             shouldShowIcons={false}
             disabled={!task.due}
             onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
           >
-            {task.repeat ? getRepeatLabel(task.repeat).text : <span className="text-muted">Repeat</span>}
+            {getRepeatLabel(task.repeat).text}
           </Picker>
           <Picker
             name="Priority"
             value={task.priority}
-            options={PRIORITIES}
+            clearedValue={DEFAULT_PRIORITY}
+            options={CHOOSABLE_PRIORITIES}
             getLabel={getPriorityLabel}
             onChange={(priority) => onUpdateTask({ priority })}
           >
@@ -262,7 +258,7 @@ export default function TaskDetailPane({
               shouldShowIcons={false}
               onChange={(listId) => onUpdateTask({ listId })}
             >
-              <span className="min-w-0 truncate">{getListLabel(task.listId ?? '').text}</span>
+              {getListLabel(task.listId ?? '').text}
             </Picker>
           )}
         </div>

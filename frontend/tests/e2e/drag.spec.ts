@@ -318,14 +318,14 @@ test('dragging a task does not reorder while sorted but still moves it to a list
   await waitForDropAnimation(page)
   await expect.poll(() => getTitles(rows)).toEqual(sorted)
   await openSortMenu(page)
-  await expect(page.getByRole('menuitemradio', { name: 'Priority' })).toBeChecked()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Priority' })).toBeChecked()
   await page.keyboard.press('Escape')
 
   await drag(page, rows.filter({ hasText: 'Eggs' }), page.locator('nav').getByText('Work'))
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('work')
   await waitForDropAnimation(page)
 
-  await pickSort(page, 'Manual')
+  await pickSort(page, 'Priority')
   const before = await getTitles(rows)
   expect(await dragFirstToLast(page, rows)).toEqual(['below'])
   await expect.poll(() => getTitles(rows)).toEqual([...before.slice(1), before[0]])

@@ -15,7 +15,7 @@ test('setting repeat from the context menu restarts the task on check-off', asyn
 
   await taskRow.click({ button: 'right' })
   await page.getByText('Set repeat').hover()
-  await page.getByRole('menuitemradio', { name: 'Weekly', exact: true }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Weekly', exact: true }).click()
   await taskRow.getByRole('button', { name: 'Mark done' }).click()
 
   await expect(taskRow).toContainText('Mon')

@@ -4,6 +4,8 @@ import { createFakeBackend, createSeed } from '../fakeBackend'
 
 const environment = loadEnv('development', process.cwd())
 
+type Role = Parameters<Page['getByRole']>[0]
+
 export const mockCognito = async (page: Page) => {
   const requests: URL[] = []
   const issuer = environment.VITE_COGNITO_ISSUER
@@ -158,9 +160,9 @@ export const getNavRow = (page: Page, name: string) => page.locator('nav > div',
 
 export const waitForDropAnimation = (page: Page) => page.waitForTimeout(500)
 
-export const pick = async (page: Page, trigger: Locator, option: string) => {
+export const pick = async (page: Page, trigger: Locator, option: string, role: Role = 'menuitemradio') => {
   await trigger.click()
-  await page.getByRole('menuitemradio', { name: option, exact: true }).click()
+  await page.getByRole(role, { name: option, exact: true }).click()
 }
 
 export const openSortMenu = async (page: Page, isTouch = false) => {
@@ -178,8 +180,8 @@ export const openSortMenu = async (page: Page, isTouch = false) => {
 
 export const pickSort = async (page: Page, option: string, isTouch = false) => {
   await openSortMenu(page, isTouch)
-  const radio = page.getByRole('menuitemradio', { name: option, exact: true })
-  await (isTouch ? radio.tap() : radio.click())
+  const item = page.getByRole('menuitemcheckbox', { name: option, exact: true })
+  await (isTouch ? item.tap() : item.click())
 }
 
 export const getStageButton = (row: Locator) => row.getByRole('button', { name: /^Stage: / })

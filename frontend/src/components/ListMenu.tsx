@@ -8,8 +8,7 @@ import { convertRemToPx } from './Popover'
 
 const LIST_MENU_WIDTH = 14
 
-const SORT_OPTIONS: [SortField | null, string][] = [
-  [null, 'Manual'],
+const SORT_OPTIONS: [SortField, string][] = [
   ['stage', 'Stage'],
   ['due', 'Due date'],
   ['priority', 'Priority'],
@@ -37,13 +36,12 @@ export function ListMenu({
   const sortItem: MenuItem = {
     label: 'Sort',
     emoji: '↕️',
-    value: sort && (
-      <span className="truncate text-sm text-muted">{SORT_OPTIONS.find(([field]) => field === sort)?.[1]}</span>
-    ),
+    value: SORT_OPTIONS.find(([field]) => field === sort)?.[1],
     submenu: SORT_OPTIONS.map(([field, label]) => ({
       label,
       checked: field === sort,
-      action: () => onSort(field),
+      isClearable: true,
+      action: () => onSort(field === sort ? null : field),
     })),
   }
 

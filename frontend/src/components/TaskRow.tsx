@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { formatDueDate, isOverdue } from '../dates'
-import { getDueLabel, isCompleted, getPriorityLabel, getRepeatLabel } from '../labels'
+import { DEFAULT_PRIORITY, getDueLabel, isCompleted, getPriorityLabel, getRepeatLabel } from '../labels'
 import { ICON_BUTTON_CLASS, getDoneTextClass, getRowStateClass } from '../styles'
 import { RowKind, type Task } from '../types'
 import { CONTEXT_MENU_WIDTH, type OpenContextMenu } from './ContextMenu'
@@ -23,7 +23,7 @@ const renderMetaItems = (task: Task) => {
 
   if (task.isAddedToToday) items.push(<Emoji key="today" symbol="☀️" size="small" label="In Today" />)
 
-  if (task.priority !== 'medium') {
+  if (task.priority !== DEFAULT_PRIORITY) {
     const priorityLabel = getPriorityLabel(task.priority)
     items.push(
       <Emoji key="priority" symbol={priorityLabel.emoji} size="small" label={`${priorityLabel.text} priority`} />,

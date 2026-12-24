@@ -25,11 +25,15 @@ const PRIORITY_LABELS: Record<string, Label> = {
 
 export const PRIORITIES = enums.priorities
 
+export const DEFAULT_PRIORITY = 'medium'
+
+export const CHOOSABLE_PRIORITIES = PRIORITIES.filter((priority) => priority !== DEFAULT_PRIORITY)
+
 export const getPriorityLabel = (priority: string) => PRIORITY_LABELS[priority] ?? { emoji: '🔼', text: priority }
 
-const REPEAT_TEXT: Record<string, string> = { '': 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
+const REPEAT_TEXT: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 
-export const REPEAT_FREQUENCIES = ['', ...enums.repeat_frequencies]
+export const REPEAT_FREQUENCIES = enums.repeat_frequencies
 
 export const getRepeatLabel = (repeat: string | null): Label => ({
   emoji: '🔁',
