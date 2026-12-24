@@ -151,7 +151,8 @@ export default function TaskPane({
           </div>
         </div>
 
-        <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:order-last max-sm:mt-auto max-sm:bg-surface max-sm:pb-5">
+        <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:order-last max-sm:mt-auto max-sm:bg-surface max-sm:pb-4">
+          <hr className="mx-3 mb-3 border-line sm:hidden" />
           <AddInput
             placeholder="Add a task"
             maxLength={limits.title_max}
@@ -159,7 +160,7 @@ export default function TaskPane({
               onAddTask(text)
               if (mainRef.current) mainRef.current.scrollTop = 0
             }}
-            className="h-12 gap-3 border border-line bg-surface px-2.75 text-base focus-within:border-selected-ink"
+            className="h-12 gap-3 border border-line bg-surface px-2.75 text-base focus-within:border-selected-ink max-sm:h-11 max-sm:not-focus-within:border-transparent"
           />
         </div>
 
