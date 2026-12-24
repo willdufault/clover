@@ -15,7 +15,7 @@ const renderMetaItems = (task: Task) => {
 
   if (task.steps.length > 0)
     items.push(
-      <span key="steps" className="text-[0.8125rem] tabular-nums">
+      <span key="steps" className="tabular-nums">
         {task.steps.filter((step) => step.stage === 'done').length}/
         {task.steps.filter((step) => step.stage !== 'cancelled').length}
       </span>,
@@ -37,7 +37,7 @@ const renderMetaItems = (task: Task) => {
         <Emoji
           symbol={task.repeat ? getRepeatLabel(task.repeat).emoji : '🗓️'}
           size="small"
-          label={task.repeat ? describeRepeat(task.repeat) : dueText}
+          label={task.repeat ? `${describeRepeat(task.repeat)}, ${dueText.toLowerCase()}` : dueText}
         />
         <span className={isOverdue(task.due) ? 'text-danger' : ''}>{formatDueDate(task.due)}</span>
       </span>,
@@ -83,9 +83,10 @@ export function TaskRow({
       }
     >
       <StageButton stage={task.stage} onToggle={onToggleDone} />
-      <div className="flex min-w-0 flex-1 flex-col gap-[0.4375rem] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1.5">
         <span
-          className={'min-w-0 text-base leading-[1.375rem] break-words ' + getDoneTextClass(isCompleted(task.stage))}
+          data-title
+          className={'min-w-0 text-base leading-5.5 break-words ' + getDoneTextClass(isCompleted(task.stage))}
         >
           {task.title}
         </span>
@@ -93,11 +94,7 @@ export function TaskRow({
           <p className="flex flex-wrap items-center gap-2 text-sm leading-6 text-muted sm:ml-auto">
             {meta.map((item, index) => (
               <Fragment key={item.key}>
-                {index > 0 && (
-                  <span aria-hidden className="text-[0.8125rem]">
-                    •
-                  </span>
-                )}
+                {index > 0 && <span aria-hidden>•</span>}
                 {item}
               </Fragment>
             ))}

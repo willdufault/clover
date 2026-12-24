@@ -827,9 +827,17 @@ test('the repeat picker is disabled without a due date and sets the repeat', asy
   expect(getRepeatButton()).toHaveTextContent('Weekly')
   expect(getRepeatIcon('Milk')).toBeInTheDocument()
   expect(getRepeatIcon('Eggs')).toBeNull()
-  expect(within(getRow('Milk')).getByTitle('Repeats weekly').parentElement).toHaveTextContent(/^🔁Mon Jan 7$/)
+  expect(within(getRow('Milk')).getByTitle('Repeats weekly, due').parentElement).toHaveTextContent(/Mon Jan 7$/)
   expect(within(getRow('Milk')).getByTitle('Due')).toBeInTheDocument()
   expect(within(getAside()).getByTitle('Due')).toBeInTheDocument()
+})
+
+test('an overdue repeating task says it is overdue in its row', async () => {
+  Object.assign(findTask('g1') ?? {}, { due: '2020-01-06', repeat: 'weekly' })
+
+  await setup()
+
+  expect(within(getRow('Milk')).getByRole('img', { name: 'Repeats weekly, overdue' })).toBeInTheDocument()
 })
 
 test('checking off a recurring task moves the due date and reopens it and its steps', async () => {

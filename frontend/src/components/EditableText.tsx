@@ -66,6 +66,7 @@ export function EditableText({
 
   return (
     <Tag
+      data-title
       onClick={(event) => {
         if (!isEditable || hasModifier(event)) return
         event.stopPropagation()

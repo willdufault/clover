@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import type { SortField } from '../sort'
@@ -31,7 +31,7 @@ function TitleEmoji({ listId }: { listId: string }) {
 const LIST_MENU_WIDTH = 12.5
 
 const MAIN_CLASS =
-  'min-w-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable] px-3 pt-3 max-sm:scroll-pb-24 sm:p-5 lg:px-8 lg:py-10'
+  'min-w-0 flex-1 overflow-x-clip overflow-y-auto scrollbar-gutter-stable px-3 pt-3 max-sm:scroll-pb-24 sm:p-5 lg:px-8 lg:py-10'
 
 function Progress({
   tasks,
@@ -108,10 +108,11 @@ export default function TaskPane({
   const [listMenuAnchor, setListMenuAnchor] = useState<PickerAnchor | null>(null)
   const [renameRequest, setRenameRequest] = useState(0)
   const closeListMenu = () => setListMenuAnchor(null)
-  const columnClass = 'mx-auto w-full ' + (isWide ? 'max-w-[60rem]' : 'max-w-[47.5rem]')
+  const mainRef = useRef<HTMLElement>(null)
+  const columnClass = 'mx-auto w-full ' + (isWide ? 'max-w-240' : 'max-w-190')
 
   return (
-    <main inert={inert} className={MAIN_CLASS}>
+    <main ref={mainRef} inert={inert} className={MAIN_CLASS}>
       <div className={'flex min-h-full flex-col gap-3 sm:gap-5 ' + columnClass}>
         <div className="flex items-center gap-1 lg:hidden">
           <button onClick={onOpenLists} aria-label="Open lists" className={ICON_BUTTON_CLASS + ' size-11'}>
@@ -133,10 +134,10 @@ export default function TaskPane({
                 isEditable={isRenamable}
                 onCommit={(name) => onRenameList(selectedListId, name)}
                 className={
-                  '-mx-1.5 w-fit min-w-0 max-w-[calc(100%+0.75rem)] break-words rounded-md px-1.5 text-[1.75rem] leading-[1.2] font-semibold tracking-[-0.03em] sm:text-[2rem]' +
+                  '-mx-1.5 min-w-0 truncate rounded-md px-1.5 text-3xl font-semibold tracking-tight' +
                   (isRenamable ? ' transition hover:bg-highlight' : '')
                 }
-                inputClassName={TITLE_RENAME_CLASS + ' text-[1.75rem] sm:text-[2rem]'}
+                inputClassName={TITLE_RENAME_CLASS + ' text-3xl'}
               />
             </div>
             {tasks.length > 0 && (
@@ -192,8 +193,11 @@ export default function TaskPane({
           <AddInput
             placeholder="Add a task"
             maxLength={limits.title_max}
-            onAdd={onAddTask}
-            className="h-12 gap-3 border border-line bg-surface px-[0.6875rem] text-base focus-within:border-selected-ink"
+            onAdd={(text) => {
+              onAddTask(text)
+              if (mainRef.current) mainRef.current.scrollTop = 0
+            }}
+            className="h-12 gap-3 border border-line bg-surface px-2.75 text-base focus-within:border-selected-ink"
           />
         </div>
 

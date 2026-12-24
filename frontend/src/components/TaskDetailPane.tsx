@@ -69,7 +69,7 @@ function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPa
         }}
         onClick={(event) => event.currentTarget.showPicker()}
         onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        className="absolute inset-0 cursor-pointer opacity-0"
+        className="absolute inset-0 cursor-pointer text-base opacity-0"
       />
       {task.due && (
         <button onClick={() => onUpdate({ due: null })} aria-label="Clear due date" className={REMOVE_BUTTON_CLASS}>
@@ -165,7 +165,7 @@ export default function TaskDetailPane({
         maxLength={limits.title_max}
         onCommit={(title) => onRenameStep(step.id, title)}
         className={'min-w-0 flex-1 break-words ' + getDoneTextClass(isCompleted(step.stage))}
-        inputClassName={RENAME_CLASS + ' min-w-0 flex-1 px-1 text-md'}
+        inputClassName={RENAME_CLASS + ' min-w-0 flex-1 px-1 text-base pointer-fine:text-md'}
       />
       <button
         {...ignoreRowEvents}
@@ -191,15 +191,15 @@ export default function TaskDetailPane({
         }
       >
         <div className="flex select-none items-start justify-between gap-3 px-6 pt-5 pb-5 xl:px-7 xl:pt-9">
-          <div className="min-w-0 flex-1 pt-[0.4375rem]">
+          <div className="min-w-0 flex-1 pt-2">
             <EditableText
               key={task.id}
               tag="h2"
               text={task.title}
               maxLength={limits.title_max}
               onCommit={(title) => onUpdateTask({ title })}
-              className="-mx-1.5 w-fit max-w-full rounded-md px-1.5 text-[1.375rem] leading-[1.875rem] font-semibold tracking-[-0.02em] break-words transition hover:bg-highlight"
-              inputClassName={TITLE_RENAME_CLASS + ' text-[1.375rem]'}
+              className="-mx-1.5 w-fit max-w-full rounded-md px-1.5 text-xl font-semibold tracking-tight break-words transition hover:bg-highlight"
+              inputClassName={TITLE_RENAME_CLASS + ' text-xl'}
             />
           </div>
           <button
@@ -212,7 +212,7 @@ export default function TaskDetailPane({
           </button>
         </div>
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 pb-5 [scrollbar-color:var(--color-edge)_transparent] [scrollbar-width:thin] xl:px-5">
+        <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 pb-5 scrollbar-thin scrollbar-thumb-edge scrollbar-track-transparent xl:px-5">
           <SortableContext items={task.steps} strategy={verticalListSortingStrategy}>
             <ul className="flex w-full flex-col gap-0.5">{task.steps.map(renderStepRow)}</ul>
           </SortableContext>
@@ -220,7 +220,7 @@ export default function TaskDetailPane({
             placeholder="Add a step"
             maxLength={limits.title_max}
             onAdd={onAddStep}
-            className="h-11 gap-3 px-2 text-md focus-within:bg-highlight"
+            className="h-11 gap-3 px-2 text-md focus-within:bg-highlight focus-within:ring-1 focus-within:ring-selected-ink"
           />
           <hr className="mx-2 mt-5 mb-4 border-line" />
           <Picker

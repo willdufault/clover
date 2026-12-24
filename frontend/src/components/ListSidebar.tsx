@@ -70,7 +70,7 @@ export default function ListSidebar({
             <Emoji symbol="✖️" />
           </button>
         </div>
-        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-clip overflow-y-auto px-4 pb-4 [scrollbar-color:var(--color-edge)_transparent] [scrollbar-width:thin]">
+        <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-clip overflow-y-auto px-4 pb-4 scrollbar-thin scrollbar-thumb-edge scrollbar-track-transparent">
           <div
             ref={setTodayRef}
             onClick={() => onSelectList(TODAY_LIST_ID)}
@@ -113,7 +113,9 @@ export default function ListSidebar({
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <Emoji symbol="🟰" size="small" />
-                  <span className="line-clamp-1 min-w-0 break-words">{list.name}</span>
+                  <span data-title className="line-clamp-1 min-w-0 break-words">
+                    {list.name}
+                  </span>
                 </span>
                 <TaskCountBadge count={countOpenTasks(tasks, list.id)} isSelected={list.id === selectedListId} />
               </SortableRow>
@@ -125,7 +127,9 @@ export default function ListSidebar({
             maxLength={limits.list_name_max}
             onAdd={onCreateList}
             emojiSize="small"
-            className={SIDEBAR_ROW_SIZE_CLASS + 'focus-within:bg-highlight'}
+            className={
+              SIDEBAR_ROW_SIZE_CLASS + 'focus-within:bg-highlight focus-within:ring-1 focus-within:ring-selected-ink'
+            }
           />
         </nav>
         <div className="mx-7 flex flex-col border-t border-line pt-3 pb-4">

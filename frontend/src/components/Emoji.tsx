@@ -1,6 +1,6 @@
 const SIZE_CLASSES = {
   large: 'size-6 text-xl',
-  medium: 'size-5 text-[1.0625rem]',
+  medium: 'size-5 text-lg',
   small: 'size-4.5 text-md',
 }
 

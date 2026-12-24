@@ -12,7 +12,7 @@ export const DISABLED_CLASS = ' disabled:cursor-default disabled:opacity-50 disa
 
 export const MENU_CLASS = 'rounded-md border border-edge bg-surface p-1 text-md'
 
-export const SHEET_TITLE_CLASS = 'truncate px-3 pb-2 text-[1.0625rem] leading-6 font-semibold text-ink'
+export const SHEET_TITLE_CLASS = 'truncate px-3 pb-2 text-lg leading-6 font-semibold text-ink'
 
 export const MENU_ITEM_CLASS =
   'flex min-h-11 w-full cursor-pointer items-center gap-2.5 break-words rounded-md px-3 py-2 text-left text-ink -outline-offset-2 hover:bg-highlight aria-expanded:bg-highlight'
