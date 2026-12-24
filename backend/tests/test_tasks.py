@@ -19,7 +19,7 @@ def test_create_defaults(call: Callable) -> None:
         "stage": "open",
         "due": None,
         "repeat": None,
-        "priority": "medium",
+        "priority": None,
         "isAddedToToday": False,
         "listId": None,
         "order": 0,
@@ -53,6 +53,7 @@ def test_create_validation(call: Callable) -> None:
     assert call("POST /tasks", {"title": "x" * (TITLE_MAX + 1), "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "stage": "nope", "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "priority": "urgent", "order": 0})[0] == 400
+    assert call("POST /tasks", {"title": "T", "priority": "medium", "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "due": "tomorrow", "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "due": "2024-W01-1", "order": 0})[0] == 400
     assert call("POST /tasks", {"title": "T", "isAddedToToday": "yes", "order": 0})[0] == 400
@@ -96,7 +97,11 @@ def test_update(call: Callable) -> None:
         ]
     )
 
+    status, cleared = call("PATCH /tasks", [{"id": other["id"], "priority": None}])
+    assert (status, cleared["tasks"][0]["priority"]) == (200, None)
+
     assert call("PATCH /tasks", [{"id": task["id"], "stage": "x"}])[0] == 400
+    assert call("PATCH /tasks", [{"id": task["id"], "priority": "medium"}])[0] == 400
     assert call("PATCH /tasks", [{"id": "missing", "title": "T"}])[0] == 404
     assert call("PATCH /tasks", [{"id": task["id"], "title": "x" * (TITLE_MAX + 1)}])[0] == 400
 

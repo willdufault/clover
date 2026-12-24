@@ -5,7 +5,7 @@ export type Task = {
   steps: Step[]
   due: string | null
   repeat: string | null
-  priority: string
+  priority: string | null
   stage: string
   listId: string | null
   isAddedToToday: boolean

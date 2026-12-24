@@ -36,7 +36,7 @@ checks = {
     "name": lambda value: isinstance(value, str) and value.strip() != "" and len(value) <= schema.LIST_NAME_MAX,
     "title": lambda value: isinstance(value, str) and value.strip() != "" and len(value) <= schema.TITLE_MAX,
     "stage": lambda value: value in STAGES,
-    "priority": lambda value: value in PRIORITIES,
+    "priority": lambda value: value is None or value in PRIORITIES,
     "repeat": lambda value: value is None or value in REPEAT_FREQUENCIES,
     "due": lambda value: value is None or date.fromisoformat(value).isoformat() == value,
     "isAddedToToday": lambda value: isinstance(value, bool),

@@ -282,7 +282,7 @@ test('choosing the current priority or repeat in the panel clears it', async () 
   await pick(user, within(getAside()).getByRole('button', { name: 'Priority: High' }), 'High', 'menuitemcheckbox')
   await pick(user, getRepeatButton(), 'Weekly', 'menuitemcheckbox')
 
-  expect(findTask('g1')).toMatchObject({ priority: 'medium', repeat: null, due: '2030-01-07' })
+  expect(findTask('g1')).toMatchObject({ priority: null, repeat: null, due: '2030-01-07' })
   expect(within(getAside()).getByRole('button', { name: 'Priority' })).toBeInTheDocument()
   expect(getRepeatButton()).toHaveAccessibleName('Repeat')
 })
@@ -356,7 +356,7 @@ test('a failing bulk patch leaves every item unchanged and shows the banner', as
   await clickSubmenuItem(user, 'Set priority', 'High')
   expect(screen.getByRole('alert')).toHaveTextContent('Not found')
   expect(within(getMain()).queryByTitle('High priority')).toBeNull()
-  expect(findTask('g1')).toMatchObject({ priority: 'medium' })
+  expect(findTask('g1')).toMatchObject({ priority: null })
 })
 
 describe('multi-select', () => {

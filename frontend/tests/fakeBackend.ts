@@ -6,7 +6,7 @@ type Kind = 'lists' | 'tasks' | 'steps'
 
 const DEFAULTS: Record<Kind, Record<string, unknown>> = {
   lists: { order: 0 },
-  tasks: { stage: 'open', due: null, repeat: null, priority: 'medium', isAddedToToday: false, listId: null, order: 0 },
+  tasks: { stage: 'open', due: null, repeat: null, priority: null, isAddedToToday: false, listId: null, order: 0 },
   steps: { stage: 'open', order: 0 },
 }
 

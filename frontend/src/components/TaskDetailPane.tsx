@@ -4,8 +4,7 @@ import { formatDueDate, isOverdue } from '../dates'
 import {
   getDueLabel,
   isCompleted,
-  CHOOSABLE_PRIORITIES,
-  DEFAULT_PRIORITY,
+  PRIORITIES,
   getPriorityLabel,
   REPEAT_FREQUENCIES,
   getRepeatLabel,
@@ -239,11 +238,11 @@ export default function TaskDetailPane({
           </Picker>
           <Picker
             name="Priority"
-            value={task.priority}
-            clearedValue={DEFAULT_PRIORITY}
-            options={CHOOSABLE_PRIORITIES}
+            value={task.priority ?? ''}
+            clearedValue=""
+            options={PRIORITIES}
             getLabel={getPriorityLabel}
-            onChange={(priority) => onUpdateTask({ priority })}
+            onChange={(priority) => onUpdateTask({ priority: priority || null })}
           >
             {getPriorityLabel(task.priority).text}
           </Picker>

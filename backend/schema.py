@@ -103,7 +103,7 @@ TASK_FIELDS = {
     "stage": (make_enum_check(*ENUMS["stages"]), "open"),
     "due": (is_optional_date, None),
     "repeat": (make_enum_check(None, *ENUMS["repeat_frequencies"]), None),
-    "priority": (make_enum_check(*ENUMS["priorities"]), "medium"),
+    "priority": (make_enum_check(None, *ENUMS["priorities"]), None),
     "isAddedToToday": (is_bool, False),
     "listId": (is_optional_str, None),
     "order": (is_int32, REQUIRED),

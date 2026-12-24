@@ -1,13 +1,5 @@
 import { formatDueDate } from '../dates'
-import {
-  CHOOSABLE_PRIORITIES,
-  DEFAULT_PRIORITY,
-  getPriorityLabel,
-  REPEAT_FREQUENCIES,
-  getRepeatLabel,
-  STAGES,
-  getStageLabel,
-} from '../labels'
+import { PRIORITIES, getPriorityLabel, REPEAT_FREQUENCIES, getRepeatLabel, STAGES, getStageLabel } from '../labels'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
 import { convertRemToPx } from './Popover'
 import { Menu, type MenuItem } from './Menu'
@@ -47,7 +39,7 @@ export type ContextMenuState = {
   listId?: string | null
   isAllInToday: boolean
   stage?: string
-  priority?: string
+  priority?: string | null
   due?: string | null
   repeat?: string | null
 }
@@ -113,14 +105,14 @@ export default function ContextMenu({
     },
     {
       label: 'Set priority',
-      emoji: getPriorityLabel(menu.priority ?? DEFAULT_PRIORITY).emoji,
-      value: menu.priority && menu.priority !== DEFAULT_PRIORITY ? getPriorityLabel(menu.priority).text : undefined,
-      submenu: CHOOSABLE_PRIORITIES.map((priority) => ({
+      emoji: getPriorityLabel(menu.priority ?? null).emoji,
+      value: menu.priority ? getPriorityLabel(menu.priority).text : undefined,
+      submenu: PRIORITIES.map((priority) => ({
         label: getPriorityLabel(priority).text,
         emoji: getPriorityLabel(priority).emoji,
         checked: priority === menu.priority,
         isClearable: true,
-        action: () => onUpdateTasks({ priority: priority === menu.priority ? DEFAULT_PRIORITY : priority }),
+        action: () => onUpdateTasks({ priority: priority === menu.priority ? null : priority }),
       })),
     },
     ...buildMoveItems(menu.lists, menu.listId, onUpdateTasks),

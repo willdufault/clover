@@ -19,17 +19,13 @@ export const getStageLabel = (stage: string) => STAGE_LABELS[stage] ?? { emoji: 
 
 const PRIORITY_LABELS: Record<string, Label> = {
   high: { emoji: '⏫', text: 'High' },
-  medium: { emoji: '🔼', text: 'Medium' },
   low: { emoji: '🔽', text: 'Low' },
 }
 
 export const PRIORITIES = enums.priorities
 
-export const DEFAULT_PRIORITY = 'medium'
-
-export const CHOOSABLE_PRIORITIES = PRIORITIES.filter((priority) => priority !== DEFAULT_PRIORITY)
-
-export const getPriorityLabel = (priority: string) => PRIORITY_LABELS[priority] ?? { emoji: '🔼', text: priority }
+export const getPriorityLabel = (priority: string | null) =>
+  PRIORITY_LABELS[priority ?? ''] ?? { emoji: '🔼', text: priority ?? '' }
 
 const REPEAT_TEXT: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' }
 
