@@ -375,10 +375,14 @@ export default function App() {
           {error && (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 text-md text-danger"
+              className="z-50 flex items-center justify-between gap-3 bg-danger-light px-4 py-2 text-md text-danger"
             >
               <span className="min-w-0 break-words">{error}</span>
-              <button onClick={() => setError(null)} aria-label="Dismiss error" className={ICON_BUTTON_CLASS}>
+              <button
+                onClick={() => setError(null)}
+                aria-label="Dismiss error"
+                className={ICON_BUTTON_CLASS + ' hover:bg-surface!'}
+              >
                 <Emoji symbol="✖️" />
               </button>
             </div>

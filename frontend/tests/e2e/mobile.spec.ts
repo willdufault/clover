@@ -92,6 +92,22 @@ test('task detail opens full screen and closes', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('a failed save shows its error above the task panel', async ({ page }) => {
+  const backend = await mockApi(page)
+  const handle = backend.handle
+  backend.handle = (method, url, body) =>
+    method === 'PATCH' ? { status: 409, body: { error: 'Boom' } } : handle(method, url, body)
+  await page.goto('./')
+  await page.locator('[data-kind="task"]', { hasText: 'Milk' }).tap()
+
+  await page.locator('aside [data-kind="step"]').getByRole('button', { name: 'Mark done' }).tap()
+  await expect(page.getByRole('alert')).toContainText('Boom')
+
+  await page.getByRole('button', { name: 'Dismiss error' }).tap()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('aside')).toBeVisible()
+})
+
 test('long-press opens the context menu on screen and a submenu replaces it in place', async ({ page }) => {
   const errors = captureErrors(page)
   const backend = await mockApi(page)
