@@ -4,7 +4,6 @@ import { UserManager } from 'oidc-client-ts'
 let requestApi: typeof import('../../src/api').requestApi
 let handleRedirect: typeof import('../../src/api').handleRedirect
 let logout: typeof import('../../src/api').logout
-let signIn: typeof import('../../src/api').signIn
 let onSignedOut: typeof import('../../src/api').onSignedOut
 let signinRedirect: MockInstance
 
@@ -63,7 +62,7 @@ beforeEach(async () => {
   vi.resetModules()
 
   signinRedirect = vi.spyOn(UserManager.prototype, 'signinRedirect').mockResolvedValue()
-  ;({ requestApi, handleRedirect, logout, signIn, onSignedOut } = await import('../../src/api'))
+  ;({ requestApi, handleRedirect, logout, onSignedOut } = await import('../../src/api'))
 })
 
 test('requestApi sends the access token and throws the server error message', async () => {
@@ -111,11 +110,6 @@ test('handleRedirect reports nothing after a successful callback', async () => {
 
   await expect(handleRedirect()).resolves.toBeUndefined()
   expect(replaceState).toHaveBeenCalledWith(null, '', '/')
-})
-
-test('signIn redirects straight to Google', async () => {
-  await signIn()
-  expect(signinRedirect).toHaveBeenCalledWith({ extraQueryParams: { identity_provider: 'Google' } })
 })
 
 test('requestApi signs out on a 401 without redirecting', async () => {

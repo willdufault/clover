@@ -28,13 +28,13 @@ export const handleRedirect = async () => {
   const params = new URLSearchParams(window.location.search)
   if (!params.has('code') && !params.has('error')) return
 
-  const hasFailed = await userManager.signinCallback().then(
-    () => false,
-    () => true,
+  const error = await userManager.signinCallback().then(
+    () => undefined,
+    () => 'Sign-in failed',
   )
   window.history.replaceState(null, '', window.location.pathname)
 
-  if (hasFailed) return 'Sign-in failed'
+  return error
 }
 
 export const getAccessToken = async () => {
