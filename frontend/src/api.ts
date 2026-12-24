@@ -12,7 +12,9 @@ const userManager = new UserManager({
   revokeTokenTypes: ['refresh_token'],
 })
 
-let didJustSignIn = false
+export const signIn = () => userManager.signinRedirect({ extraQueryParams: { identity_provider: 'Google' } })
+
+export const onSignedOut = (listener: () => void) => userManager.events.addUserUnloaded(listener)
 
 export const logout = async () => {
   await userManager.revokeTokens().catch(() => {})
@@ -26,12 +28,16 @@ export const handleRedirect = async () => {
   const params = new URLSearchParams(window.location.search)
   if (!params.has('code') && !params.has('error')) return
 
-  didJustSignIn = true
-  await userManager.signinCallback().catch(() => {})
+  const hasFailed = await userManager.signinCallback().then(
+    () => false,
+    () => true,
+  )
   window.history.replaceState(null, '', window.location.pathname)
+
+  if (hasFailed) return 'Sign-in failed'
 }
 
-const getAccessToken = async () => {
+export const getAccessToken = async () => {
   const user = await userManager.getUser()
   if (!user?.expired) return user?.access_token
   return (await userManager.signinSilent().catch(() => null))?.access_token
@@ -48,12 +54,10 @@ export const requestApi = async <T>(method: string, path: string, body?: object)
   })
 
   if (response.status === 401) {
-    if (didJustSignIn) throw new Error('Sign-in failed')
-    await userManager.signinRedirect()
+    await userManager.removeUser()
     throw new Error('Session expired')
   }
 
-  didJustSignIn = false
   const data = (await response.json()) as { error?: string }
   if (!response.ok) throw new Error(data.error ?? `Request failed (${response.status})`)
   return data as T

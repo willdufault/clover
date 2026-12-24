@@ -2,9 +2,43 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { loadEnv } from 'vite'
 import { createFakeBackend, createSeed } from '../fakeBackend'
 
+const environment = loadEnv('development', process.cwd())
+
+export const mockCognito = async (page: Page) => {
+  const requests: URL[] = []
+  const issuer = environment.VITE_COGNITO_ISSUER
+  const cognitoUrl = environment.VITE_COGNITO_URL
+  const headers = { 'access-control-allow-origin': '*' }
+
+  await page.route(`${issuer}/.well-known/openid-configuration`, (route) =>
+    route.fulfill({
+      headers,
+      json: {
+        issuer,
+        authorization_endpoint: `${cognitoUrl}/oauth2/authorize`,
+        token_endpoint: `${cognitoUrl}/oauth2/token`,
+        revocation_endpoint: `${cognitoUrl}/oauth2/revoke`,
+      },
+    }),
+  )
+  await page.route(
+    (url) => url.hostname.endsWith('.amazoncognito.com'),
+    async (route) => {
+      const url = new URL(route.request().url())
+      requests.push(url)
+
+      if (url.pathname === '/logout')
+        return route.fulfill({ status: 302, headers: { location: url.searchParams.get('logout_uri') ?? '' } })
+      if (url.pathname === '/oauth2/token') return route.fulfill({ status: 400, headers, json: {} })
+      await route.fulfill({ headers, contentType: 'text/html', body: 'Cognito' })
+    },
+  )
+
+  return requests
+}
+
 export const mockApi = async (page: Page, data = createSeed()) => {
   const backend = createFakeBackend(data)
-  const environment = loadEnv('development', process.cwd())
   const key = `oidc.user:${environment.VITE_COGNITO_ISSUER}:${environment.VITE_COGNITO_CLIENT_ID}`
   const user = JSON.stringify({
     access_token: 'x',
@@ -13,10 +47,15 @@ export const mockApi = async (page: Page, data = createSeed()) => {
     expires_at: 9999999999,
   })
 
-  await page.addInitScript(({ storageKey, storageValue }) => localStorage.setItem(storageKey, storageValue), {
-    storageKey: key,
-    storageValue: user,
-  })
+  await page.addInitScript(
+    ({ storageKey, storageValue }) => {
+      if (sessionStorage.getItem('isUserSeeded')) return
+
+      localStorage.setItem(storageKey, storageValue)
+      sessionStorage.setItem('isUserSeeded', 'true')
+    },
+    { storageKey: key, storageValue: user },
+  )
   await page.route(
     (url) => url.hostname.endsWith('.amazonaws.com'),
     async (route) => {

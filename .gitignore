@@ -20,6 +20,7 @@ test-results/
 .terraform/
 infra/build/
 *.tfstate*
+*.tfvars
 
 # Python
 .venv/
