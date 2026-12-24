@@ -220,7 +220,14 @@ export default function App() {
     })
 
   const updateTasks = (ids: string[], patch: TaskPatch) =>
-    runReportingErrors(() => patchTasks(ids.map((id) => ({ id, ...patch }))))
+    runReportingErrors(() =>
+      patchTasks(
+        ids.map((id) => {
+          const needsDue = patch.repeat && !tasks.find((task) => task.id === id)?.due
+          return { id, ...patch, ...(needsDue && { due: getToday() }) }
+        }),
+      ),
+    )
 
   const updateTask = (id: string, patch: TaskPatch) => updateTasks([id], patch)
 
@@ -259,7 +266,6 @@ export default function App() {
       title: ids.length > 1 ? `${ids.length} ${kind}s` : names[kind],
       lists,
       listId: getSharedValue(menuTasks.map((task) => task.listId)),
-      hasAllDue: menuTasks.every((task) => task.due),
       isAllInToday: menuTasks.every((task) => task.isAddedToToday),
       stage: getSharedValue((kind === RowKind.Step ? menuSteps : menuTasks).map((item) => item.stage)),
       priority: getSharedValue(menuTasks.map((task) => task.priority)),

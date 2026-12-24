@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { DISABLED_CLASS, MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
+import { MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import { clampToViewport, Popover, convertRemToPx } from './Popover'
 import { Emoji } from './Emoji'
 import { MenuOption } from './MenuOption'
@@ -16,7 +16,6 @@ export type MenuItem = {
   onPickDate?: (date: string) => void
   isDanger?: boolean
   hasDivider?: boolean
-  disabled?: boolean
   value?: string
   submenu?: MenuItem[]
 }
@@ -46,7 +45,6 @@ function SubmenuRow({
   emoji,
   value,
   submenu,
-  disabled,
   isTouch,
   open,
   onOpenChange,
@@ -55,7 +53,6 @@ function SubmenuRow({
   label: string
   emoji?: string
   value?: string
-  disabled?: boolean
   submenu: MenuItem[]
   isTouch: boolean
   open: boolean
@@ -80,9 +77,7 @@ function SubmenuRow({
   return (
     <div
       className="relative"
-      onPointerEnter={(event) =>
-        !disabled && !isTouch && event.pointerType === 'mouse' && openPanel(event.currentTarget)
-      }
+      onPointerEnter={(event) => !isTouch && event.pointerType === 'mouse' && openPanel(event.currentTarget)}
       onPointerLeave={(event) => !isTouch && event.pointerType === 'mouse' && onOpenChange(false)}
     >
       <button
@@ -90,9 +85,8 @@ function SubmenuRow({
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        disabled={disabled}
         onClick={(event) => (open ? onOpenChange(false) : openPanel(event.currentTarget))}
-        className={MENU_ITEM_CLASS + DISABLED_CLASS}
+        className={MENU_ITEM_CLASS}
       >
         {emoji && <Emoji symbol={emoji} />}
         <span className="flex-1 whitespace-nowrap">{label}</span>
@@ -188,7 +182,6 @@ export function Menu({
           emoji={item.emoji}
           value={item.value}
           submenu={submenu}
-          disabled={item.disabled}
           isTouch={isTouch}
           open={!isTouch && openSubmenuLabel === item.label}
           onOpenChange={(open) =>

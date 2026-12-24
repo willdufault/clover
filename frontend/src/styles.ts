@@ -8,8 +8,6 @@ export const RENAME_CLASS =
 
 export const TITLE_RENAME_CLASS = 'max-w-full min-w-8 pr-8 font-semibold ' + RENAME_CLASS
 
-export const DISABLED_CLASS = ' disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent'
-
 export const MENU_CLASS = 'rounded-md border border-edge bg-surface p-1 text-md'
 
 export const SHEET_TITLE_CLASS = 'truncate px-3 pb-2 text-lg leading-6 font-semibold text-ink'

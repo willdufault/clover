@@ -233,7 +233,6 @@ export default function TaskDetailPane({
             options={REPEAT_FREQUENCIES}
             getLabel={getRepeatLabel}
             shouldShowIcons={false}
-            disabled={!task.due}
             onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
           >
             {getRepeatLabel(task.repeat).text}

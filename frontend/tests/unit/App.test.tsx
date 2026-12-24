@@ -857,21 +857,23 @@ const getRepeatIcon = (name: string) => within(getRow(name)).queryByTitle(/^Repe
 
 const getRepeatButton = () => within(getAside()).getByRole('button', { name: /^Repeat/ })
 
-test('the repeat picker is disabled without a due date and sets the repeat', async () => {
+test('picking a repeat in the panel without a due date also sets due to today', async () => {
+  vi.setSystemTime(new Date('2030-01-07T12:00:00'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
   const user = await setup()
   await user.click(getRow('Milk'))
-  expect(getRepeatButton()).toBeDisabled()
-  expect(getRepeatButton()).toHaveTextContent('Repeat')
-
-  await pickDueDate(user, '2030-01-07')
-  expect(getRepeatButton()).toBeEnabled()
+  const handleRequest = vi.spyOn(backend, 'handle')
 
   await pick(user, getRepeatButton(), 'Weekly', 'menuitemcheckbox')
-  expect(findTask('g1')?.repeat).toBe('weekly')
+  expect(handleRequest).toHaveBeenCalledOnce()
+  expect(findTask('g1')).toMatchObject({ due: '2030-01-07', repeat: 'weekly' })
   expect(getRepeatButton()).toHaveTextContent('Weekly')
   expect(getRepeatIcon('Milk')).toBeInTheDocument()
   expect(getRepeatIcon('Eggs')).toBeNull()
-  expect(within(getRow('Milk')).getByTitle('Repeats weekly, due').parentElement).toHaveTextContent(/Mon Jan 7$/)
+  expect(within(getRow('Milk')).getByTitle('Repeats weekly, due').parentElement).toHaveTextContent(/Today$/)
   expect(within(getRow('Milk')).getByTitle('Due')).toBeInTheDocument()
   expect(within(getAside()).getByTitle('Due')).toBeInTheDocument()
 })
@@ -904,16 +906,19 @@ test('checking off a recurring task moves the due date and reopens it and its st
   expect(within(getStepRow('2% lactose free')).getByRole('button', { name: 'Mark done' })).toBeInTheDocument()
 })
 
-test('the repeat submenu needs a due date on every task and sets repeat in bulk', async () => {
+test('setting repeat in bulk keeps due dates and gives tasks without one today', async () => {
+  vi.setSystemTime(new Date('2030-01-07T12:00:00'))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  Object.assign(findTask('g1') ?? {}, { due: '2030-02-01' })
+
   const user = await setup()
   await selectMilkAndEggs(user)
   await rightClick(user, getRow('Milk'))
-  expect(screen.getByRole('menuitem', { name: 'Set repeat' })).toBeDisabled()
-
-  await clickSubmenuItem(user, 'Set due date', 'Tomorrow')
-  await rightClick(user, getRow('Milk'))
   await clickSubmenuItem(user, 'Set repeat', 'Monthly')
   expect([findTask('g1')?.repeat, findTask('g2')?.repeat]).toEqual(['monthly', 'monthly'])
+  expect([findTask('g1')?.due, findTask('g2')?.due]).toEqual(['2030-02-01', '2030-01-07'])
   expect([getRepeatIcon('Milk'), getRepeatIcon('Eggs')]).toEqual([expect.anything(), expect.anything()])
 
   await rightClick(user, getRow('Milk'))

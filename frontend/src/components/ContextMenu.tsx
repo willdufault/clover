@@ -45,7 +45,6 @@ export type ContextMenuState = {
   title?: string
   lists: TaskList[]
   listId?: string | null
-  hasAllDue: boolean
   isAllInToday: boolean
   stage?: string
   priority?: string
@@ -105,7 +104,6 @@ export default function ContextMenu({
       label: 'Set repeat',
       emoji: getRepeatLabel(menu.repeat ?? null).emoji,
       value: menu.repeat ? getRepeatLabel(menu.repeat).text : undefined,
-      disabled: !menu.hasAllDue,
       submenu: REPEAT_FREQUENCIES.map((repeat) => ({
         label: getRepeatLabel(repeat).text,
         checked: repeat === menu.repeat,

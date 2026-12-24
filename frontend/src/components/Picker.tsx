@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Label } from '../labels'
-import { DISABLED_CLASS, PROPERTY_ROW_CLASS } from '../styles'
+import { PROPERTY_ROW_CLASS } from '../styles'
 import { Emoji } from './Emoji'
 import { MenuOption } from './MenuOption'
 import { Popover, convertRemToPx } from './Popover'
@@ -21,7 +21,6 @@ export function PickerRow({
   emoji,
   emojiLabel,
   isOpen,
-  disabled,
   onClick,
   children,
 }: {
@@ -29,7 +28,6 @@ export function PickerRow({
   emoji: string
   emojiLabel?: string
   isOpen: boolean
-  disabled?: boolean
   onClick: (event: React.MouseEvent<HTMLElement>) => void
   children: React.ReactNode
 }) {
@@ -38,9 +36,8 @@ export function PickerRow({
       aria-label={label}
       aria-haspopup="menu"
       aria-expanded={isOpen}
-      disabled={disabled}
       onClick={onClick}
-      className={PROPERTY_ROW_CLASS + DISABLED_CLASS}
+      className={PROPERTY_ROW_CLASS}
     >
       <Emoji symbol={emoji} size="large" label={emojiLabel} />
       <span className="min-w-0 flex-1 truncate">{children}</span>
@@ -59,7 +56,6 @@ export function Picker({
   options,
   getLabel,
   shouldShowIcons = true,
-  disabled = false,
   onChange,
   children,
 }: {
@@ -70,7 +66,6 @@ export function Picker({
   options: string[]
   getLabel: (option: string) => Label
   shouldShowIcons?: boolean
-  disabled?: boolean
   onChange: (option: string) => void
   children: React.ReactNode
 }) {
@@ -86,7 +81,6 @@ export function Picker({
         label={isCleared ? name : `${name}: ${valueLabel.text}`}
         emoji={valueLabel.emoji}
         isOpen={!!anchor}
-        disabled={disabled}
         onClick={(event) => setAnchor(getAnchor(event))}
       >
         {isCleared ? <span className="text-muted">{name}</span> : children}
