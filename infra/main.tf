@@ -119,6 +119,7 @@ data "archive_file" "api" {
   excludes = [
     ".venv",
     "tests",
+    "scripts",
     ".pytest_cache",
     ".hypothesis",
     ".ruff_cache",

@@ -17,7 +17,7 @@ dev = [
     { name = "boto3" },
     { name = "boto3-stubs", extra = ["dynamodb"] },
     { name = "hypothesis" },
-    { name = "moto", extra = ["dynamodb"] },
+    { name = "moto", extra = ["cognitoidp", "dynamodb"] },
     { name = "pytest" },
     { name = "ruff" },
     { name = "ty" },
@@ -30,7 +30,7 @@ dev = [
     { name = "boto3", specifier = ">=1.44.17" },
     { name = "boto3-stubs", extras = ["dynamodb"], specifier = ">=1.44.16" },
     { name = "hypothesis", specifier = ">=6.170.27" },
-    { name = "moto", extras = ["dynamodb"], specifier = ">=5.2.6" },
+    { name = "moto", extras = ["cognitoidp", "dynamodb"], specifier = ">=5.2.6" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.6" },
     { name = "ty", specifier = ">=1.0.0" },
@@ -432,6 +432,18 @@ wheels = [
 ]
 
 [[package]]
+name = "joserfc"
+version = "1.8.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/74/31/5c3f27e82c92a7bbe1f028033ff19e0251540395c9be244c01a50de42bdb/joserfc-1.8.0.tar.gz", hash = "sha256:cbf03cb2c6db8cc5289f1ef8718842e53dba244b4c0de5fefa0c0eaee4bde8db", size = 241023, upload-time = "2026-11-03T10:45:57.948Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/7e/7ffaae13415e8f51c8e8d5d1845f2de7a27ebf2717e97a38d7e7446d6030/joserfc-1.8.0-py3-none-any.whl", hash = "sha256:176b836ac7ed9a46a88629e24076314b475f33a75d0bad7f26146e572eed7c79", size = 73147, upload-time = "2026-11-03T10:45:56.531Z" },
+]
+
+[[package]]
 name = "markupsafe"
 version = "3.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -528,6 +540,9 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+cognitoidp = [
+    { name = "joserfc" },
+]
 dynamodb = [
     { name = "docker" },
     { name = "py-partiql-parser" },
