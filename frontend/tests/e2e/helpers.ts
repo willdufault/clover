@@ -163,6 +163,25 @@ export const pick = async (page: Page, trigger: Locator, option: string) => {
   await page.getByRole('menuitemradio', { name: option, exact: true }).click()
 }
 
+export const openSortMenu = async (page: Page, isTouch = false) => {
+  const actions = page.getByRole('button', { name: 'List actions' })
+  const sortRow = page.getByRole('menuitem', { name: 'Sort' })
+
+  if (isTouch) {
+    await actions.tap()
+    await sortRow.tap()
+  } else {
+    await actions.click()
+    await sortRow.hover()
+  }
+}
+
+export const pickSort = async (page: Page, option: string, isTouch = false) => {
+  await openSortMenu(page, isTouch)
+  const radio = page.getByRole('menuitemradio', { name: option, exact: true })
+  await (isTouch ? radio.tap() : radio.click())
+}
+
 export const getStageButton = (row: Locator) => row.getByRole('button', { name: /^Stage: / })
 
 export const startTouch = async (page: Page, from: Point) => {

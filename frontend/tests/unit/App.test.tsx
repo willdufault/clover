@@ -110,7 +110,19 @@ const addStep = async (user: User, name: string) => {
   await user.type(within(getAside()).getByPlaceholderText('Add a step'), `${name}{Enter}`)
 }
 
-const getSortButton = () => screen.getByRole('button', { name: /^Sort/ })
+const getListActions = () => screen.getByRole('button', { name: 'List actions' })
+const getSortRow = () => screen.getByRole('menuitem', { name: 'Sort' })
+
+const openSortMenu = async (user: User) => {
+  await user.click(getListActions())
+  await user.hover(getSortRow())
+}
+
+const sortBy = async (user: User, option: string) => {
+  await openSortMenu(user)
+  fireEvent.click(screen.getByRole('menuitemradio', { name: option }))
+  await flush()
+}
 
 const selectMilkAndEggs = async (user: User) => {
   await user.click(getRow('Milk'))
@@ -703,46 +715,90 @@ test('progress ignores cancelled tasks', async () => {
   expect(within(getMain()).getByText(/of \d+ done/)).toHaveTextContent(`1 of ${getTaskNames().length - 1} done`)
 })
 
-test('the sort menu lists the options and clearing the sort restores the order', async () => {
+test('the sort submenu lists the options and picking Manual restores the order', async () => {
   const user = await setup()
   await rightClick(user, getRow('Milk'))
   await clickSubmenuItem(user, 'Set priority', 'Low')
   const before = getTaskNames()
-  await user.click(getSortButton())
-  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Stage', 'Due date', 'Priority'])
+  await openSortMenu(user)
+  expect(screen.getAllByRole('menuitemradio').map((item) => item.textContent)).toEqual([
+    'Manual✔️',
+    'Stage',
+    'Due date',
+    'Priority',
+  ])
+  expect(screen.getByRole('menuitemradio', { name: 'Manual' })).toBeChecked()
 
-  await user.click(screen.getByRole('menuitem', { name: 'Priority' }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Priority' }))
+  expect(screen.queryByRole('menu')).toBeNull()
   expect(getTaskNames().at(-1)).toBe('Milk')
-  expect(screen.getByRole('button', { name: 'Sort: Priority' })).toHaveTextContent('Priority')
 
-  await user.click(screen.getByRole('button', { name: 'Clear sort: Priority' }))
+  await openSortMenu(user)
+  expect(getSortRow()).toHaveTextContent('Priority')
+  expect(screen.getByRole('menuitemradio', { name: 'Priority' })).toBeChecked()
+  expect(screen.getByRole('menuitemradio', { name: 'Manual' })).not.toBeChecked()
+  expect(screen.getByRole('menuitemradio', { name: 'Stage' })).not.toBeChecked()
+  expect(screen.getByRole('menuitemradio', { name: 'Due date' })).not.toBeChecked()
+  await user.keyboard('{Escape}')
+
+  await sortBy(user, 'Manual')
   expect(screen.queryByRole('menu')).toBeNull()
   expect(getTaskNames()).toEqual(before)
-  expect(screen.getByRole('button', { name: 'Sort' })).toBeInTheDocument()
+
+  await user.click(getListActions())
+  expect(getSortRow()).not.toHaveTextContent('Priority')
 })
 
 test('picking a new sort replaces the current one without clearing', async () => {
   const user = await setup()
-  await user.click(getSortButton())
-  await user.click(screen.getByRole('menuitem', { name: 'Priority' }))
-  await user.click(screen.getByRole('button', { name: 'Sort: Priority' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Stage' }))
-  expect(screen.getByRole('button', { name: 'Sort: Stage' })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Clear sort: Stage' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Clear sort: Priority' })).toBeNull()
+  await sortBy(user, 'Priority')
+  await sortBy(user, 'Stage')
+  await openSortMenu(user)
+  expect(getSortRow()).toHaveTextContent('Stage')
+  expect(screen.getByRole('menuitemradio', { name: 'Stage' })).toBeChecked()
+  expect(screen.getByRole('menuitemradio', { name: 'Priority' })).not.toBeChecked()
 })
 
 test('sorting by stage sinks done tasks', async () => {
   const user = await setup()
   await toggleDone(user, 'Milk')
   const before = getTaskNames()
-  await user.click(getSortButton())
-  await user.click(screen.getByRole('menuitem', { name: 'Stage' }))
+  await sortBy(user, 'Stage')
   expect(getTaskNames().at(-1)).toBe('Milk')
+  expect(getListActions()).toHaveFocus()
 
-  await user.click(screen.getByRole('button', { name: 'Clear sort: Stage' }))
+  await sortBy(user, 'Manual')
   expect(getTaskNames()).toEqual(before)
-  expect(screen.getByRole('button', { name: 'Sort' })).toHaveFocus()
+  expect(getListActions()).toHaveFocus()
+})
+
+test('opening the list menu by keyboard focuses the first item and closing restores focus', async () => {
+  const user = await setup()
+  getListActions().focus()
+  await user.keyboard('{Enter}')
+  expect(getSortRow()).toHaveFocus()
+
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(getListActions()).toHaveFocus()
+})
+
+test('on phones the sort submenu replaces the sheet and Escape goes back', async () => {
+  stubViewport(375, true)
+  const user = await setup()
+  await user.click(getListActions())
+  await user.click(getSortRow())
+  const menu = screen.getByRole('menu')
+  expect(within(menu).getByLabelText('Back')).toBeInTheDocument()
+  expect(within(menu).queryByRole('menuitem', { name: 'Delete list' })).toBeNull()
+
+  await user.keyboard('{Escape}')
+  expect(getSortRow()).toHaveFocus()
+  expect(within(menu).getByRole('menuitem', { name: 'Delete list' })).toBeInTheDocument()
+
+  await user.click(getSortRow())
+  await user.click(screen.getByRole('menuitemradio', { name: 'Priority' }))
+  expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('the due submenu picks a date and removes it', async () => {
@@ -933,10 +989,26 @@ test('the list menu renames and deletes the list', async () => {
   expect(getListNames()).not.toContain('Office')
 })
 
-test('smart lists have no list menu', async () => {
+test('smart lists offer sorting but not rename or delete, and empty ones have no list menu', async () => {
   const user = await setup()
   await user.click(within(getNav()).getByText('All'))
-  expect(screen.queryByLabelText('List actions')).toBeNull()
+  await user.click(getListActions())
+  expect(getSortRow()).toBeInTheDocument()
+  expect(screen.queryByRole('menuitem', { name: 'Rename list' })).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Delete list' })).toBeNull()
+  await user.keyboard('{Escape}')
+
+  await user.click(within(getNav()).getByText('Today'))
+  expect(getTaskNames()).toEqual([])
+  expect(screen.queryByRole('button', { name: 'List actions' })).toBeNull()
+})
+
+test('an empty list offers no sorting', async () => {
+  const user = await setup()
+  await user.click(within(getNav()).getByText('Home'))
+  await user.click(getListActions())
+  expect(screen.getByRole('menuitem', { name: 'Rename list' })).toBeInTheDocument()
+  expect(screen.queryByRole('menuitem', { name: 'Sort' })).toBeNull()
 })
 
 const getAllCount = () => Number(within(getNav()).getByText('All').nextElementSibling?.textContent ?? 0)
@@ -971,14 +1043,12 @@ const dragRow = async (from: HTMLElement, to: HTMLElement) => {
 
 test('dragging a task does not reorder while sorted, and does once the sort is cleared', async () => {
   const user = await setup()
-  await user.click(getSortButton())
-  await user.click(screen.getByRole('menuitem', { name: 'Priority' }))
+  await sortBy(user, 'Priority')
   const sorted = getTaskNames()
   await dragRow(getRow(sorted[0] ?? ''), getRow(sorted[1] ?? ''))
   expect(getTaskNames()).toEqual(sorted)
-  expect(screen.getByRole('button', { name: /^Clear sort/ })).toBeInTheDocument()
 
-  await user.click(screen.getByRole('button', { name: /^Clear sort/ }))
+  await sortBy(user, 'Manual')
   const before = getTaskNames()
   await dragRow(getRow(before[0] ?? ''), getRow(before[1] ?? ''))
   expect(getTaskNames()).toEqual([before[1], before[0]])

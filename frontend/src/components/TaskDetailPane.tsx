@@ -138,7 +138,7 @@ export default function TaskDetailPane({
   const closeRef = useModalFocus<HTMLButtonElement>(isModal)
 
   const getListLabel = (id: string): Label => ({
-    emoji: '🟰',
+    emoji: '📋',
     text: lists.find((list) => list.id === id)?.name ?? 'No list',
   })
 

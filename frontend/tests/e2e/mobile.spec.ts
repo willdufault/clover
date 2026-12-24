@@ -2,9 +2,12 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createSeed, makeSeedTask } from '../fakeBackend'
 import { getTomorrow } from '../../src/dates'
 import {
+  openSortMenu,
+  pickSort,
   captureErrors,
   getCenter,
   startTouch,
+  getDropLineSide,
   getDropLineSides,
   longPress,
   mockApi,
@@ -16,8 +19,27 @@ import {
 
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
 
+test('adding a task while scrolled down brings the new task into view', async ({ page }) => {
+  const errors = captureErrors(page)
+  const data = createSeed()
+  for (let index = 0; index < 20; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
+  await mockApi(page, data)
+  await page.goto('./')
+  const rows = page.locator('main [data-kind="task"]')
+  await expect(rows).toHaveCount(22)
+
+  await page.locator('main').evaluate((element) => (element.scrollTop = element.scrollHeight))
+  await expect(rows.first()).not.toBeInViewport()
+
+  await page.getByPlaceholder('Add a task').fill('Call mom')
+  await page.getByPlaceholder('Add a task').press('Enter')
+
+  await expect(rows.filter({ hasText: 'Call mom' })).toBeInViewport()
+  expect(errors).toEqual([])
+})
+
 const getTitles = async (rows: Locator) =>
-  (await rows.locator('span.break-words').allInnerTexts()).map((title) => title.trim())
+  (await rows.locator('[data-title]').allInnerTexts()).map((title) => title.trim())
 
 test('the lists drawer opens and closes', async ({ page }) => {
   const errors = captureErrors(page)
@@ -252,8 +274,7 @@ test('a touch drag from the middle collapses the row and marks the drop target',
   await touch.move(await getCenter(rows.first()))
   expect(await rows.nth(2).boundingBox()).toBeNull()
   expect((await rows.nth(3).boundingBox())?.y).toBe(third?.y)
-  await expect(rows.first()).toHaveClass(/before:bg-selected-ink/)
-  expect(await rows.first().evaluate((element) => getComputedStyle(element, '::before').height)).toBe('2px')
+  expect(await getDropLineSide(rows.first())).toBe('above')
   await touch.up()
 
   await expect.poll(() => getTitles(rows)).toEqual([before[2], before[0], before[1], before[3], before[4]])
@@ -320,7 +341,7 @@ test('holding still keeps the list in place and shows no drop line before the me
   const touch = await startTouch(page, await getCenter(rows.first()))
   await page.locator('[data-overlay]').waitFor()
   expect(await rows.last().boundingBox()).toEqual(below)
-  await expect(page.locator('main [class*="before:bg-selected-ink"]')).toHaveCount(0)
+  expect(await getDropLineSides(rows)).toEqual([null, null])
   await expect(page.getByRole('menu')).toBeVisible()
 
   await touch.up()
@@ -448,23 +469,45 @@ test('the sort menu stays on screen and Sort hides on an empty list', async ({ p
   await mockApi(page)
   await page.goto('./')
   const menu = page.getByRole('menu')
+  const actions = page.getByRole('button', { name: 'List actions' })
+  const sortRow = page.getByRole('menuitem', { name: 'Sort' })
   const isMenuOnScreen = async () => {
     const box = await menu.boundingBox()
     return !!box && box.x >= 0 && box.x + box.width <= 375
   }
 
-  await page.getByRole('button', { name: 'Sort' }).tap()
+  await actions.tap()
   expect(await isMenuOnScreen()).toBe(true)
 
-  await page.getByRole('menuitem', { name: 'Priority' }).tap()
-  await page.getByRole('button', { name: 'Clear sort: Priority' }).tap()
-  await expect(page.getByRole('button', { name: 'Sort' })).toBeVisible()
+  await sortRow.tap()
+  await expect(page.getByLabel('Back')).toBeVisible()
+  expect(await isMenuOnScreen()).toBe(true)
+
+  await page.getByRole('menuitemradio', { name: 'Priority' }).tap()
   await expect(menu).toHaveCount(0)
+  await openSortMenu(page, true)
+  await expect(page.getByRole('menuitemradio', { name: 'Priority' })).toBeChecked()
+  await page.getByLabel('Back').tap()
+  await expect(sortRow).toContainText('Priority')
+  await page.keyboard.press('Escape')
+
+  await pickSort(page, 'Manual', true)
+  await actions.tap()
+  await expect(sortRow).not.toContainText('Priority')
+  await page.keyboard.press('Escape')
 
   await page.getByLabel('Open lists').tap()
   await page.locator('nav').getByText('Home').tap()
   await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Sort' })).toHaveCount(0)
+  await actions.tap()
+  await expect(page.getByRole('menuitem', { name: 'Rename list' })).toBeVisible()
+  await expect(sortRow).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await page.getByLabel('Open lists').tap()
+  await page.locator('nav').getByText('Today').tap()
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
+  await expect(actions).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

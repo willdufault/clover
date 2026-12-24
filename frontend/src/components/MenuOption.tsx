@@ -5,14 +5,12 @@ export function MenuOption({
   emoji,
   label,
   checked,
-  isMarked = checked,
   isDanger,
   onClick,
 }: {
   emoji?: string
   label: string
   checked?: boolean
-  isMarked?: boolean
   isDanger?: boolean
   onClick: () => void
 }) {
@@ -27,7 +25,7 @@ export function MenuOption({
       <span title={label} className="min-w-0 flex-1 truncate">
         {label}
       </span>
-      {isMarked && <Emoji symbol="✔️" size="small" />}
+      {checked && <Emoji symbol="✔️" size="small" />}
     </button>
   )
 }

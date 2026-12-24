@@ -8,11 +8,8 @@ import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { EditableText } from './EditableText'
 import type { OpenContextMenu } from './ContextMenu'
-import { Popover, convertRemToPx } from './Popover'
-import { getAnchor, type PickerAnchor } from './Picker'
 import { TaskRow } from './TaskRow'
-import { SortMenu } from './SortMenu'
-import { MenuOption } from './MenuOption'
+import { ListMenu } from './ListMenu'
 import { Emoji } from './Emoji'
 import { Logo } from './Logo'
 
@@ -27,8 +24,6 @@ function TitleEmoji({ listId }: { listId: string }) {
     )
   )
 }
-
-const LIST_MENU_WIDTH = 12.5
 
 const MAIN_CLASS =
   'min-w-0 flex-1 overflow-x-clip overflow-y-auto scrollbar-gutter-stable px-3 pt-3 max-sm:scroll-pb-24 sm:p-5 lg:px-8 lg:py-10'
@@ -105,9 +100,7 @@ export default function TaskPane({
   inert: boolean
   isWide: boolean
 }) {
-  const [listMenuAnchor, setListMenuAnchor] = useState<PickerAnchor | null>(null)
   const [renameRequest, setRenameRequest] = useState(0)
-  const closeListMenu = () => setListMenuAnchor(null)
   const mainRef = useRef<HTMLElement>(null)
   const columnClass = 'mx-auto w-full ' + (isWide ? 'max-w-240' : 'max-w-190')
 
@@ -146,47 +139,16 @@ export default function TaskPane({
           </div>
 
           <div className="flex min-h-11 shrink-0">
-            {tasks.length > 0 && <SortMenu sort={sort} onSort={onSort} />}
-            {isRenamable && (
-              <button
-                aria-label="List actions"
-                aria-haspopup="menu"
-                aria-expanded={!!listMenuAnchor}
-                onClick={(event) => setListMenuAnchor(getAnchor(event))}
-                className={ICON_BUTTON_CLASS + ' size-11'}
-              >
-                <Emoji symbol="⚙️" />
-              </button>
-            )}
+            <ListMenu
+              listName={listName}
+              sort={sort}
+              isSortable={tasks.length > 0}
+              isRenamable={isRenamable}
+              onSort={onSort}
+              onRename={() => setRenameRequest((count) => count + 1)}
+              onDelete={() => onDeleteList(selectedListId)}
+            />
           </div>
-          {listMenuAnchor && (
-            <Popover
-              x={listMenuAnchor.rect.right - convertRemToPx(LIST_MENU_WIDTH)}
-              y={listMenuAnchor.rect.bottom + 4}
-              width={convertRemToPx(LIST_MENU_WIDTH)}
-              title={listName}
-              shouldFocusFirst={listMenuAnchor.isKeyboard}
-              onClose={closeListMenu}
-            >
-              <MenuOption
-                emoji="✏️"
-                label="Rename list"
-                onClick={() => {
-                  closeListMenu()
-                  setRenameRequest((count) => count + 1)
-                }}
-              />
-              <MenuOption
-                emoji="🗑️"
-                label="Delete list"
-                isDanger
-                onClick={() => {
-                  closeListMenu()
-                  onDeleteList(selectedListId)
-                }}
-              />
-            </Popover>
-          )}
         </div>
 
         <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:order-last max-sm:mt-auto max-sm:bg-surface max-sm:pb-5">

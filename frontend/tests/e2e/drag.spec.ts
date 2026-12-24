@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createSeed, makeSeedTask } from '../fakeBackend'
 import {
+  openSortMenu,
+  pickSort,
   getBox,
   captureErrors,
   drag,
@@ -24,7 +26,7 @@ test('dragging a task onto the last sidebar list moves it, and onto Today adds i
   await drag(page, main.getByText('Milk', { exact: true }), nav.getByText('Home'))
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g1')?.listId).toBe('home')
   await expect(main.getByText('Milk', { exact: true })).toHaveCount(0)
-  await expect(getNavRow(page, 'Home')).toHaveText('🟰Home1')
+  await expect(getNavRow(page, 'Home')).toHaveText(/Home1$/)
 
   await waitForDropAnimation(page)
   await drag(page, main.getByText('Eggs', { exact: true }), getNavRow(page, 'Today'))
@@ -82,7 +84,7 @@ const createRichSeed = () => {
 const getDragOverlay = (page: Page) => page.locator('[data-overlay]')
 
 const getTitles = async (rows: Locator) =>
-  (await rows.locator('span.break-words').allInnerTexts()).map((title) => title.trim())
+  (await rows.locator('[data-title]').allInnerTexts()).map((title) => title.trim())
 
 const getBoxes = (rows: Locator) =>
   rows.evaluateAll((elements) =>
@@ -240,14 +242,13 @@ test('a dragged list order survives a reload', async ({ page }) => {
   await mockApi(page)
   await page.goto('./')
   const lists = page.locator('nav [data-kind="list"]')
-  const getNames = () => lists.allTextContents()
-  await expect.poll(getNames).toEqual(['🟰Groceries2', '🟰Work3', '🟰Home'])
+  await expect(lists).toHaveText([/Groceries2$/, /Work3$/, /Home$/])
 
   await dropOn(page, lists.first(), lists.last(), 0.75)
-  await expect.poll(getNames).toEqual(['🟰Work3', '🟰Home', '🟰Groceries2'])
+  await expect(lists).toHaveText([/Work3$/, /Home$/, /Groceries2$/])
 
   await page.reload()
-  await expect.poll(getNames).toEqual(['🟰Work3', '🟰Home', '🟰Groceries2'])
+  await expect(lists).toHaveText([/Work3$/, /Home$/, /Groceries2$/])
   await expect(page.locator('main').getByRole('heading', { name: 'Work' })).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -310,20 +311,21 @@ test('dragging a task does not reorder while sorted but still moves it to a list
   const backend = await mockApi(page, createRichSeed())
   await page.goto('./')
   const rows = page.locator('main [data-kind="task"]')
-  await page.getByRole('button', { name: 'Sort' }).click()
-  await page.getByRole('menuitem', { name: 'Priority' }).click()
+  await pickSort(page, 'Priority')
   const sorted = await getTitles(rows)
 
   expect(await dragFirstToLast(page, rows)).toEqual([])
   await waitForDropAnimation(page)
   await expect.poll(() => getTitles(rows)).toEqual(sorted)
-  await expect(page.getByRole('button', { name: /^Clear sort/ })).toBeVisible()
+  await openSortMenu(page)
+  await expect(page.getByRole('menuitemradio', { name: 'Priority' })).toBeChecked()
+  await page.keyboard.press('Escape')
 
   await drag(page, rows.filter({ hasText: 'Eggs' }), page.locator('nav').getByText('Work'))
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('work')
   await waitForDropAnimation(page)
 
-  await page.getByRole('button', { name: /^Clear sort/ }).click()
+  await pickSort(page, 'Manual')
   const before = await getTitles(rows)
   expect(await dragFirstToLast(page, rows)).toEqual(['below'])
   await expect.poll(() => getTitles(rows)).toEqual([...before.slice(1), before[0]])

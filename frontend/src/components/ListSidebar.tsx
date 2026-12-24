@@ -112,7 +112,7 @@ export default function ListSidebar({
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <Emoji symbol="🟰" size="small" />
+                  <Emoji symbol="📋" size="small" />
                   <span data-title className="line-clamp-1 min-w-0 break-words">
                     {list.name}
                   </span>

@@ -22,6 +22,6 @@ export const SMART_LIST_NAMES: Partial<Record<string, string>> = {
 }
 
 export const SMART_LIST_EMOJIS: Partial<Record<string, string>> = {
-  [ALL_LIST_ID]: '📋',
+  [ALL_LIST_ID]: '♾️',
   [TODAY_LIST_ID]: '☀️',
 }

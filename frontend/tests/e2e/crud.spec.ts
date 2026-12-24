@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { getToday } from '../../src/dates'
 import { createSeed, makeSeedTask } from '../fakeBackend'
-import { getBox, captureErrors, mockApi, getNavRow, pick, getStageButton } from './helpers'
+import { openSortMenu, pickSort, getBox, captureErrors, mockApi, getNavRow, pick, getStageButton } from './helpers'
 
 test('create, edit, set stage/due/Today and delete against the API', async ({ page }) => {
   const errors = captureErrors(page)
@@ -50,7 +50,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await page.keyboard.type('Chapter 3')
   await page.keyboard.press('Enter')
   const steps = aside.locator('[data-kind="step"]')
-  await expect(steps.locator('span.break-words')).toHaveText(['Chapter 1', 'Chapter 2', 'Chapter 3'])
+  await expect(steps.locator('[data-title]')).toHaveText(['Chapter 1', 'Chapter 2', 'Chapter 3'])
 
   await steps.getByText('Chapter 2').click()
   await page.keyboard.press('ControlOrMeta+a')
@@ -60,7 +60,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
     .filter({ hasText: 'Chapter 3' })
     .getByRole('button', { name: /^Delete step/ })
     .click()
-  await expect(steps.locator('span.break-words')).toHaveText(['Chapter 1', 'Chapter Two'])
+  await expect(steps.locator('[data-title]')).toHaveText(['Chapter 1', 'Chapter Two'])
 
   const chapterOne = aside.locator('[data-kind="step"]', { hasText: 'Chapter 1' })
   await chapterOne.getByRole('button', { name: 'Mark done' }).click()
@@ -69,15 +69,15 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
 
   await pick(page, getStageButton(aside), 'In progress')
   await aside.locator('input[type="date"]').fill('2030-01-02')
-  await expect(getNavRow(page, 'Today')).toHaveText('☀️Today')
+  await expect(getNavRow(page, 'Today')).toHaveText(/Today$/)
 
   await aside.getByRole('button', { name: 'Add to Today' }).click()
-  await expect(getNavRow(page, 'Today')).toHaveText('☀️Today1')
+  await expect(getNavRow(page, 'Today')).toHaveText(/Today1$/)
 
   await pick(page, aside.getByRole('button', { name: /^Priority: / }), 'High')
-  await expect(task.getByTitle('In Today')).toHaveText('☀️')
+  await expect(task.getByTitle('In Today')).toBeVisible()
   await expect(task).toContainText('Wed Jan 2')
-  await expect(task.getByTitle('High priority')).toHaveText('⏫')
+  await expect(task.getByTitle('High priority')).toBeVisible()
   await expect(task.getByRole('button', { name: 'Mark done' })).toHaveAttribute('title', 'In progress')
   await page.screenshot({ path: 'test-results/crud-panel.png' })
 
@@ -101,7 +101,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await expect.poll(() => backend.store.tasks.find((storedTask) => storedTask.title === 'Dune Messiah')?.due).toBeNull()
 
   await aside.getByRole('button', { name: 'Remove from Today' }).click()
-  await expect(getNavRow(page, 'Today')).toHaveText('☀️Today')
+  await expect(getNavRow(page, 'Today')).toHaveText(/Today$/)
   await expect(task.getByTitle('In Today')).toHaveCount(0)
 
   await page.keyboard.press('Escape')
@@ -125,15 +125,15 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
 
   const main = page.locator('main')
   const rows = main.locator('[data-kind="task"]')
-  await expect(getNavRow(page, 'All')).toHaveText('📋All5')
-  await expect(getNavRow(page, 'Groceries')).toHaveText('🟰Groceries2')
-  await expect(getNavRow(page, 'Home')).toHaveText('🟰Home')
+  await expect(getNavRow(page, 'All')).toHaveText(/All5$/)
+  await expect(getNavRow(page, 'Groceries')).toHaveText(/Groceries2$/)
+  await expect(getNavRow(page, 'Home')).toHaveText(/Home$/)
 
   await getNavRow(page, 'All').click()
   await page.getByPlaceholder('Add a task').fill('Call mom')
   await page.getByPlaceholder('Add a task').press('Enter')
   await expect(rows.first()).toContainText('Call mom')
-  await expect(getNavRow(page, 'All')).toHaveText('📋All6')
+  await expect(getNavRow(page, 'All')).toHaveText(/All6$/)
   expect(backend.store.tasks.find((task) => task.title === 'Call mom')).toMatchObject({
     listId: null,
     isAddedToToday: false,
@@ -149,8 +149,8 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   await page.getByPlaceholder('Add a task').press('Enter')
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('Water plants')
-  await expect(getNavRow(page, 'Today')).toHaveText('☀️Today1')
-  await expect(getNavRow(page, 'All')).toHaveText('📋All7')
+  await expect(getNavRow(page, 'Today')).toHaveText(/Today1$/)
+  await expect(getNavRow(page, 'All')).toHaveText(/All7$/)
 
   await getNavRow(page, 'All').click()
   const water = rows.filter({ hasText: 'Water plants' })
@@ -168,7 +168,7 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   await page.getByText('Delete', { exact: true }).click()
   await expect(call).toHaveCount(0)
   await expect(page.locator('aside')).toHaveCount(0)
-  await expect(getNavRow(page, 'All')).toHaveText('📋All5')
+  await expect(getNavRow(page, 'All')).toHaveText(/All5$/)
   expect(backend.store.tasks.some((task) => task.title === 'Call mom')).toBe(false)
 
   await rows.filter({ hasText: 'Review PR' }).click()
@@ -178,18 +178,25 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   expect(backend.store.tasks.some((task) => task.title === 'Review PR')).toBe(false)
 
   await expect(rows.first()).toContainText('Water plants')
-  await page.getByRole('button', { name: 'Sort' }).click()
-  await page.getByRole('menuitem', { name: 'Stage', exact: true }).click()
+  await page.getByRole('button', { name: 'List actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Sort' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Rename list' })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'Delete list' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await pickSort(page, 'Stage')
   await expect(rows.last()).toContainText('Water plants')
   await expect(rows.first()).toContainText('Update docs')
 
   await page.screenshot({ path: 'test-results/add-sort.png' })
-  await page.getByRole('button', { name: 'Sort: Stage', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Priority', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Clear sort: Stage' })).toHaveCount(0)
+  await pickSort(page, 'Priority')
+  await openSortMenu(page)
+  await expect(page.getByRole('menuitem', { name: 'Sort' })).toContainText('Priority')
+  await expect(page.getByRole('menuitemradio', { name: 'Priority', exact: true })).toBeChecked()
+  await expect(page.getByRole('menuitemradio', { name: 'Stage', exact: true })).not.toBeChecked()
+  await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Clear sort: Priority' }).click()
-  await expect(page.getByRole('button', { name: 'Sort', exact: true })).toBeVisible()
+  await pickSort(page, 'Manual')
   await expect(rows.first()).toContainText('Water plants')
   expect(errors).toEqual([])
 })
@@ -249,7 +256,7 @@ test('bulk range select, menu actions and delete each send one request', async (
   await eggs.click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Add to Today' }).click()
   await expect(main.getByTitle('In Today')).toHaveCount(3)
-  await expect(getNavRow(page, 'Today')).toHaveText('☀️Today3')
+  await expect(getNavRow(page, 'Today')).toHaveText(/Today3$/)
   expect(getGroceryTasks().map((task) => task.isAddedToToday)).toEqual([true, true, true])
   await expect(main.getByText('3 selected')).toBeVisible()
   await page.screenshot({ path: 'test-results/bulk.png' })
@@ -309,7 +316,7 @@ test('Move to list from the context menu moves the task', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Home' }).click()
 
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g1')?.listId).toBe('home')
-  await expect(getNavRow(page, 'Home')).toHaveText('🟰Home1')
+  await expect(getNavRow(page, 'Home')).toHaveText(/Home1$/)
   expect(errors).toEqual([])
 })
 

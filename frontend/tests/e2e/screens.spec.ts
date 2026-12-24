@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { addDays, getToday } from '../../src/dates'
 import { makeSeedTask } from '../fakeBackend'
-import { captureErrors, getNavRow, longPress, mockApi } from './helpers'
+import { openSortMenu, pickSort, captureErrors, getNavRow, longPress, mockApi } from './helpers'
 
 const VIEWPORTS: [number, number, boolean][] = [
   [320, 568, true],
@@ -97,17 +97,27 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await expect(compost).toBeVisible()
       await takeShot('list')
 
-      await press(page.getByRole('button', { name: 'Sort' }))
-      await takeShot('sort-menu')
-      await press(page.getByRole('menuitem', { name: 'Priority' }))
-      await takeShot('list-sorted')
-      await press(page.getByRole('button', { name: 'Clear sort: Priority' }))
-
       await press(page.getByLabel('List actions'))
       await expect(page.getByRole('menuitem', { name: 'Rename list' })).toBeVisible()
 
       await takeShot('list-menu')
       await dismiss()
+
+      await openSortMenu(page, isTouch)
+      await expect(page.getByRole('menuitemradio', { name: 'Manual' })).toBeVisible()
+      await takeShot('sort-menu', true)
+      await dismiss()
+
+      await pickSort(page, 'Due date', isTouch)
+      await takeShot('list-sorted')
+      await press(page.getByLabel('List actions'))
+      const sortRow = page.getByRole('menuitem', { name: 'Sort' })
+      await expect(sortRow).toContainText('Due date')
+      const renameRow = page.getByRole('menuitem', { name: 'Rename list' })
+      expect((await sortRow.boundingBox())?.height).toBe((await renameRow.boundingBox())?.height)
+      await takeShot('list-menu-sorted')
+      await dismiss()
+      await pickSort(page, 'Manual', isTouch)
 
       if (!isTouch) {
         const mend = rows.filter({ hasText: 'Mend the gap' })
