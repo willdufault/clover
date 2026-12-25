@@ -98,7 +98,7 @@ function SubmenuRow({
         aria-label={value ? `${label}: ${value}` : label}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={(event) => (open ? onOpenChange(false) : openPanel(event.currentTarget))}
+        onClick={(event) => (open && event.detail === 0 ? onOpenChange(false) : openPanel(event.currentTarget))}
         className={MENU_ITEM_CLASS}
       >
         {emoji && <Emoji symbol={emoji} />}

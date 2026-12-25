@@ -339,6 +339,27 @@ test('Move to list from the context menu moves the task', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('clicking a hovered submenu row keeps the submenu open', async ({ page }) => {
+  const errors = captureErrors(page)
+  const backend = await mockApi(page)
+  await page.goto('./')
+
+  await openSortMenu(page)
+  await page.getByRole('menuitem', { name: 'Sort' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click()
+  await openSortMenu(page)
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Priority' })).toBeChecked()
+  await page.keyboard.press('Escape')
+
+  await page.locator('main [data-kind="task"]', { hasText: 'Milk' }).click({ button: 'right' })
+  const priorityRow = page.getByRole('menuitem', { name: 'Set priority' })
+  await priorityRow.hover()
+  await priorityRow.click()
+  await page.getByRole('menuitemcheckbox', { name: 'High' }).click()
+  await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g1')?.priority).toBe('high')
+  expect(errors).toEqual([])
+})
+
 test('the submenu stays open while the mouse crosses the gap to it', async ({ page }) => {
   const errors = captureErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })

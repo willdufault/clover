@@ -822,6 +822,19 @@ test('opening the list menu by keyboard focuses the first item and closing resto
   expect(getListActions()).toHaveFocus()
 })
 
+test('Enter and Space open and close a submenu', async () => {
+  const user = await setup()
+  getListActions().focus()
+  await user.keyboard('{Enter}')
+
+  for (const key of ['{Enter}', ' ']) {
+    await user.keyboard(key)
+    expect(getSortRow()).toHaveAttribute('aria-expanded', 'true')
+    await user.keyboard(key)
+    expect(getSortRow()).toHaveAttribute('aria-expanded', 'false')
+  }
+})
+
 test('on phones the sort submenu replaces the sheet and Escape goes back', async () => {
   stubViewport(375, true)
   const user = await setup()
