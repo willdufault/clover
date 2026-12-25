@@ -42,10 +42,6 @@ input {
   accent-color: var(--color-selected-ink);
 }
 
-input[type='date']::-webkit-calendar-picker-indicator {
-  display: none;
-}
-
 @media (pointer: coarse) {
   .touch-hit {
     position: relative;

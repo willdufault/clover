@@ -25,7 +25,7 @@ export function MenuOption({
       role={checked === undefined ? 'menuitem' : checkableRole}
       aria-checked={checked}
       onClick={onClick}
-      className={MENU_ITEM_CLASS + (isDanger ? ' text-danger!' : '') + (isMuted ? ' text-muted!' : '')}
+      className={MENU_ITEM_CLASS + (isDanger ? ' text-danger' : '') + (isMuted ? ' text-muted' : '')}
     >
       {emoji && <Emoji symbol={emoji} />}
       <span title={label} className="min-w-0 flex-1 truncate">
