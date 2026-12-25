@@ -45,7 +45,7 @@ function PickDateItem({ value, onPick }: { value?: string; onPick: (date: string
 
 function SubmenuRow({
   label,
-  name,
+  name = label,
   emoji,
   value,
   submenu,
@@ -94,14 +94,7 @@ function SubmenuRow({
         className={MENU_ITEM_CLASS}
       >
         {emoji && <Emoji symbol={emoji} />}
-        {name ? (
-          <span className={'min-w-0 flex-1 truncate' + (value ? '' : ' text-muted')}>{value ?? name}</span>
-        ) : (
-          <>
-            <span className="flex-1 whitespace-nowrap">{label}</span>
-            {value && <span className="min-w-0 truncate text-sm text-muted">{value}</span>}
-          </>
-        )}
+        <span className={'min-w-0 flex-1 truncate' + (value ? '' : ' text-muted')}>{value ?? name}</span>
         <span aria-hidden className="text-muted">
           ›
         </span>
