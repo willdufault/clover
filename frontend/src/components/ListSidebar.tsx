@@ -128,8 +128,7 @@ export default function ListSidebar({
             onAdd={onCreateList}
             emojiSize="small"
             className={
-              SIDEBAR_ROW_SIZE_CLASS +
-              'divided-row after:inset-x-3 focus-within:bg-highlight focus-within:ring-1 focus-within:ring-selected-ink'
+              SIDEBAR_ROW_SIZE_CLASS + 'focus-within:bg-highlight focus-within:ring-1 focus-within:ring-selected-ink'
             }
           />
         </nav>
