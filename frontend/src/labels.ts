@@ -3,6 +3,14 @@ import enums from './shared/enums.json'
 
 export type Label = { emoji: string; text: string }
 
+export const getListLabel = (name: string): Label => {
+  const [first] = new Intl.Segmenter().segment(name)
+  const emoji = first?.segment ?? ''
+  const text = name.slice(emoji.length).trim()
+
+  return /\p{Emoji_Presentation}|\uFE0F/u.test(emoji) && text ? { emoji, text } : { emoji: '📋', text: name }
+}
+
 const STAGE_LABELS: Record<string, Label> = {
   open: { emoji: '⬜️', text: 'Open' },
   inProgress: { emoji: '⚡️', text: 'In progress' },

@@ -1,5 +1,13 @@
 import { formatDueDate } from '../dates'
-import { PRIORITIES, getPriorityLabel, REPEAT_FREQUENCIES, getRepeatLabel, STAGES, getStageLabel } from '../labels'
+import {
+  getListLabel,
+  PRIORITIES,
+  getPriorityLabel,
+  REPEAT_FREQUENCIES,
+  getRepeatLabel,
+  STAGES,
+  getStageLabel,
+} from '../labels'
 import { RowKind, type TaskList, type TaskPatch } from '../types'
 import { convertRemToPx } from './Popover'
 import { Menu, type MenuItem } from './Menu'
@@ -11,23 +19,32 @@ const buildMoveItems = (
   lists: TaskList[],
   currentListId: string | null | undefined,
   onUpdate: (patch: TaskPatch) => void,
-): MenuItem[] =>
-  lists.length > 0
+): MenuItem[] => {
+  const currentList = lists.find((list) => list.id === currentListId)
+  const currentLabel = getListLabel(currentList?.name ?? '')
+
+  return lists.length > 0
     ? [
         {
           label: 'Move to list',
-          emoji: '📋',
-          value: lists.find((list) => list.id === currentListId)?.name,
-          submenu: lists.map((list) => ({
-            key: list.id,
-            label: list.name,
-            checked: list.id === currentListId,
-            isClearable: true,
-            action: () => onUpdate({ listId: list.id === currentListId ? null : list.id }),
-          })),
+          emoji: currentLabel.emoji,
+          value: currentList && currentLabel.text,
+          submenu: lists.map((list) => {
+            const { emoji, text } = getListLabel(list.name)
+
+            return {
+              key: list.id,
+              emoji,
+              label: text,
+              checked: list.id === currentListId,
+              isClearable: true,
+              action: () => onUpdate({ listId: list.id === currentListId ? null : list.id }),
+            }
+          }),
         },
       ]
     : []
+}
 
 export type ContextMenuState = {
   x: number

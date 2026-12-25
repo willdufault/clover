@@ -987,6 +987,41 @@ test('the detail pane moves the task to another list', async () => {
   )
 })
 
+test("a list name's leading emoji replaces the list icon", async () => {
+  backend.store.lists[0] = { id: 'groceries', name: '📚 Books', order: 0 }
+  const user = await setup()
+  expect(within(getNav()).getByText('📚')).toBeInTheDocument()
+  expect(within(getNav()).getByText('Books')).toBeInTheDocument()
+  expect(within(getMain()).getByRole('heading', { name: '📚 Books' })).toBeInTheDocument()
+
+  await user.click(within(getMain()).getByText('Milk'))
+  const listRow = within(getAside()).getByRole('button', { name: 'List: Books' })
+  expect(within(listRow).getByText('📚')).toBeInTheDocument()
+  expect(within(listRow).getByText('Books')).toBeInTheDocument()
+
+  await user.click(listRow)
+  const option = screen.getByRole('menuitemcheckbox', { name: 'Books' })
+  expect(option).toBeChecked()
+  expect(within(option).getByText('📚')).toBeInTheDocument()
+  await user.keyboard('{Escape}')
+
+  await rightClick(user, getRow('Milk'))
+  const moveRow = screen.getByRole('menuitem', { name: 'Move to list' })
+  expect(within(moveRow).getByText('📚')).toBeInTheDocument()
+  expect(within(moveRow).getByText('Books')).toBeInTheDocument()
+  expect(within(getMain()).queryByText('📋')).not.toBeInTheDocument()
+})
+
+test('a plain list name shows the default list icon', async () => {
+  const user = await setup()
+  expect(within(getMain()).getByText('📋')).toBeInTheDocument()
+
+  await rightClick(user, getRow('Milk'))
+  await user.hover(screen.getByText('Move to list'))
+  const option = screen.getByRole('menuitemcheckbox', { name: 'Groceries' })
+  expect(within(option).getByText('📋')).toBeInTheDocument()
+})
+
 test('choosing the current list in the panel removes the task from it', async () => {
   const user = await setup()
   await user.click(within(getNav()).getByText('All'))

@@ -21,7 +21,8 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await page.keyboard.type('📚 Books')
   await page.keyboard.press('Enter')
   await expect(main.getByRole('heading', { name: '📚 Books' })).toBeVisible()
-  await expect(nav.getByText('📚 Books')).toBeVisible()
+  await expect(nav.getByText('📚', { exact: true })).toBeVisible()
+  await expect(nav.getByText('Books', { exact: true })).toBeVisible()
 
   await page.getByPlaceholder('Add a task').fill('Dune')
   await page.getByPlaceholder('Add a task').press('Enter')
@@ -93,7 +94,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   expect(backend.store.steps.find((step) => step.title === 'Chapter 1')).toMatchObject({ stage: 'done' })
   expect(backend.store.steps.map((step) => step.title)).toEqual(['2% lactose free', 'Chapter 1', 'Chapter Two'])
 
-  await nav.getByText('📚 Books').click()
+  await nav.getByText('Books', { exact: true }).click()
   await task.click()
   await pick(page, aside.getByRole('button', { name: /^Due date: / }), 'Wed Jan 2 2030', 'menuitemcheckbox')
   await expect(task).not.toContainText('Wed Jan 2')
@@ -106,9 +107,9 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await page.keyboard.press('Escape')
   await expect(aside).toHaveCount(0)
 
-  await nav.getByText('📚 Books').click({ button: 'right' })
+  await nav.getByText('Books', { exact: true }).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Delete list', exact: true }).click()
-  await expect(nav.getByText('📚 Books')).toHaveCount(0)
+  await expect(nav.getByText('Books', { exact: true })).toHaveCount(0)
   await expect(main.getByRole('heading', { name: 'Home' })).toBeVisible()
 
   await getNavRow(page, 'All').click()

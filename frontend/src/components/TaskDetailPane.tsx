@@ -3,6 +3,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { formatDueDate, isOverdue } from '../dates'
 import {
   getDueLabel,
+  getListLabel,
   isCompleted,
   PRIORITIES,
   getPriorityLabel,
@@ -10,7 +11,6 @@ import {
   getRepeatLabel,
   STAGES,
   getStageLabel,
-  type Label,
 } from '../labels'
 import {
   getDoneTextClass,
@@ -127,10 +127,7 @@ export default function TaskDetailPane({
 }) {
   const closeRef = useModalFocus<HTMLButtonElement>(isModal)
 
-  const getListLabel = (id: string): Label => ({
-    emoji: '📋',
-    text: lists.find((list) => list.id === id)?.name ?? '',
-  })
+  const getListOption = (id: string) => getListLabel(lists.find((list) => list.id === id)?.name ?? '')
 
   const renderStepRow = (step: Step) => (
     <SortableRow
@@ -242,11 +239,10 @@ export default function TaskDetailPane({
               value={task.listId ?? ''}
               clearedValue=""
               options={lists.map((list) => list.id)}
-              getLabel={getListLabel}
-              shouldShowIcons={false}
+              getLabel={getListOption}
               onChange={(listId) => onUpdateTask({ listId: listId || null })}
             >
-              {getListLabel(task.listId ?? '').text}
+              {getListOption(task.listId ?? '').text}
             </Picker>
           )}
         </div>

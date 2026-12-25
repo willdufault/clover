@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { SAFE_AREA_CLASS, ICON_BUTTON_CLASS, getSidebarRowClass, SIDEBAR_ROW_SIZE_CLASS } from '../styles'
-import { isCompleted } from '../labels'
+import { getListLabel, isCompleted } from '../labels'
 import { RowKind, type Task, type TaskList } from '../types'
 import { ALL_LIST_ID, SMART_LIST_EMOJIS, SMART_LIST_NAMES, TODAY_LIST_ID, filterTasksInList } from '../smartLists'
 import { logout } from '../api'
@@ -112,9 +112,9 @@ export default function ListSidebar({
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <Emoji symbol="📋" size="small" />
+                  <Emoji symbol={getListLabel(list.name).emoji} size="small" />
                   <span data-title className="line-clamp-1 min-w-0 break-words">
-                    {list.name}
+                    {getListLabel(list.name).text}
                   </span>
                 </span>
                 <TaskCountBadge count={countOpenTasks(tasks, list.id)} isSelected={list.id === selectedListId} />

@@ -4,6 +4,7 @@ import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import type { SortField } from '../sort'
 import type { Task } from '../types'
 import { SMART_LIST_EMOJIS } from '../smartLists'
+import { getListLabel } from '../labels'
 import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { EditableText } from './EditableText'
@@ -13,8 +14,9 @@ import { ListMenu } from './ListMenu'
 import { Emoji } from './Emoji'
 import { Logo } from './Logo'
 
-function TitleEmoji({ listId }: { listId: string }) {
-  const emoji = SMART_LIST_EMOJIS[listId]
+function TitleEmoji({ listId, listName = '' }: { listId: string; listName?: string }) {
+  const listEmoji = listName && getListLabel(listName).emoji
+  const emoji = SMART_LIST_EMOJIS[listId] ?? (listName.startsWith(listEmoji) ? '' : listEmoji)
 
   return (
     emoji && (
@@ -117,7 +119,7 @@ export default function TaskPane({
         <div className="flex items-center justify-between gap-3 pl-3">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
             <div className="flex min-w-0 items-baseline">
-              <TitleEmoji listId={selectedListId} />
+              <TitleEmoji listId={selectedListId} listName={listName} />
               <EditableText
                 key={selectedListId}
                 editRequest={renameRequest}
