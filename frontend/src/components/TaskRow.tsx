@@ -23,13 +23,6 @@ const renderMetaItems = (task: Task) => {
 
   if (task.isAddedToToday) items.push(<Emoji key="today" symbol="☀️" size="small" label="In Today" />)
 
-  if (task.priority) {
-    const priorityLabel = getPriorityLabel(task.priority)
-    items.push(
-      <Emoji key="priority" symbol={priorityLabel.emoji} size="small" label={`${priorityLabel.text} priority`} />,
-    )
-  }
-
   if (task.due) {
     const dueText = getDueLabel(task.due)
     items.push(
@@ -41,6 +34,13 @@ const renderMetaItems = (task: Task) => {
         />
         <span className={isOverdue(task.due) ? 'text-danger' : ''}>{formatDueDate(task.due)}</span>
       </span>,
+    )
+  }
+
+  if (task.priority) {
+    const priorityLabel = getPriorityLabel(task.priority)
+    items.push(
+      <Emoji key="priority" symbol={priorityLabel.emoji} size="small" label={`${priorityLabel.text} priority`} />,
     )
   }
 

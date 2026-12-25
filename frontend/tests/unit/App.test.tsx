@@ -966,7 +966,7 @@ test('task properties follow one order in the menu, panel and row', async () => 
     [...getRow('Milk').querySelectorAll('p > span:not([aria-hidden])')].map(
       (span) => span.getAttribute('title') ?? span.textContent,
     ),
-  ).toEqual(['0/1', 'In Today', 'High priority', 'Due'])
+  ).toEqual(['0/1', 'In Today', 'Due', 'High priority'])
 })
 
 const getRepeatIcon = (name: string) => within(getRow(name)).queryByTitle(/^Repeats /)
