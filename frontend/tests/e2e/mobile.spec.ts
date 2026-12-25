@@ -2,20 +2,44 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createSeed, makeSeedTask } from '../fakeBackend'
 import { getTomorrow } from '../../src/dates'
 import {
+  openSortMenu,
+  pickSort,
   captureErrors,
   getCenter,
   startTouch,
+  getDropLineSide,
   getDropLineSides,
   longPress,
   mockApi,
   sweep,
   touchDrag,
   waitForDropAnimation,
+  getNavRow,
 } from './helpers'
 
 test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true })
 
-const getFirstLines = async (rows: Locator) => (await rows.allInnerTexts()).map((text) => text.split('\n')[0])
+test('adding a task while scrolled down brings the new task into view', async ({ page }) => {
+  const errors = captureErrors(page)
+  const data = createSeed()
+  for (let index = 0; index < 20; index++) data.tasks.push(makeSeedTask(`x${index}`, `Extra ${index}`, 'groceries'))
+  await mockApi(page, data)
+  await page.goto('./')
+  const rows = page.locator('main [data-kind="task"]')
+  await expect(rows).toHaveCount(22)
+
+  await page.locator('main').evaluate((element) => (element.scrollTop = element.scrollHeight))
+  await expect(rows.first()).not.toBeInViewport()
+
+  await page.getByPlaceholder('Add a task').fill('Call mom')
+  await page.getByPlaceholder('Add a task').press('Enter')
+
+  await expect(rows.filter({ hasText: 'Call mom' })).toBeInViewport()
+  expect(errors).toEqual([])
+})
+
+const getTitles = async (rows: Locator) =>
+  (await rows.locator('[data-title]').allInnerTexts()).map((title) => title.trim())
 
 test('the lists drawer opens and closes', async ({ page }) => {
   const errors = captureErrors(page)
@@ -32,8 +56,14 @@ test('the lists drawer opens and closes', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Work' })).toBeVisible()
 
   await page.getByLabel('Open lists').tap()
-  await page.mouse.click(360, 300)
+  await page.getByLabel('Close lists').tap()
   await expect(nav).toBeHidden()
+
+  await page.setViewportSize({ width: 700, height: 800 })
+  await page.getByLabel('Open lists').tap()
+  await page.mouse.click(600, 300)
+  await expect(nav).toBeHidden()
+  await page.setViewportSize({ width: 375, height: 667 })
 
   await page.getByLabel('Open lists').focus()
   await page.keyboard.press('Enter')
@@ -62,6 +92,22 @@ test('task detail opens full screen and closes', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('a failed save shows its error above the task panel', async ({ page }) => {
+  const backend = await mockApi(page)
+  const handle = backend.handle
+  backend.handle = (method, url, body) =>
+    method === 'PATCH' ? { status: 409, body: { error: 'Boom' } } : handle(method, url, body)
+  await page.goto('./')
+  await page.locator('[data-kind="task"]', { hasText: 'Milk' }).tap()
+
+  await page.locator('aside [data-kind="step"]').getByRole('button', { name: 'Mark done' }).tap()
+  await expect(page.getByRole('alert')).toContainText('Boom')
+
+  await page.getByRole('button', { name: 'Dismiss error' }).tap()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('aside')).toBeVisible()
+})
+
 test('long-press opens the context menu on screen and a submenu replaces it in place', async ({ page }) => {
   const errors = captureErrors(page)
   const backend = await mockApi(page)
@@ -71,7 +117,7 @@ test('long-press opens the context menu on screen and a submenu replaces it in p
   const row = rows.filter({ hasText: 'Eggs' })
 
   await longPress(page, row)
-  const deleteItem = page.getByRole('menuitem', { name: 'Delete' })
+  const deleteItem = page.getByRole('menuitem', { name: 'Delete task', exact: true })
   await expect(deleteItem).toBeVisible()
   await expect(page.locator('aside')).toHaveCount(0)
   await expect(page.locator('[data-overlay]')).toHaveCount(0)
@@ -92,37 +138,41 @@ test('long-press opens the context menu on screen and a submenu replaces it in p
   await expect(deleteItem).toBeHidden()
 
   await waitForDropAnimation(page)
-  await expect.poll(() => getFirstLines(rows)).toEqual(['Eggs', 'Milk'])
+  await expect.poll(() => getTitles(rows)).toEqual(['Eggs', 'Milk'])
 
   await row.tap()
   await expect(page.locator('aside').getByRole('heading', { name: 'Eggs' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
-test('long-press on a sidebar list opens its menu and step x buttons show on touch', async ({ page }) => {
+test('long-press on a sidebar list opens its menu, as does a step, and remove buttons show on touch', async ({
+  page,
+}) => {
   const errors = captureErrors(page)
   const backend = await mockApi(page)
   await page.goto('./')
 
   await page.getByLabel('Open lists').tap()
   await longPress(page, page.locator('nav [data-kind="list"]', { hasText: 'Home' }))
-  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Delete list', exact: true })).toBeVisible()
   await expect(page.getByText('Home', { exact: true }).last()).toBeVisible()
 
-  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByRole('menuitem', { name: 'Delete list', exact: true }).tap()
   await expect.poll(() => backend.store.lists.map((list) => list.id)).toEqual(['groceries', 'work'])
-  await page.mouse.click(360, 300)
+  await page.getByLabel('Close lists').tap()
 
   await page.locator('[data-kind="task"]', { hasText: 'Milk' }).tap()
-  const deleteStepButton = page.getByRole('button', { name: /^Delete step/ })
-  await expect(deleteStepButton).toBeVisible()
-  const hit = await deleteStepButton.evaluate((element) => {
+  await page.getByRole('button', { name: 'Add to Today' }).tap()
+  const removeButton = page.getByRole('button', { name: 'Remove from Today' })
+  await expect(removeButton).toBeVisible()
+  const hit = await removeButton.evaluate((element) => {
     const { width, height } = getComputedStyle(element, '::before')
     return [parseFloat(width), parseFloat(height)]
   })
   expect(Math.min(...hit)).toBeGreaterThanOrEqual(44)
 
-  await deleteStepButton.tap()
+  await longPress(page, page.locator('aside [data-kind="step"]'))
+  await page.getByRole('menuitem', { name: 'Delete step', exact: true }).tap()
   await expect.poll(() => backend.store.steps).toEqual([])
   expect(errors).toEqual([])
 })
@@ -164,7 +214,7 @@ const touchReorder = async (
   await expect(rows).toHaveCount(expected.length)
 
   await touchDrag(page, rows.last(), rows.first())
-  await expect.poll(() => getFirstLines(rows)).toEqual(expected)
+  await expect.poll(() => getTitles(rows)).toEqual(expected)
   expect(errors).toEqual([])
 }
 
@@ -198,7 +248,7 @@ test('a slow touch drag reorders instead of opening the menu', async ({ page }) 
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(2)
 
-  const before = await getFirstLines(rows)
+  const before = await getTitles(rows)
   const from = await getCenter(rows.last())
   const to = await getCenter(rows.first(), 0.25)
 
@@ -222,7 +272,7 @@ test('a slow touch drag reorders instead of opening the menu', async ({ page }) 
     { pointerX: from.x, top: to.y, bottom: from.y },
   )
 
-  await expect.poll(() => getFirstLines(rows)).toEqual(before.toReversed())
+  await expect.poll(() => getTitles(rows)).toEqual(before.toReversed())
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -236,7 +286,7 @@ test('a touch drag from the middle collapses the row and marks the drop target',
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(5)
 
-  const before = await getFirstLines(rows)
+  const before = await getTitles(rows)
   const third = await rows.nth(2).boundingBox()
 
   const touch = await startTouch(page, await getCenter(rows.nth(2)))
@@ -244,11 +294,10 @@ test('a touch drag from the middle collapses the row and marks the drop target',
   await touch.move(await getCenter(rows.first()))
   expect(await rows.nth(2).boundingBox()).toBeNull()
   expect((await rows.nth(3).boundingBox())?.y).toBe(third?.y)
-  await expect(rows.first()).toHaveClass(/before:bg-clover/)
-  expect(await rows.first().evaluate((element) => getComputedStyle(element, '::before').height)).toBe('2px')
+  expect(await getDropLineSide(rows.first())).toBe('above')
   await touch.up()
 
-  await expect.poll(() => getFirstLines(rows)).toEqual([before[2], before[0], before[1], before[3], before[4]])
+  await expect.poll(() => getTitles(rows)).toEqual([before[2], before[0], before[1], before[3], before[4]])
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -262,7 +311,7 @@ test('a touch drop back in its gap keeps the order and the hovered half picks th
   const rows = page.locator('main [data-kind="task"]')
   await expect(rows).toHaveCount(5)
 
-  const before = await getFirstLines(rows)
+  const before = await getTitles(rows)
   const touch = await startTouch(page, await getCenter(rows.nth(2)))
   await page.locator('[data-overlay]').waitFor()
   const hover = async (index: number, at: number, side: 'above' | 'below') => {
@@ -279,7 +328,7 @@ test('a touch drop back in its gap keeps the order and the hovered half picks th
   await hover(3, 0.25, 'above')
   await touch.up()
   await waitForDropAnimation(page)
-  expect(await getFirstLines(rows)).toEqual(before)
+  expect(await getTitles(rows)).toEqual(before)
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -312,7 +361,7 @@ test('holding still keeps the list in place and shows no drop line before the me
   const touch = await startTouch(page, await getCenter(rows.first()))
   await page.locator('[data-overlay]').waitFor()
   expect(await rows.last().boundingBox()).toEqual(below)
-  await expect(page.locator('main [class*="before:bg-clover"]')).toHaveCount(0)
+  expect(await getDropLineSides(rows)).toEqual([null, null])
   await expect(page.getByRole('menu')).toBeVisible()
 
   await touch.up()
@@ -334,7 +383,7 @@ test.describe('touch laptop', () => {
 
     await touchDrag(page, rows.filter({ hasText: 'Update' }), rows.first())
 
-    await expect.poll(() => getFirstLines(rows)).toEqual(['Update docs', 'Review PR', 'Reply to emails'])
+    await expect.poll(() => getTitles(rows)).toEqual(['Update docs', 'Review PR', 'Reply to emails'])
     expect(errors).toEqual([])
   })
 
@@ -347,7 +396,7 @@ test.describe('touch laptop', () => {
 
     await touchDrag(page, milk, nav.getByText('Home'))
     await waitForDropAnimation(page)
-    await touchDrag(page, milk, nav.getByText('Today', { exact: true }))
+    await touchDrag(page, milk, getNavRow(page, 'Today'))
     await waitForDropAnimation(page)
 
     await expect(milk).toBeVisible()
@@ -376,7 +425,7 @@ test.describe('iPad portrait', () => {
     await expect(page.locator('aside')).toHaveCount(0)
 
     await longPress(page, row)
-    const deleteItem = page.getByRole('menuitem', { name: 'Delete', exact: true })
+    const deleteItem = page.getByRole('menuitem', { name: 'Delete task', exact: true })
     await expect(deleteItem).toBeVisible()
 
     const menu = await page.getByRole('menu').boundingBox()
@@ -425,8 +474,8 @@ test('long-press Move to list moves the task to another list', async ({ page }) 
 
   await longPress(page, page.locator('[data-kind="task"]', { hasText: 'Eggs' }))
   await page.getByRole('menuitem', { name: 'Move to list' }).tap()
-  await expect(page.getByRole('menuitem', { name: 'Groceries' })).toHaveCount(0)
-  await page.getByRole('menuitem', { name: 'Work' }).tap()
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Groceries' })).toBeChecked()
+  await page.getByRole('menuitemcheckbox', { name: 'Work' }).tap()
 
   await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.listId).toBe('work')
   await expect(page.locator('main [data-kind="task"]', { hasText: 'Eggs' })).toHaveCount(0)
@@ -435,28 +484,38 @@ test('long-press Move to list moves the task to another list', async ({ page }) 
   expect(errors).toEqual([])
 })
 
-test('the sort menu stays on screen and Sort hides on an empty list', async ({ page }) => {
+test('the sort menu stays on screen', async ({ page }) => {
   const errors = captureErrors(page)
   await mockApi(page)
   await page.goto('./')
   const menu = page.getByRole('menu')
+  const actions = page.getByRole('button', { name: 'List actions' })
+  const sortRow = page.getByRole('menuitem', { name: 'Sort' })
   const isMenuOnScreen = async () => {
     const box = await menu.boundingBox()
     return !!box && box.x >= 0 && box.x + box.width <= 375
   }
 
-  await page.getByRole('button', { name: 'Sort' }).tap()
+  await actions.tap()
   expect(await isMenuOnScreen()).toBe(true)
 
-  await page.getByRole('menuitem', { name: 'Priority' }).tap()
-  await page.getByRole('button', { name: 'Clear sort: Priority' }).tap()
-  await expect(page.getByRole('button', { name: 'Sort' })).toBeVisible()
-  await expect(menu).toHaveCount(0)
+  await sortRow.tap()
+  await expect(page.getByLabel('Back')).toBeVisible()
+  expect(await isMenuOnScreen()).toBe(true)
 
-  await page.getByLabel('Open lists').tap()
-  await page.locator('nav').getByText('Home').tap()
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Sort' })).toHaveCount(0)
+  await page.getByRole('menuitemcheckbox', { name: 'Priority' }).tap()
+  await expect(menu).toHaveCount(0)
+  await openSortMenu(page, true)
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Priority' })).toBeChecked()
+  await page.getByLabel('Back').tap()
+  await expect(sortRow).toContainText('Priority')
+  await page.keyboard.press('Escape')
+
+  await pickSort(page, 'Priority', true)
+  await actions.tap()
+  await expect(sortRow).not.toContainText('Priority')
+  await page.keyboard.press('Escape')
+
   expect(errors).toEqual([])
 })
 
@@ -479,9 +538,9 @@ test.describe('phone sheet submenus', () => {
 
     await menu.getByRole('menuitem', { name: 'Set due date' }).tap()
     await expect(menu.getByLabel('Back')).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
+    await expect(menu.getByRole('menuitem', { name: 'Delete task', exact: true })).toHaveCount(0)
 
-    await menu.getByRole('menuitemradio', { name: 'Tomorrow' }).tap()
+    await menu.getByRole('menuitemcheckbox', { name: 'Tomorrow' }).tap()
     await expect(menu).toHaveCount(0)
     await expect.poll(() => backend.store.tasks.find((task) => task.id === 'g2')?.due).toBe(getTomorrow())
     expect(errors).toEqual([])
@@ -506,7 +565,7 @@ test.describe('tablet', () => {
     }
 
     await longPress(page, row)
-    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Delete task', exact: true })).toBeVisible()
 
     const box = await menu.boundingBox()
     const rowBox = await row.boundingBox()
@@ -518,7 +577,7 @@ test.describe('tablet', () => {
     await menu.getByRole('menuitem', { name: 'Move to list' }).tap()
     const back = menu.getByLabel('Back')
     await expect(back).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
+    await expect(menu.getByRole('menuitem', { name: 'Delete task', exact: true })).toHaveCount(0)
     expect(await isMenuOnScreen()).toBe(true)
     expect((await menu.boundingBox())?.height).toBeLessThanOrEqual(384)
     expect(await menu.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
@@ -530,7 +589,7 @@ test.describe('tablet', () => {
     const backBox = await back.boundingBox()
     expect(menuBox && backBox && backBox.y >= menuBox.y && backBox.y - menuBox.y < 12).toBe(true)
 
-    const last = menu.getByRole('menuitem', { name: 'List 20' })
+    const last = menu.getByRole('menuitemcheckbox', { name: 'List 20' })
     await expect(last).toBeInViewport()
 
     await last.tap()

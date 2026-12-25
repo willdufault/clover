@@ -4,9 +4,9 @@ import { RowKind } from '../types'
 import type { MenuAnchor } from './ContextMenu'
 
 const OVERLAY_BG: Record<RowKind, string> = {
-  [RowKind.List]: 'bg-parchment',
-  [RowKind.Task]: 'bg-linen',
-  [RowKind.Step]: 'bg-parchment',
+  [RowKind.List]: 'bg-sidebar',
+  [RowKind.Task]: 'bg-surface',
+  [RowKind.Step]: 'bg-surface',
 }
 
 export const DropAfterContext = createContext(false)
@@ -90,7 +90,7 @@ export function SortableRow({
     <Wrapper
       inert
       data-overlay
-      className={'pointer-events-none h-full overflow-hidden rounded-lg shadow-md ' + OVERLAY_BG[kind]}
+      className={'pointer-events-none h-full overflow-hidden rounded-md border border-edge ' + OVERLAY_BG[kind]}
     >
       <Tag className={rowClass}>{children}</Tag>
     </Wrapper>
@@ -105,7 +105,7 @@ export function SortableRow({
   const dropIndicator =
     !isOver || activeIndex === -1
       ? ''
-      : 'relative before:absolute before:inset-x-1 before:h-0.5 before:rounded-full before:bg-clover ' +
+      : 'relative before:absolute before:inset-x-1 before:h-0.5 before:rounded-full before:bg-selected-ink ' +
         (isDropAfter ? 'before:bottom-0 ' : 'before:top-0 ')
 
   const { isPressing, onTouchStart: onPressStart, ...longPressHandlers } = useLongPress(onContextMenu, isDragging)

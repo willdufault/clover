@@ -1,12 +1,14 @@
-import { isCompleted, PRIORITIES, STAGES } from './labels'
+import { isCompleted, STAGES } from './labels'
 import type { Task } from './types'
 
 export type SortField = 'stage' | 'due' | 'priority'
 
+const PRIORITY_SORT_ORDER = ['high', null, 'low']
+
 const SORT_KEYS = {
   stage: (task: Task) => STAGES.indexOf(task.stage),
   due: (task: Task) => task.due ?? '9999-99-99',
-  priority: (task: Task) => PRIORITIES.indexOf(task.priority),
+  priority: (task: Task) => PRIORITY_SORT_ORDER.indexOf(task.priority),
 }
 
 export const sortByOrder = <T extends { order: number }>(items: T[]) => items.toSorted((a, b) => a.order - b.order)

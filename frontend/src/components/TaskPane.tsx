@@ -1,36 +1,34 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faTrashCan } from '@fortawesome/free-regular-svg-icons'
-import { faBars, faEllipsis, faPen, faXmark } from '@fortawesome/free-solid-svg-icons'
-import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS, META_TEXT_CLASS } from '../styles'
+import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import type { SortField } from '../sort'
 import type { Task } from '../types'
-import { SMART_LIST_ICONS } from '../smartLists'
+import { SMART_LIST_EMOJIS } from '../smartLists'
+import { getListLabel } from '../labels'
 import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { EditableText } from './EditableText'
 import type { OpenContextMenu } from './ContextMenu'
-import { Popover, convertRemToPx } from './Popover'
-import { getAnchor, type PickerAnchor } from './Picker'
 import { TaskRow } from './TaskRow'
-import { SortMenu } from './SortMenu'
-import { MenuOption } from './MenuOption'
+import { ListMenu } from './ListMenu'
+import { Emoji } from './Emoji'
+import { Logo } from './Logo'
 
-function TitleIcon({ listId }: { listId: string }) {
-  const icon = SMART_LIST_ICONS[listId]
+function TitleEmoji({ listId, listName = '' }: { listId: string; listName?: string }) {
+  const listEmoji = listName && getListLabel(listName).emoji
+  const emoji = SMART_LIST_EMOJIS[listId] ?? (listName.startsWith(listEmoji) ? '' : listEmoji)
 
   return (
-    icon && (
-      <span className="mr-[calc(var(--spacing-icon)-0.25rem)] flex h-10 items-center text-3xl text-clover sm:text-4xl">
-        <FontAwesomeIcon icon={icon} className="text-2xl sm:text-3xl" />
+    emoji && (
+      <span aria-hidden className="mr-2.5 text-2xl">
+        {emoji}
       </span>
     )
   )
 }
 
 const MAIN_CLASS =
-  'min-w-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable] px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:pt-8'
+  'min-w-0 flex-1 overflow-x-clip overflow-y-auto scrollbar-gutter-stable px-3 pt-3 max-sm:scroll-pb-24 sm:p-5 lg:px-8 lg:py-10'
 
 function Progress({
   tasks,
@@ -45,29 +43,19 @@ function Progress({
   const countedTotal = tasks.filter((task) => task.stage !== 'cancelled').length
 
   return (
-    <div className={'mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 px-2 ' + META_TEXT_CLASS}>
-      <span className="text-base lining-nums tabular-nums">
+    <>
+      <span className="text-sm text-muted tabular-nums">
         {doneCount} of {countedTotal} done
       </span>
-      <span className="h-0.5 min-w-16 flex-1 bg-fieldstone">
-        <span
-          className="block h-full bg-clover"
-          style={{ width: `${(doneCount / Math.max(countedTotal, 1)) * 100}%` }}
-        />
-      </span>
       {selectedCount > 1 && (
-        <span className="flex items-center gap-1 rounded-full bg-selection py-0.5 pr-0.5 pl-3 text-moss">
+        <span className="flex items-center gap-1 self-center rounded-md bg-highlight pl-2 text-sm">
           {selectedCount} selected
-          <button
-            onClick={onClearSelection}
-            aria-label="Clear selection"
-            className={ICON_BUTTON_CLASS + ' size-6 text-xs text-moss/80'}
-          >
-            <FontAwesomeIcon icon={faXmark} />
+          <button onClick={onClearSelection} aria-label="Clear selection" className={ICON_BUTTON_CLASS}>
+            <Emoji symbol="✖️" size="small" />
           </button>
         </span>
       )}
-    </div>
+    </>
   )
 }
 
@@ -114,91 +102,73 @@ export default function TaskPane({
   inert: boolean
   isWide: boolean
 }) {
-  const [listMenuAnchor, setListMenuAnchor] = useState<PickerAnchor | null>(null)
   const [renameRequest, setRenameRequest] = useState(0)
-  const closeListMenu = () => setListMenuAnchor(null)
-  const columnClass = 'mx-auto w-full max-w-3xl ' + (isWide ? 'xl:max-w-5xl' : '2xl:max-w-4xl')
+  const mainRef = useRef<HTMLElement>(null)
+  const columnClass = 'mx-auto w-full ' + (isWide ? 'max-w-240' : 'max-w-190')
 
   return (
-    <main inert={inert} className={MAIN_CLASS}>
-      <div className={columnClass}>
-        <div className="flex items-start gap-1 pl-2">
-          <button
-            onClick={onOpenLists}
-            aria-label="Open lists"
-            className={ICON_BUTTON_CLASS + ' -ml-2 size-10 text-lg text-lichen lg:hidden'}
-          >
-            <FontAwesomeIcon icon={faBars} />
+    <main ref={mainRef} inert={inert} className={MAIN_CLASS}>
+      <div className={'flex min-h-full flex-col gap-3 sm:gap-5 ' + columnClass}>
+        <div className="flex items-center gap-1 lg:hidden">
+          <button onClick={onOpenLists} aria-label="Open lists" className={ICON_BUTTON_CLASS + ' size-11'}>
+            <Emoji symbol="🟰" />
           </button>
-          <TitleIcon listId={selectedListId} />
-          <EditableText
-            key={selectedListId}
-            editRequest={renameRequest}
-            tag="h1"
-            text={listName ?? ''}
-            maxLength={limits.list_name_max}
-            isEditable={isRenamable}
-            onCommit={(name) => onRenameList(selectedListId, name)}
-            className={
-              '-mx-1.5 w-fit min-w-0 max-w-full break-words rounded-md px-1.5 font-serif text-3xl/10 font-medium text-moss sm:text-4xl/10' +
-              (isRenamable ? ' transition hover:bg-moss/5' : '')
-            }
-            inputClassName={TITLE_RENAME_CLASS + ' text-3xl sm:text-4xl'}
-          />
-          {isRenamable && (
-            <button
-              aria-label="List actions"
-              aria-haspopup="menu"
-              aria-expanded={!!listMenuAnchor}
-              onClick={(event) => setListMenuAnchor(getAnchor(event))}
-              className={ICON_BUTTON_CLASS + ' size-10 text-lg text-lichen'}
-            >
-              <FontAwesomeIcon icon={faEllipsis} />
-            </button>
-          )}
-          {listMenuAnchor && (
-            <Popover
-              x={listMenuAnchor.rect.left}
-              y={listMenuAnchor.rect.bottom + 4}
-              width={convertRemToPx(12)}
-              title={listName}
-              shouldFocusFirst={listMenuAnchor.isKeyboard}
-              onClose={closeListMenu}
-            >
-              <MenuOption
-                icon={{ icon: faPen, color: 'text-lichen' }}
-                label="Rename list"
-                onClick={() => {
-                  closeListMenu()
-                  setRenameRequest((count) => count + 1)
-                }}
-              />
-              <MenuOption
-                icon={{ icon: faTrashCan }}
-                label="Delete list"
-                isDanger
-                onClick={() => {
-                  closeListMenu()
-                  onDeleteList(selectedListId)
-                }}
-              />
-            </Popover>
-          )}
-          {tasks.length > 0 && (
-            <div className="mt-1 ml-auto">
-              <SortMenu sort={sort} onSort={onSort} />
-            </div>
-          )}
+          <Logo />
         </div>
-        {tasks.length > 0 && (
-          <Progress tasks={tasks} selectedCount={selectedIds.length} onClearSelection={onClearSelection} />
-        )}
 
-        <AddInput placeholder="Add a task" maxLength={limits.title_max} onAdd={onAddTask} className="mt-4" />
+        <div className="flex items-center justify-between gap-3 pl-3">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
+            <div className="flex min-w-0 items-baseline">
+              <TitleEmoji listId={selectedListId} listName={listName} />
+              <EditableText
+                key={selectedListId}
+                editRequest={renameRequest}
+                tag="h1"
+                text={listName ?? ''}
+                maxLength={limits.list_name_max}
+                isEditable={isRenamable}
+                onCommit={(name) => onRenameList(selectedListId, name)}
+                className={
+                  '-mx-1.5 min-w-0 truncate rounded-md px-1.5 text-3xl font-semibold tracking-tight' +
+                  (isRenamable ? ' transition hover:bg-highlight' : '')
+                }
+                inputClassName={TITLE_RENAME_CLASS + ' text-3xl'}
+              />
+            </div>
+            {tasks.length > 0 && (
+              <Progress tasks={tasks} selectedCount={selectedIds.length} onClearSelection={onClearSelection} />
+            )}
+          </div>
+
+          <div className="flex min-h-11 shrink-0">
+            <ListMenu
+              listName={listName}
+              sort={sort}
+              isSortable={tasks.length > 0}
+              isRenamable={isRenamable}
+              onSort={onSort}
+              onRename={() => setRenameRequest((count) => count + 1)}
+              onDelete={() => onDeleteList(selectedListId)}
+            />
+          </div>
+        </div>
+
+        <div className="max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:order-last max-sm:mt-auto max-sm:bg-surface max-sm:pb-4">
+          <hr className="mx-3 mb-3 border-line sm:hidden" />
+          <AddInput
+            placeholder="Add a task"
+            maxLength={limits.title_max}
+            onAdd={(text) => {
+              onAddTask(text)
+              if (mainRef.current) mainRef.current.scrollTop = 0
+            }}
+            className="h-12 gap-3 border border-line bg-surface px-2.75 text-base focus-within:border-selected-ink max-sm:h-11 max-sm:not-focus-within:border-transparent"
+          />
+        </div>
 
         <SortableContext items={tasks} strategy={verticalListSortingStrategy} disabled={{ droppable: !isReorderable }}>
           {tasks.length > 0 && (
-            <ul className="mt-1 flex flex-col gap-0.5">
+            <ul className="flex flex-col gap-0.5">
               {tasks.map((task) => (
                 <TaskRow
                   key={task.id}
@@ -215,7 +185,7 @@ export default function TaskPane({
           )}
         </SortableContext>
 
-        {tasks.length === 0 && <p className="mt-8 px-2 font-serif text-lg text-moss/80 italic">No tasks yet.</p>}
+        {tasks.length === 0 && <p className="p-3 text-base text-muted">No tasks yet.</p>}
       </div>
     </main>
   )

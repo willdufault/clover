@@ -22,8 +22,8 @@ test('sorts by due date, earliest first, undated last', () => {
 })
 
 test('sorts by priority, high first', () => {
-  const tasks = [makeTask('low', { priority: 'low' }), makeTask('high', { priority: 'high' }), makeTask('medium')]
-  expect(getIds(sortTasks(tasks, 'priority'))).toEqual(['high', 'medium', 'low'])
+  const tasks = [makeTask('low', { priority: 'low' }), makeTask('high', { priority: 'high' }), makeTask('none')]
+  expect(getIds(sortTasks(tasks, 'priority'))).toEqual(['high', 'none', 'low'])
 })
 
 test('done and cancelled tasks sink to the bottom', () => {

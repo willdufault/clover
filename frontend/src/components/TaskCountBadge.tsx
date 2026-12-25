@@ -1,3 +1,5 @@
-export function TaskCountBadge({ count }: { count: number }) {
-  return count > 0 ? <span className="shrink-0 text-sm text-moss/80 lining-nums tabular-nums">{count}</span> : null
+export function TaskCountBadge({ count, isSelected }: { count: number; isSelected: boolean }) {
+  const colorClass = isSelected ? 'text-selected-ink' : 'text-muted'
+
+  return count > 0 ? <span className={'shrink-0 text-sm font-normal tabular-nums ' + colorClass}>{count}</span> : null
 }

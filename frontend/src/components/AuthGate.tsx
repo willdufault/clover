@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faClover } from '@fortawesome/free-solid-svg-icons'
 import { onSignedOut, signIn } from '../api'
 import { SAFE_AREA_CLASS } from '../styles'
 
@@ -28,21 +26,21 @@ export default function AuthGate({
   if (isSignedIn) return children
 
   return (
-    <main className={'flex h-dvh flex-col items-center justify-center gap-6 font-sans ' + SAFE_AREA_CLASS}>
-      <h1 className="flex items-center gap-icon font-serif text-3xl font-medium text-moss">
-        <FontAwesomeIcon icon={faClover} className="text-2xl text-clover" />
-        Clover
+    <main className={'flex h-dvh flex-col items-center justify-center gap-7 font-sans ' + SAFE_AREA_CLASS}>
+      <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
+        <span aria-hidden>🍀</span>
+        clover
       </h1>
 
       {error && (
-        <p role="alert" className="rounded-lg bg-rosehip/10 px-4 py-2 text-base text-moss">
+        <p role="alert" className="px-4 text-center text-md text-danger">
           {error}
         </p>
       )}
 
       <button
         onClick={() => void signIn().catch(() => setError('Sign-in failed'))}
-        className="cursor-pointer rounded-lg border border-fieldstone bg-parchment px-5 py-3 text-base font-medium text-moss shadow-sm transition hover:bg-selection"
+        className="h-12 cursor-pointer rounded-md border border-edge bg-surface px-5 text-base font-medium transition hover:bg-highlight"
       >
         Sign in with Google
       </button>

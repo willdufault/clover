@@ -1,36 +1,37 @@
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faCheck } from '@fortawesome/free-solid-svg-icons'
 import { MENU_ITEM_CLASS } from '../styles'
-import { IconSlot } from './IconSlot'
-
-export type MenuIcon = { icon: IconDefinition; color?: string }
+import { Emoji } from './Emoji'
 
 export function MenuOption({
-  icon,
+  emoji,
   label,
   checked,
+  isClearable,
   isDanger,
+  isMuted,
   onClick,
 }: {
-  icon?: MenuIcon
+  emoji?: string
   label: string
   checked?: boolean
+  isClearable?: boolean
   isDanger?: boolean
+  isMuted?: boolean
   onClick: () => void
 }) {
+  const checkableRole = isClearable ? 'menuitemcheckbox' : 'menuitemradio'
+
   return (
     <button
-      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+      role={checked === undefined ? 'menuitem' : checkableRole}
       aria-checked={checked}
       onClick={onClick}
-      className={MENU_ITEM_CLASS + (isDanger ? ' text-rosehip!' : '')}
+      className={MENU_ITEM_CLASS + (isDanger ? ' text-danger' : '') + (isMuted ? ' text-muted' : '')}
     >
-      {icon && <IconSlot icon={icon.icon} color={icon.color} />}
+      {emoji && <Emoji symbol={emoji} />}
       <span title={label} className="min-w-0 flex-1 truncate">
         {label}
       </span>
-      {checked && <FontAwesomeIcon icon={faCheck} className="text-clover" />}
+      {checked && <Emoji symbol={isClearable ? '✖️' : '✔️'} size="small" />}
     </button>
   )
 }

@@ -64,7 +64,7 @@ export function Popover({
   return createPortal(
     <>
       <div
-        className="fixed inset-0 z-40 sheet:bg-moss/20"
+        className="fixed inset-0 z-40 sheet:bg-scrim"
         onClick={onClose}
         onContextMenu={(event) => {
           event.preventDefault()
@@ -78,11 +78,10 @@ export function Popover({
         className={
           'fade-in fixed z-50 outline-none ' +
           MENU_CLASS +
-          ' pointer-coarse:max-h-96 pointer-coarse:overflow-x-hidden pointer-coarse:overflow-y-auto sheet:inset-x-0! sheet:top-auto! sheet:bottom-0 sheet:max-h-3/4 sheet:w-auto! sheet:rounded-b-none sheet:rounded-t-2xl sheet:border-x-0 sheet:border-b-0 sheet:px-2 sheet:pb-[calc(env(safe-area-inset-bottom)+1rem)]'
+          ' pointer-coarse:max-h-96 pointer-coarse:overflow-x-hidden pointer-coarse:overflow-y-auto sheet:inset-x-0! sheet:top-auto! sheet:bottom-0 sheet:max-h-3/4 sheet:w-auto! sheet:rounded-b-none sheet:border-0 sheet:px-3 sheet:pt-4 sheet:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]'
         }
         style={{ left: clampToViewport(x, width, window.innerWidth), width }}
       >
-        <span aria-hidden className="mx-auto mt-1 mb-2 hidden h-1 w-10 rounded-full bg-fieldstone sheet:block" />
         {title && <p className={'hidden sheet:block ' + SHEET_TITLE_CLASS}>{title}</p>}
         {children}
       </div>

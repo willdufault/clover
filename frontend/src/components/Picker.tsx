@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
 import type { Label } from '../labels'
-import { DISABLED_CLASS, PROPERTY_ROW_CLASS, TRAILING_ICON_CLASS } from '../styles'
-import { IconSlot } from './IconSlot'
+import { PROPERTY_ROW_CLASS } from '../styles'
+import { Emoji } from './Emoji'
 import { MenuOption } from './MenuOption'
 import { Popover, convertRemToPx } from './Popover'
 
@@ -16,53 +14,80 @@ export const getAnchor = (event: React.MouseEvent<HTMLElement>): PickerAnchor =>
   isKeyboard: event.detail === 0,
 })
 
+export const getPickerWidth = ({ rect }: PickerAnchor) => Math.max(convertRemToPx(PICKER_WIDTH), rect.width)
+
+export function PickerRow({
+  label,
+  emoji,
+  emojiLabel,
+  isOpen,
+  onClick,
+  children,
+}: {
+  label: string
+  emoji: string
+  emojiLabel?: string
+  isOpen: boolean
+  onClick: (event: React.MouseEvent<HTMLElement>) => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      aria-label={label}
+      aria-haspopup="menu"
+      aria-expanded={isOpen}
+      onClick={onClick}
+      className={PROPERTY_ROW_CLASS}
+    >
+      <Emoji symbol={emoji} size="large" label={emojiLabel} />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      <span aria-hidden className="text-muted">
+        ›
+      </span>
+    </button>
+  )
+}
+
 export function Picker({
   name,
   title = `Set ${name.toLowerCase()}`,
   value,
+  isClearable,
   options,
   getLabel,
   shouldShowIcons = true,
-  disabled = false,
   onChange,
-  children,
 }: {
   name: string
   title?: string
   value: string
+  isClearable?: boolean
   options: string[]
   getLabel: (option: string) => Label
   shouldShowIcons?: boolean
-  disabled?: boolean
   onChange: (option: string) => void
-  children: React.ReactNode
 }) {
   const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
   const close = () => setAnchor(null)
   const valueLabel = getLabel(value)
+  const isCleared = isClearable && value === ''
 
   return (
     <>
-      <button
-        aria-label={`${name}: ${valueLabel.text}`}
-        aria-haspopup="menu"
-        aria-expanded={!!anchor}
-        disabled={disabled}
+      <PickerRow
+        label={isCleared ? name : `${name}: ${valueLabel.text}`}
+        emoji={valueLabel.emoji}
+        isOpen={!!anchor}
         onClick={(event) => setAnchor(getAnchor(event))}
-        className={PROPERTY_ROW_CLASS + DISABLED_CLASS}
       >
-        <IconSlot {...valueLabel} />
-        {children}
-        <span className={'ml-auto flex shrink-0 items-center justify-center ' + TRAILING_ICON_CLASS}>
-          <FontAwesomeIcon icon={faChevronDown} />
-        </span>
-      </button>
+        {isCleared ? <span className="text-muted">{name}</span> : valueLabel.text}
+      </PickerRow>
       {anchor && (
         <Popover
           x={anchor.rect.left}
           y={anchor.rect.bottom + 4}
           anchorTop={anchor.rect.top - 4}
-          width={Math.max(convertRemToPx(PICKER_WIDTH), anchor.rect.width)}
+          width={getPickerWidth(anchor)}
           title={title}
           shouldFocusFirst={anchor.isKeyboard}
           onClose={close}
@@ -72,12 +97,14 @@ export function Picker({
             return (
               <MenuOption
                 key={option}
-                icon={shouldShowIcons ? label : undefined}
+                emoji={shouldShowIcons ? label.emoji : undefined}
                 label={label.text}
                 checked={option === value}
+                isClearable={isClearable}
                 onClick={() => {
                   close()
                   if (option !== value) onChange(option)
+                  else if (isClearable) onChange('')
                 }}
               />
             )

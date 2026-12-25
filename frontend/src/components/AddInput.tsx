@@ -1,17 +1,18 @@
 import { useState } from 'react'
-import { faPlus } from '@fortawesome/free-solid-svg-icons'
-import { IconSlot } from './IconSlot'
+import { Emoji, type EmojiSize } from './Emoji'
 
 export function AddInput({
   placeholder,
   maxLength,
   onAdd,
-  className = '',
+  emojiSize = 'large',
+  className,
 }: {
   placeholder: string
   maxLength: number
   onAdd: (text: string) => void
-  className?: string
+  emojiSize?: EmojiSize
+  className: string
 }) {
   const [text, setText] = useState('')
 
@@ -24,19 +25,16 @@ export function AddInput({
         onAdd(trimmed)
         setText('')
       }}
-      className={
-        'flex h-11 items-center gap-icon rounded-lg px-2 text-clover transition focus-within:bg-parchment focus-within:ring-1 focus-within:ring-fieldstone hover:bg-moss/5 pointer-fine:h-10 ' +
-        className
-      }
+      className={'flex shrink-0 items-center rounded-md text-muted transition hover:bg-highlight ' + className}
     >
-      <IconSlot icon={faPlus} />
+      <Emoji symbol="➕" size={emojiSize} />
       <input
         value={text}
         onChange={(event) => setText(event.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
         maxLength={maxLength}
-        className="min-w-0 flex-1 cursor-text bg-transparent text-base text-moss outline-none placeholder:text-moss/80"
+        className="min-w-0 flex-1 cursor-text bg-transparent text-base text-ink outline-none placeholder:text-muted pointer-fine:text-[length:inherit]"
       />
     </form>
   )

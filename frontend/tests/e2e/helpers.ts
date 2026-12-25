@@ -4,6 +4,8 @@ import { createFakeBackend, createSeed } from '../fakeBackend'
 
 const environment = loadEnv('development', process.cwd())
 
+type Role = Parameters<Page['getByRole']>[0]
+
 export const mockCognito = async (page: Page) => {
   const requests: URL[] = []
   const issuer = environment.VITE_COGNITO_ISSUER
@@ -67,6 +69,9 @@ export const mockApi = async (page: Page, data = createSeed()) => {
       }
 
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+
+      // A font that loads after the tasks render shifts the rows and breaks position checks.
+      await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())))
 
       const { status, body } = backend.handle(request.method(), request.url(), request.postDataJSON() ?? undefined)
       await route.fulfill({ status, headers, json: body })
@@ -158,9 +163,28 @@ export const getNavRow = (page: Page, name: string) => page.locator('nav > div',
 
 export const waitForDropAnimation = (page: Page) => page.waitForTimeout(500)
 
-export const pick = async (page: Page, trigger: Locator, option: string) => {
+export const pick = async (page: Page, trigger: Locator, option: string, role: Role = 'menuitemradio') => {
   await trigger.click()
-  await page.getByRole('menuitemradio', { name: option, exact: true }).click()
+  await page.getByRole(role, { name: option, exact: true }).click()
+}
+
+export const openSortMenu = async (page: Page, isTouch = false) => {
+  const actions = page.getByRole('button', { name: 'List actions' })
+  const sortRow = page.getByRole('menuitem', { name: 'Sort' })
+
+  if (isTouch) {
+    await actions.tap()
+    await sortRow.tap()
+  } else {
+    await actions.click()
+    await sortRow.hover()
+  }
+}
+
+export const pickSort = async (page: Page, option: string, isTouch = false) => {
+  await openSortMenu(page, isTouch)
+  const item = page.getByRole('menuitemcheckbox', { name: option, exact: true })
+  await (isTouch ? item.tap() : item.click())
 }
 
 export const getStageButton = (row: Locator) => row.getByRole('button', { name: /^Stage: / })

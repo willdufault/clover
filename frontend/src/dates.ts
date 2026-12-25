@@ -26,13 +26,20 @@ export const getRelativeDayLabel = (due: string, now = new Date()) => {
   if (due === addDays(todayDate, 1)) return 'Tomorrow'
 }
 
-export const formatDueDate = (due: string, now = new Date()) =>
-  getRelativeDayLabel(due, now) ??
-  new Intl.DateTimeFormat('en-US', {
+export const formatDueDate = (due: string, now = new Date()) => {
+  const relativeLabel = getRelativeDayLabel(due, now)
+  if (relativeLabel) return relativeLabel
+
+  const todayDate = getToday(now)
+  const isWithinWeek = due > todayDate && due <= addDays(todayDate, 7)
+  const isWithinYear = due > addDays(todayDate, -365) && due < addDays(todayDate, 365)
+
+  return new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC',
     weekday: 'short',
-    month: 'short',
-    day: 'numeric',
+    ...(!isWithinWeek && { month: 'short', day: 'numeric' }),
+    ...(!isWithinYear && { year: 'numeric' }),
   })
     .format(parseUtcDate(due))
-    .replace(',', '')
+    .replaceAll(',', '')
+}

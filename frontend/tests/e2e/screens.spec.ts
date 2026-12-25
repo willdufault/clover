@@ -1,10 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { join } from 'node:path'
 import { addDays, getToday } from '../../src/dates'
 import { makeSeedTask } from '../fakeBackend'
-import { captureErrors, longPress, mockApi } from './helpers'
-
-const screensDirectory = process.env.SCREENS_DIR
+import { openSortMenu, pickSort, captureErrors, getNavRow, longPress, mockApi } from './helpers'
 
 const VIEWPORTS: [number, number, boolean][] = [
   [320, 568, true],
@@ -71,7 +68,6 @@ const createGardenSeed = () => ({
 
 for (const [width, height, isTouch] of VIEWPORTS)
   test.describe(`${width}px screens`, () => {
-    test.skip(!screensDirectory, 'Set SCREENS_DIR to capture screenshots')
     test.use({
       viewport: { width, height },
       hasTouch: isTouch,
@@ -80,14 +76,14 @@ for (const [width, height, isTouch] of VIEWPORTS)
       reducedMotion: 'reduce',
     })
 
-    test('capture', async ({ page }) => {
+    test('capture', async ({ page }, testInfo) => {
       const errors = captureErrors(page)
       await mockApi(page, createGardenSeed())
       await page.goto('./')
       await page.evaluate(() => document.fonts.ready)
       const takeShot = async (name: string, shouldKeepMouse = false) => {
         if (!shouldKeepMouse && !isTouch) await page.mouse.move(width - 1, height - 1)
-        await page.screenshot({ path: join(screensDirectory ?? '', `${width}-${name}.png`) })
+        await page.screenshot({ path: testInfo.outputPath(`${width}-${name}.png`) })
       }
 
       const press = (target: Locator) => (isTouch ? target.tap() : target.click())
@@ -101,17 +97,27 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await expect(compost).toBeVisible()
       await takeShot('list')
 
-      await press(page.getByRole('button', { name: 'Sort' }))
-      await takeShot('sort-menu')
-      await press(page.getByRole('menuitem', { name: 'Priority' }))
-      await takeShot('list-sorted')
-      await press(page.getByRole('button', { name: 'Clear sort: Priority' }))
-
       await press(page.getByLabel('List actions'))
       await expect(page.getByRole('menuitem', { name: 'Rename list' })).toBeVisible()
 
       await takeShot('list-menu')
       await dismiss()
+
+      await openSortMenu(page, isTouch)
+      await expect(page.getByRole('menuitemcheckbox', { name: 'Due date' })).toBeVisible()
+      await takeShot('sort-menu', true)
+      await dismiss()
+
+      await pickSort(page, 'Due date', isTouch)
+      await takeShot('list-sorted')
+      await press(page.getByLabel('List actions'))
+      const sortRow = page.getByRole('menuitem', { name: 'Sort' })
+      await expect(sortRow).toContainText('Due date')
+      const renameRow = page.getByRole('menuitem', { name: 'Rename list' })
+      expect((await sortRow.boundingBox())?.height).toBe((await renameRow.boundingBox())?.height)
+      await takeShot('list-menu-sorted')
+      await dismiss()
+      await pickSort(page, 'Due date', isTouch)
 
       if (!isTouch) {
         const mend = rows.filter({ hasText: 'Mend the gap' })
@@ -139,12 +145,12 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await expect(page.locator('nav')).toBeInViewport({ ratio: 1 })
 
       await takeShot('sidebar')
-      await press(page.locator('nav').getByText('Today'))
+      await press(getNavRow(page, 'Today'))
       await expect(main.getByRole('heading', { name: 'Today' })).toBeVisible()
 
       await takeShot('today-list')
       if (isNarrow) await press(page.getByLabel('Open lists'))
-      await press(page.locator('nav').getByText('All', { exact: true }))
+      await press(getNavRow(page, 'All'))
       await expect(main.getByRole('heading', { name: 'All' })).toBeVisible()
 
       await takeShot('all-list')
@@ -167,14 +173,17 @@ for (const [width, height, isTouch] of VIEWPORTS)
 
       await takeShot('step-stage-menu', true)
       await dismiss()
-      await press(aside.getByRole('button', { name: /^Priority: / }))
+      await press(aside.getByRole('button', { name: /^Due date/ }))
+      await takeShot('due-picker')
+      await dismiss()
+      await press(aside.getByRole('button', { name: /^Priority/ }))
       await takeShot('detail-picker')
       await dismiss()
       await press(aside.getByRole('button', { name: /^Stage: / }))
       await takeShot('stage-picker')
       await dismiss()
       await press(aside.getByRole('button', { name: /^List: / }))
-      await expect(page.getByRole('menuitemradio', { name: /Errands/ })).toBeVisible()
+      await expect(page.getByRole('menuitemcheckbox', { name: /Errands/ })).toBeVisible()
 
       await takeShot('move-to-list')
       await dismiss()
