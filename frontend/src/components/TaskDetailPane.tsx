@@ -139,7 +139,7 @@ export default function TaskDetailPane({
       onContextMenu={onContextMenu(RowKind.Step, step.id)}
       isSelected={selectedStepIds.includes(step.id)}
       className={
-        'flex min-h-11 select-none items-center gap-3 rounded-md px-2 py-2 text-md ' +
+        'divided-row after:inset-x-2 flex min-h-11 select-none items-center gap-3 rounded-md px-2 py-2 text-md ' +
         getRowStateClass(selectedStepIds.includes(step.id) || menuTargetIds.includes(step.id))
       }
     >

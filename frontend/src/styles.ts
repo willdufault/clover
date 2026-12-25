@@ -22,7 +22,8 @@ export const getRowStateClass = (isHighlighted: boolean) =>
 export const SIDEBAR_ROW_SIZE_CLASS = 'h-11.5 shrink-0 gap-2.5 rounded-md px-3 text-md pointer-fine:lg:h-10 '
 
 export const getSidebarRowClass = (isSelected: boolean, isDragOver: boolean, isMenuTarget = false) => {
-  const base = 'flex cursor-pointer select-none items-center justify-between ' + SIDEBAR_ROW_SIZE_CLASS
+  const base =
+    'divided-row after:inset-x-3 flex cursor-pointer select-none items-center justify-between ' + SIDEBAR_ROW_SIZE_CLASS
 
   if (isDragOver) return base + 'bg-selected outline-2 outline-selected-ink'
   if (isSelected) return base + 'bg-selected font-semibold'

@@ -78,7 +78,7 @@ export function TaskRow({
       isDragged={isDragged}
       isSelected={isSelected}
       className={
-        'group relative flex min-h-12 cursor-pointer select-none items-start gap-3 rounded-md p-3 transition motion-reduce:transition-none pointer-fine:pr-11 ' +
+        'divided-row after:inset-x-3 group flex min-h-12 cursor-pointer select-none items-start gap-3 rounded-md p-3 transition motion-reduce:transition-none pointer-fine:pr-11 ' +
         getRowStateClass(isSelected || isMenuTarget)
       }
     >

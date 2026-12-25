@@ -63,6 +63,23 @@ input {
   }
 }
 
+.divided-row {
+  @apply relative;
+}
+
+.divided-row::after {
+  @apply absolute;
+}
+
+.divided-row + .divided-row::after {
+  @apply -top-0.5 h-px bg-line;
+}
+
+.divided-row:is(.bg-highlight, .bg-selected)::after,
+.divided-row:is(.bg-highlight, .bg-selected) + .divided-row::after {
+  @apply hidden;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
