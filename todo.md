@@ -4,3 +4,4 @@
   - simple fix: disable drag while a save is in flight
   - alt: client sends the META version it last saw, server 409s on mismatch. Stops stale writes, but adds a META read per write, false 409s on unrelated concurrent edits (other tabs, fast checkoffs), version plumbing, and 409 handling
 - review skills for DRY, KISS, YAGNI, comments, tests and security
+- revisit the task dropdown menu layout
