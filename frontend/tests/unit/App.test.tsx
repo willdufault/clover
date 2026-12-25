@@ -640,6 +640,34 @@ test('Move to list offers the other lists and moves every selected task', async 
   expect(backend.store.tasks.filter((task) => task.listId === 'home').map((task) => task.id)).toEqual(['g1', 'g2'])
 })
 
+test('browsing the calendar saves nothing until a date is chosen', async () => {
+  const user = await setup()
+  await user.click(within(getMain()).getByText('Milk'))
+  await user.click(getDueButton())
+  const dateInput = screen.getByLabelText('Pick a date')
+  const handle = vi.spyOn(backend, 'handle')
+
+  fireEvent.input(dateInput, { target: { value: '2030-02-15' } })
+  await flush()
+  expect(handle).not.toHaveBeenCalled()
+  expect(screen.getByRole('menu')).toBeInTheDocument()
+
+  fireEvent.change(dateInput, { target: { value: '2030-02-15' } })
+  await flush()
+  expect(handle).toHaveBeenCalledTimes(1)
+  expect(findTask('g1')?.due).toBe('2030-02-15')
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
+test('clearing the date in the calendar removes the due date', async () => {
+  Object.assign(findTask('g1') ?? {}, { due: '2030-01-15' })
+  const user = await setup()
+  await user.click(within(getMain()).getByText('Milk'))
+  await pickDueDate(user, '')
+  expect(findTask('g1')?.due).toBeNull()
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
 test('choosing the current list in the menu removes every selected task from it', async () => {
   const user = await setup()
   await selectMilkAndEggs(user)

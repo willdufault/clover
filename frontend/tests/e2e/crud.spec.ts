@@ -295,6 +295,35 @@ test('a failed due date save keeps the saved date', async ({ page }) => {
   expect(errors.filter((error) => !error.startsWith('Failed to load resource'))).toEqual([])
 })
 
+test('browsing the calendar keeps the date until one is chosen', async ({ page }) => {
+  const errors = captureErrors(page)
+  const data = createSeed()
+  data.tasks = data.tasks.map((task) => (task.id === 'g1' ? { ...task, due: '2030-01-02' } : task))
+  const backend = await mockApi(page, data)
+  await page.goto('./')
+  await page.locator('main').getByText('Milk', { exact: true }).click()
+  const dueButton = page.locator('aside').getByRole('button', { name: /^Due date/ })
+  const dateInput = page.getByLabel('Pick a date')
+  const getSavedDue = () => backend.store.tasks.find((task) => task.id === 'g1')?.due
+
+  await dueButton.click()
+  await page.getByRole('menuitem', { name: 'Pick a date…' }).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(dateInput).toHaveValue('2030-01-09')
+  await page.keyboard.press('Escape')
+  await expect(dateInput).toHaveValue('2030-01-02')
+  await expect(page.getByRole('menu')).toBeVisible()
+  expect(getSavedDue()).toBe('2030-01-02')
+
+  await page.getByRole('menuitem', { name: 'Pick a date…' }).click()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(dueButton).toHaveAccessibleName('Due date: Wed Jan 9 2030')
+  expect(getSavedDue()).toBe('2030-01-09')
+  expect(errors).toEqual([])
+})
+
 test('Move to list from the context menu moves the task', async ({ page }) => {
   const errors = captureErrors(page)
   const backend = await mockApi(page)

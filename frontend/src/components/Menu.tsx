@@ -14,7 +14,7 @@ export type MenuItem = {
   action?: () => void
   checked?: boolean
   isClearable?: boolean
-  onPickDate?: (date: string) => void
+  onPickDate?: (date: string | null) => void
   isDanger?: boolean
   isMuted?: boolean
   hasDivider?: boolean
@@ -22,8 +22,17 @@ export type MenuItem = {
   submenu?: MenuItem[]
 }
 
-function PickDateItem({ value, onPick }: { value?: string; onPick: (date: string) => void }) {
+function PickDateItem({ value, onPick }: { value?: string; onPick: (date: string | null) => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+
+    const pickDate = () => onPick(input.value || null)
+    input.addEventListener('change', pickDate)
+    return () => input.removeEventListener('change', pickDate)
+  }, [onPick])
 
   return (
     <div className="relative">
@@ -36,7 +45,6 @@ function PickDateItem({ value, onPick }: { value?: string; onPick: (date: string
         defaultValue={value}
         tabIndex={-1}
         aria-label="Pick a date"
-        onChange={(event) => event.target.value && onPick(event.target.value)}
         className="sr-only"
       />
     </div>
