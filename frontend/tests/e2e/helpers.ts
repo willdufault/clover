@@ -70,6 +70,9 @@ export const mockApi = async (page: Page, data = createSeed()) => {
 
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
 
+      // A font that loads after the tasks render shifts the rows and breaks position checks.
+      await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())))
+
       const { status, body } = backend.handle(request.method(), request.url(), request.postDataJSON() ?? undefined)
       await route.fulfill({ status, headers, json: body })
     },
