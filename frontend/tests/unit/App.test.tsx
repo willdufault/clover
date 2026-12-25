@@ -141,6 +141,13 @@ const selectMilkAndEggs = async (user: User) => {
 
 const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
+const freezeTime = (now: string) => {
+  vi.setSystemTime(new Date(now))
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+}
+
 const dragDrop = async (kind: RowKind, activeId: string, overId: string, isAfter = true) => {
   const activatorEvent = new MouseEvent('mousedown')
   const active = { id: activeId, data: { current: { kind, clone: null } } }
@@ -923,10 +930,7 @@ test('the context menu shows values for set fields and names for empty or differ
 })
 
 test('task properties follow one order in the menu, panel and row', async () => {
-  vi.setSystemTime(new Date('2026-06-15T12:00:00Z'))
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
+  freezeTime('2026-06-15T12:00:00Z')
 
   const user = await setup()
   await rightClick(user, getRow('Milk'))
@@ -974,10 +978,7 @@ const getRepeatIcon = (name: string) => within(getRow(name)).queryByTitle(/^Repe
 const getRepeatButton = () => within(getAside()).getByRole('button', { name: /^Repeat/ })
 
 test('picking a repeat in the panel without a due date also sets due to today', async () => {
-  vi.setSystemTime(new Date('2030-01-07T12:00:00'))
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
+  freezeTime('2030-01-07T12:00:00')
 
   const user = await setup()
   await user.click(getRow('Milk'))
@@ -1003,10 +1004,7 @@ test('an overdue repeating task says it is overdue in its row', async () => {
 })
 
 test('checking off a recurring task moves the due date and reopens it and its steps', async () => {
-  vi.setSystemTime(new Date('2026-11-25T12:00:00'))
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
+  freezeTime('2026-11-25T12:00:00')
   Object.assign(findTask('g1') ?? {}, { due: '2026-11-09', repeat: 'weekly', stage: 'inProgress' })
   Object.assign(backend.store.steps[0] ?? {}, { stage: 'done' })
 
@@ -1023,10 +1021,7 @@ test('checking off a recurring task moves the due date and reopens it and its st
 })
 
 test('setting repeat in bulk keeps due dates and gives tasks without one today', async () => {
-  vi.setSystemTime(new Date('2030-01-07T12:00:00'))
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
+  freezeTime('2030-01-07T12:00:00')
   Object.assign(findTask('g1') ?? {}, { due: '2030-02-01' })
 
   const user = await setup()
