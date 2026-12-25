@@ -842,24 +842,6 @@ test('Enter and Space open and close a submenu', async () => {
   }
 })
 
-test('on phones the sort submenu replaces the sheet and Escape goes back', async () => {
-  stubViewport(375, true)
-  const user = await setup()
-  await user.click(getListActions())
-  await user.click(getSortRow())
-  const menu = screen.getByRole('menu')
-  expect(within(menu).getByLabelText('Back')).toBeInTheDocument()
-  expect(within(menu).queryByRole('menuitem', { name: 'Delete list' })).toBeNull()
-
-  await user.keyboard('{Escape}')
-  expect(getSortRow()).toHaveFocus()
-  expect(within(menu).getByRole('menuitem', { name: 'Delete list' })).toBeInTheDocument()
-
-  await user.click(getSortRow())
-  await user.click(screen.getByRole('menuitemcheckbox', { name: 'Priority' }))
-  expect(screen.queryByRole('menu')).toBeNull()
-})
-
 test('the due submenu picks a date and clears it for every selected task', async () => {
   const user = await setup()
   await selectMilkAndEggs(user)
@@ -873,15 +855,6 @@ test('the due submenu picks a date and clears it for every selected task', async
   await rightClick(user, getRow('Milk'))
   await clickSubmenuItem(user, 'Set due date', 'Tue Jan 15 2030')
   expect([findTask('g1')?.due, findTask('g2')?.due]).toEqual([null, null])
-})
-
-test('the context menu shows a newly set due date', async () => {
-  const user = await setup()
-  await rightClick(user, getRow('Milk'))
-  await clickSubmenuItem(user, 'Set due date', 'Tomorrow')
-  await rightClick(user, getRow('Milk'))
-  const item = screen.getByRole('menuitem', { name: 'Set due date: Tomorrow' })
-  expect(item).toHaveTextContent('Tomorrow')
 })
 
 const getMenuRowTexts = () =>

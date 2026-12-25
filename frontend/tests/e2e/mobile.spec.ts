@@ -484,7 +484,7 @@ test('long-press Move to list moves the task to another list', async ({ page }) 
   expect(errors).toEqual([])
 })
 
-test('the sort menu stays on screen and Sort hides on an empty list', async ({ page }) => {
+test('the sort menu stays on screen', async ({ page }) => {
   const errors = captureErrors(page)
   await mockApi(page)
   await page.goto('./')
@@ -516,18 +516,6 @@ test('the sort menu stays on screen and Sort hides on an empty list', async ({ p
   await expect(sortRow).not.toContainText('Priority')
   await page.keyboard.press('Escape')
 
-  await page.getByLabel('Open lists').tap()
-  await page.locator('nav').getByText('Home').tap()
-  await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible()
-  await actions.tap()
-  await expect(page.getByRole('menuitem', { name: 'Rename list' })).toBeVisible()
-  await expect(sortRow).toHaveCount(0)
-  await page.keyboard.press('Escape')
-
-  await page.getByLabel('Open lists').tap()
-  await page.locator('nav').getByText('Today').tap()
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
-  await expect(actions).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

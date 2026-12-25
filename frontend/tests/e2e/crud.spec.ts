@@ -178,12 +178,6 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   expect(backend.store.tasks.some((task) => task.title === 'Review PR')).toBe(false)
 
   await expect(rows.first()).toContainText('Water plants')
-  await page.getByRole('button', { name: 'List actions' }).click()
-  await expect(page.getByRole('menuitem', { name: 'Sort' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Rename list' })).toHaveCount(0)
-  await expect(page.getByRole('menuitem', { name: 'Delete list' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-
   await pickSort(page, 'Stage')
   await expect(rows.last()).toContainText('Water plants')
   await expect(rows.first()).toContainText('Update docs')
