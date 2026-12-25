@@ -56,7 +56,7 @@ export default function ListSidebar({
         className={
           'fixed inset-y-0 left-0 z-40 w-full shrink-0 flex-col bg-sidebar sm:w-72 sm:border-r sm:border-line lg:static lg:flex lg:z-auto lg:w-60 lg:border-r-0 ' +
           SAFE_AREA_CLASS +
-          (isDrawerOpen ? ' flex fade-in' : ' hidden')
+          (isDrawerOpen ? ' flex fade-in [--fade-in-from:-12px]' : ' hidden')
         }
       >
         <div className="flex min-h-11 items-center justify-between pt-4 pr-4 pb-5 pl-7 lg:min-h-0 lg:pt-7 lg:pb-7">

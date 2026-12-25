@@ -78,7 +78,7 @@ export function Popover({
         className={
           'fade-in fixed z-50 outline-none ' +
           MENU_CLASS +
-          ' pointer-coarse:max-h-96 pointer-coarse:overflow-x-hidden pointer-coarse:overflow-y-auto sheet:inset-x-0! sheet:top-auto! sheet:bottom-0 sheet:max-h-3/4 sheet:w-auto! sheet:rounded-b-none sheet:border-0 sheet:px-3 sheet:pt-4 sheet:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]'
+          ' pointer-coarse:max-h-96 pointer-coarse:overflow-x-hidden pointer-coarse:overflow-y-auto sheet:inset-x-0! sheet:top-auto! sheet:bottom-0 sheet:max-h-3/4 sheet:w-auto! sheet:rounded-b-none sheet:border-0 sheet:[--fade-in-from:0_12px] sheet:px-3 sheet:pt-4 sheet:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]'
         }
         style={{ left: clampToViewport(x, width, window.innerWidth), width }}
       >
