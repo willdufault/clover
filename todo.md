@@ -4,3 +4,6 @@
   - simple fix: disable drag while a save is in flight
   - alt: client sends the META version it last saw, server 409s on mismatch. Stops stale writes, but adds a META read per write, false 409s on unrelated concurrent edits (other tabs, fast checkoffs), version plumbing, and 409 handling
 - review skills for DRY, KISS, YAGNI, comments, tests and security
+- "Pick a date…" does nothing on iOS: `showPicker()` in `Menu.tsx` is reportedly a no-op there for date inputs, which only open on a direct tap. Needs a real iPhone to confirm
+  - iOS also reportedly fires `change` while scrolling dates, so saving on `change` would close the menu too early
+  - rejected as hacky: invisible date input over the row, saving on `blur` on iOS only
