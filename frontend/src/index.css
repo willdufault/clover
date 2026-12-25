@@ -57,7 +57,7 @@ input {
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateX(12px);
+    translate: var(--fade-in-from, 12px);
   }
 }
 
