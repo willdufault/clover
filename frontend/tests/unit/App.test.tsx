@@ -95,8 +95,10 @@ const pickDueDate = async (user: User, date: string) => {
   await flush()
 }
 
+const getSubmenuRow = (label: string) => screen.getByRole('menuitem', { name: new RegExp(`^${label}`) })
+
 const clickSubmenuItem = async (user: User, parent: string, leaf: string) => {
-  await user.hover(screen.getByText(parent))
+  await user.hover(getSubmenuRow(parent))
   fireEvent.click(screen.getByText(leaf, { selector: '[role^="menuitem"] span[title]' }))
   await flush()
 }
@@ -117,7 +119,7 @@ const addStep = async (user: User, name: string) => {
 }
 
 const getListActions = () => screen.getByRole('button', { name: 'List actions' })
-const getSortRow = () => screen.getByRole('menuitem', { name: 'Sort' })
+const getSortRow = () => screen.getByRole('menuitem', { name: /^Sort/ })
 
 const openSortMenu = async (user: User) => {
   await user.click(getListActions())
@@ -449,7 +451,7 @@ describe('multi-select', () => {
     await user.click(within(getStepRow('Oat')).getByRole('button', { name: 'Mark done' }))
     await flush()
     await rightClick(user, getStepRow('Oat'))
-    await user.hover(screen.getByText('Set stage'))
+    await user.hover(getSubmenuRow('Set stage'))
     expect(screen.getByRole('menuitemradio', { name: 'Done' })).toBeChecked()
 
     await user.keyboard('{Escape}')
@@ -458,7 +460,7 @@ describe('multi-select', () => {
     await user.click(getStepRow('Oat'))
     await user.keyboard('{/Control}')
     await rightClick(user, getStepRow('Oat'))
-    await user.hover(screen.getByText('Set stage'))
+    await user.hover(getSubmenuRow('Set stage'))
     expect(screen.queryByRole('menuitemradio', { checked: true })).toBeNull()
   })
 
@@ -624,7 +626,7 @@ test('right-click opens the menu without selecting or opening the task and retur
 test('Move to list offers the other lists and moves every selected task', async () => {
   const user = await setup()
   await rightClick(user, getRow('Milk'))
-  await user.hover(screen.getByText('Move to list'))
+  await user.hover(getSubmenuRow('Move to list'))
   const submenu = screen.getAllByRole('menu')[1]
   if (!submenu) throw new Error('No submenu')
   expect(within(submenu).getAllByRole('menuitemcheckbox')).toHaveLength(3)
@@ -651,7 +653,7 @@ test('Move to list shows when the only list is the current one', async () => {
   backend.store.lists.splice(1)
   const user = await setup()
   await rightClick(user, getRow('Milk'))
-  await user.hover(screen.getByText('Move to list'))
+  await user.hover(getSubmenuRow('Move to list'))
   expect(screen.getByRole('menuitemcheckbox', { name: 'Groceries' })).toBeChecked()
 })
 
@@ -659,7 +661,7 @@ test('on phones a submenu replaces the sheet and Back returns to the main list',
   stubViewport(375, true)
   const user = await setup()
   await rightClick(user, getRow('Milk'))
-  await user.click(screen.getByText('Set due date'))
+  await user.click(getSubmenuRow('Set due date'))
   const menu = screen.getByRole('menu')
   expect(within(menu).getByText('Set due date', { selector: 'p' })).toBeInTheDocument()
   expect(within(menu).queryByRole('menuitem', { name: 'Delete task' })).toBeNull()
@@ -675,7 +677,7 @@ test('on phones Escape in a submenu goes back to the main list', async () => {
   stubViewport(375, true)
   const user = await setup()
   await rightClick(user, getRow('Milk'))
-  await user.click(screen.getByText('Set priority'))
+  await user.click(getSubmenuRow('Set priority'))
   await user.keyboard('{Escape}')
   expect(screen.getByRole('menu')).toHaveTextContent('Delete task')
   expect(screen.getByRole('menuitem', { name: 'Set priority' })).toHaveFocus()
@@ -688,7 +690,7 @@ test('on phones choosing a submenu item runs it and closes the menu', async () =
   stubViewport(375, true)
   const user = await setup()
   await rightClick(user, getRow('Milk'))
-  await user.click(screen.getByText('Move to list'))
+  await user.click(getSubmenuRow('Move to list'))
   await user.click(screen.getByRole('menuitemcheckbox', { name: 'Home' }))
   await flush()
   expect(screen.queryByRole('menu')).toBeNull()
@@ -814,7 +816,7 @@ test('the due submenu picks a date and clears it for every selected task', async
   const user = await setup()
   await selectMilkAndEggs(user)
   await rightClick(user, getRow('Milk'))
-  await user.hover(screen.getByText('Set due date'))
+  await user.hover(getSubmenuRow('Set due date'))
   fireEvent.change(screen.getByLabelText('Pick a date'), { target: { value: '2030-01-15' } })
   await flush()
   expect([findTask('g1')?.due, findTask('g2')?.due]).toEqual(['2030-01-15', '2030-01-15'])
@@ -825,13 +827,58 @@ test('the due submenu picks a date and clears it for every selected task', async
   expect([findTask('g1')?.due, findTask('g2')?.due]).toEqual([null, null])
 })
 
-test('the context menu shows the current due date next to Set due date', async () => {
+test('the context menu shows a newly set due date', async () => {
   const user = await setup()
   await rightClick(user, getRow('Milk'))
   await clickSubmenuItem(user, 'Set due date', 'Tomorrow')
   await rightClick(user, getRow('Milk'))
-  const item = screen.getByRole('menuitem', { name: 'Set due date' })
+  const item = screen.getByRole('menuitem', { name: 'Set due date: Tomorrow' })
   expect(item).toHaveTextContent('Tomorrow')
+})
+
+const getMenuRowTexts = () =>
+  within(screen.getByRole('menu'))
+    .getAllByRole('menuitem')
+    .map((item) => getTextWithout(item, '[aria-hidden]'))
+
+test('the context menu shows values for set fields and names for empty or differing ones', async () => {
+  Object.assign(findTask('g1') ?? {}, { due: '2030-01-15', priority: 'high', repeat: 'weekly' })
+  const user = await setup()
+  await rightClick(user, getRow('Milk'))
+  expect(getMenuRowTexts()).toEqual([
+    'Open',
+    'Add to Today',
+    'Tue Jan 15 2030',
+    'Weekly',
+    'High',
+    'Groceries',
+    'Delete task',
+  ])
+
+  await user.keyboard('{Escape}')
+  await rightClick(user, getRow('Eggs'))
+  expect(getMenuRowTexts()).toEqual([
+    'Open',
+    'Add to Today',
+    'Due date',
+    'Repeat',
+    'Priority',
+    'Groceries',
+    'Delete task',
+  ])
+
+  await user.keyboard('{Escape}')
+  await selectMilkAndEggs(user)
+  await rightClick(user, getRow('Milk'))
+  expect(getMenuRowTexts()).toEqual([
+    'Open',
+    'Add to Today',
+    'Due date',
+    'Repeat',
+    'Priority',
+    'Groceries',
+    'Delete tasks',
+  ])
 })
 
 test('task properties follow one order in the menu, panel and row', async () => {
@@ -846,7 +893,15 @@ test('task properties follow one order in the menu, panel and row', async () => 
     within(screen.getByRole('menu'))
       .getAllByRole('menuitem')
       .map((item) => item.ariaLabel ?? getTextWithout(item, '[aria-hidden]')),
-  ).toEqual(['Set stage', 'Add to Today', 'Set due date', 'Set repeat', 'Set priority', 'Move to list', 'Delete task'])
+  ).toEqual([
+    'Set stage: Open',
+    'Add to Today',
+    'Set due date',
+    'Set repeat',
+    'Set priority',
+    'Move to list: Groceries',
+    'Delete task',
+  ])
 
   await user.keyboard('{Escape}')
   await user.click(getRow('Milk'))
@@ -942,7 +997,7 @@ test('setting repeat in bulk keeps due dates and gives tasks without one today',
   expect([getRepeatIcon('Milk'), getRepeatIcon('Eggs')]).toEqual([expect.anything(), expect.anything()])
 
   await rightClick(user, getRow('Milk'))
-  await user.hover(screen.getByText('Set repeat'))
+  await user.hover(getSubmenuRow('Set repeat'))
   expect(screen.getByRole('menuitemcheckbox', { name: 'Monthly' })).toBeChecked()
 
   fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Monthly' }))
@@ -954,7 +1009,7 @@ test('setting repeat in bulk keeps due dates and gives tasks without one today',
 test('the row actions button opens the task menu', async () => {
   const user = await setup()
   await user.click(within(getRow('Milk')).getByLabelText('Task actions'))
-  expect(screen.getByRole('menuitem', { name: 'Set stage' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Set stage: Open' })).toBeInTheDocument()
   expect(screen.queryByRole('complementary')).toBeNull()
 })
 
@@ -963,14 +1018,14 @@ test('the due submenu checks the current preset or custom date', async () => {
   await rightClick(user, getRow('Milk'))
   await clickSubmenuItem(user, 'Set due date', 'Tomorrow')
   await rightClick(user, getRow('Milk'))
-  await user.hover(screen.getByText('Set due date'))
+  await user.hover(getSubmenuRow('Set due date'))
   expect(screen.getByRole('menuitemcheckbox', { name: 'Tomorrow' })).toHaveAttribute('aria-checked', 'true')
   expect(screen.getByRole('menuitemcheckbox', { name: 'Today' })).toHaveAttribute('aria-checked', 'false')
 
   fireEvent.change(screen.getByLabelText('Pick a date'), { target: { value: '2030-01-15' } })
   await flush()
   await rightClick(user, getRow('Milk'))
-  await user.hover(screen.getByText('Set due date'))
+  await user.hover(getSubmenuRow('Set due date'))
   expect(screen.getByRole('menuitemcheckbox', { name: 'Tue Jan 15 2030' })).toHaveAttribute('aria-checked', 'true')
 })
 
@@ -1006,7 +1061,7 @@ test("a list name's leading emoji replaces the list icon", async () => {
   await user.keyboard('{Escape}')
 
   await rightClick(user, getRow('Milk'))
-  const moveRow = screen.getByRole('menuitem', { name: 'Move to list' })
+  const moveRow = screen.getByRole('menuitem', { name: 'Move to list: Books' })
   expect(within(moveRow).getByText('📚')).toBeInTheDocument()
   expect(within(moveRow).getByText('Books')).toBeInTheDocument()
   expect(within(getMain()).queryByText('📋')).not.toBeInTheDocument()
@@ -1017,7 +1072,7 @@ test('a plain list name shows the default list icon', async () => {
   expect(within(getMain()).getByText('📋')).toBeInTheDocument()
 
   await rightClick(user, getRow('Milk'))
-  await user.hover(screen.getByText('Move to list'))
+  await user.hover(getSubmenuRow('Move to list'))
   const option = screen.getByRole('menuitemcheckbox', { name: 'Groceries' })
   expect(within(option).getByText('📋')).toBeInTheDocument()
 })

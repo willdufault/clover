@@ -27,6 +27,7 @@ const buildMoveItems = (
     ? [
         {
           label: 'Move to list',
+          name: 'List',
           emoji: currentLabel.emoji,
           value: currentList && currentLabel.text,
           submenu: lists.map((list) => {
@@ -68,6 +69,7 @@ export type OpenContextMenu = (kind: RowKind, id: string) => (event: MenuAnchor)
 
 const buildStageItem = (current: string | undefined, onSet: (stage: string) => void): MenuItem => ({
   label: 'Set stage',
+  name: 'Stage',
   emoji: getStageLabel(current ?? 'open').emoji,
   value: current && getStageLabel(current).text,
   submenu: STAGES.map((stage) => ({
@@ -102,16 +104,19 @@ export default function ContextMenu({
       : {
           label: 'Add to Today',
           emoji: '☀️',
+          isMuted: true,
           action: () => onUpdateTasks({ isAddedToToday: true }),
         },
     {
       label: 'Set due date',
+      name: 'Due date',
       emoji: '🗓️',
       value: menu.due ? formatDueDate(menu.due) : undefined,
       submenu: buildDueItems(menu.due, onUpdateTasks),
     },
     {
       label: 'Set repeat',
+      name: 'Repeat',
       emoji: getRepeatLabel(menu.repeat ?? null).emoji,
       value: menu.repeat ? getRepeatLabel(menu.repeat).text : undefined,
       submenu: REPEAT_FREQUENCIES.map((repeat) => ({
@@ -123,6 +128,7 @@ export default function ContextMenu({
     },
     {
       label: 'Set priority',
+      name: 'Priority',
       emoji: getPriorityLabel(menu.priority ?? null).emoji,
       value: menu.priority ? getPriorityLabel(menu.priority).text : undefined,
       submenu: PRIORITIES.map((priority) => ({

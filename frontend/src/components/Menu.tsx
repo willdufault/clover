@@ -9,12 +9,14 @@ const SUBMENU_WIDTH = 12.5
 export type MenuItem = {
   key?: string
   label: string
+  name?: string
   emoji?: string
   action?: () => void
   checked?: boolean
   isClearable?: boolean
   onPickDate?: (date: string) => void
   isDanger?: boolean
+  isMuted?: boolean
   hasDivider?: boolean
   value?: string
   submenu?: MenuItem[]
@@ -43,6 +45,7 @@ function PickDateItem({ value, onPick }: { value?: string; onPick: (date: string
 
 function SubmenuRow({
   label,
+  name,
   emoji,
   value,
   submenu,
@@ -52,6 +55,7 @@ function SubmenuRow({
   renderItem,
 }: {
   label: string
+  name?: string
   emoji?: string
   value?: string
   submenu: MenuItem[]
@@ -83,15 +87,21 @@ function SubmenuRow({
     >
       <button
         role="menuitem"
-        aria-label={label}
+        aria-label={value ? `${label}: ${value}` : label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(event) => (open ? onOpenChange(false) : openPanel(event.currentTarget))}
         className={MENU_ITEM_CLASS}
       >
         {emoji && <Emoji symbol={emoji} />}
-        <span className="flex-1 whitespace-nowrap">{label}</span>
-        {value && <span className="min-w-0 truncate text-sm text-muted">{value}</span>}
+        {name ? (
+          <span className={'min-w-0 flex-1 truncate' + (value ? '' : ' text-muted')}>{value ?? name}</span>
+        ) : (
+          <>
+            <span className="flex-1 whitespace-nowrap">{label}</span>
+            {value && <span className="min-w-0 truncate text-sm text-muted">{value}</span>}
+          </>
+        )}
         <span aria-hidden className="text-muted">
           ›
         </span>
@@ -149,7 +159,7 @@ export function Menu({
     if (panel) panel.scrollTop = 0
 
     const rows = [...content.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    const previous = rows.find((row) => prevSheetLabel.current && row.ariaLabel === prevSheetLabel.current)
+    const previous = rows.find((row) => prevSheetLabel.current && row.ariaLabel?.startsWith(prevSheetLabel.current))
     if (previous) previous.focus()
     else if (prevSheetLabel.current === null && sheet) panel?.focus()
 
@@ -181,6 +191,7 @@ export function Menu({
         <SubmenuRow
           key={item.label}
           label={item.label}
+          name={item.name}
           emoji={item.emoji}
           value={item.value}
           submenu={submenu}
@@ -201,6 +212,7 @@ export function Menu({
         checked={item.checked}
         isClearable={item.isClearable}
         isDanger={item.isDanger}
+        isMuted={item.isMuted}
         onClick={() => {
           item.action?.()
           onClose()

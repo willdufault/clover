@@ -14,7 +14,7 @@ test('setting repeat from the context menu restarts the task on check-off', asyn
   const taskRow = page.locator('main [data-kind="task"]', { hasText: 'Water plants' })
 
   await taskRow.click({ button: 'right' })
-  await page.getByText('Set repeat').hover()
+  await page.getByRole('menuitem', { name: 'Set repeat' }).hover()
   await page.getByRole('menuitemcheckbox', { name: 'Weekly', exact: true }).click()
   await taskRow.getByRole('button', { name: 'Mark done' }).click()
 

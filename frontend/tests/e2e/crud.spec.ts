@@ -235,20 +235,20 @@ test('bulk range select, menu actions and delete each send one request', async (
   await expect(main.getByText('3 selected')).toBeVisible()
 
   await eggs.click({ button: 'right' })
-  await page.getByText('Set priority').hover()
+  await page.getByRole('menuitem', { name: 'Set priority' }).hover()
   await page.getByRole('menuitemcheckbox', { name: 'High' }).click()
   await expect(main.getByTitle('High priority')).toHaveCount(3)
   expect(getGroceryTasks().map((task) => task.priority)).toEqual(['high', 'high', 'high'])
 
   await eggs.click({ button: 'right' })
-  await page.getByText('Set stage').hover()
+  await page.getByRole('menuitem', { name: 'Set stage' }).hover()
   await page.getByRole('menuitemradio', { name: 'In progress' }).click()
   for (const row of [milk, eggs, bread])
     await expect(row.getByRole('button', { name: 'Mark done' })).toHaveAttribute('title', 'In progress')
   expect(getGroceryTasks().map((task) => task.stage)).toEqual(['inProgress', 'inProgress', 'inProgress'])
 
   await eggs.click({ button: 'right' })
-  await page.getByText('Set due date').hover()
+  await page.getByRole('menuitem', { name: 'Set due date' }).hover()
   await page.getByRole('menuitemcheckbox', { name: 'Today', exact: true }).click()
   await expect(main.getByText('Today', { exact: true })).toHaveCount(3)
   expect(getGroceryTasks().map((task) => task.due)).toEqual([getToday(), getToday(), getToday()])
@@ -301,7 +301,7 @@ test('Move to list from the context menu moves the task', async ({ page }) => {
   await page.goto('./')
 
   await page.locator('main [data-kind="task"]', { hasText: 'Milk' }).click({ button: 'right' })
-  await page.getByText('Move to list').hover()
+  await page.getByRole('menuitem', { name: 'Move to list' }).hover()
   await expect(page.getByRole('menuitemcheckbox', { name: 'Groceries' })).toBeChecked()
   await page.getByRole('menuitemcheckbox', { name: 'Home' }).click()
 
