@@ -43,6 +43,15 @@ input {
 }
 
 @media (pointer: coarse) {
+  body {
+    @apply select-none;
+  }
+
+  input,
+  textarea {
+    @apply select-text;
+  }
+
   .touch-hit {
     position: relative;
   }
