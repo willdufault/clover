@@ -124,7 +124,7 @@ export default function ContextMenu({
   const kindItems = { [RowKind.List]: [], [RowKind.Task]: taskItems, [RowKind.Step]: stepItems }[menu.kind]
 
   const deleteItem: MenuItem = {
-    label: 'Delete',
+    label: `Delete ${menu.kind}${menu.ids.length > 1 ? 's' : ''}`,
     emoji: '🗑️',
     isDanger: true,
     hasDivider: kindItems.length > 0,

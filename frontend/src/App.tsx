@@ -430,7 +430,6 @@ export default function App() {
                 onDeleteTask={() => deleteTasks([detailTask.id])}
                 onAddStep={addStep}
                 onToggleStep={toggleStepDone}
-                onDeleteStep={(id) => deleteSteps([id])}
                 onUpdateTask={(patch) => updateTask(detailTask.id, patch)}
                 lists={lists}
                 onRenameStep={renameStep}

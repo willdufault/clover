@@ -103,9 +103,9 @@ const clickSubmenuItem = async (user: User, parent: string, leaf: string) => {
 
 const rightClick = (user: User, element: HTMLElement) => user.pointer({ keys: '[MouseRight]', target: element })
 
-const deleteViaMenu = async (user: User, element: HTMLElement) => {
+const deleteViaMenu = async (user: User, element: HTMLElement, label: string) => {
   await rightClick(user, element)
-  await user.click(screen.getByText('Delete'))
+  await user.click(screen.getByRole('menuitem', { name: label }))
 }
 
 const addList = async (user: User, name: string) => {
@@ -174,14 +174,14 @@ test('opening the context menu cancels an in-progress rename', async () => {
 
   await rightClick(user, within(getMain()).getByText('Milk'))
   expect(within(getAside()).queryByDisplayValue('2% lactose free')).not.toBeInTheDocument()
-  expect(screen.getByText('Delete')).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Delete task' })).toBeInTheDocument()
   expect(within(getAside()).getByText('2% lactose free')).toBeInTheDocument()
 })
 
 test('deleting every list falls back to the All view with no tasks', async () => {
   const user = await setup()
   for (const name of ['Groceries', 'Work', 'Home']) {
-    await deleteViaMenu(user, within(getNav()).getByText(name))
+    await deleteViaMenu(user, within(getNav()).getByText(name), 'Delete list')
   }
   expect(screen.getByRole('heading', { name: 'All' })).toBeInTheDocument()
   expect(getTaskNames()).toHaveLength(0)
@@ -190,7 +190,7 @@ test('deleting every list falls back to the All view with no tasks', async () =>
 test('deleting a list that is not selected keeps the current list and the open panel', async () => {
   const user = await setup()
   await user.click(within(getMain()).getByText('Milk'))
-  await deleteViaMenu(user, within(getNav()).getByText('Home'))
+  await deleteViaMenu(user, within(getNav()).getByText('Home'), 'Delete list')
   expect(within(getNav()).queryByText('Home')).toBeNull()
   expect(screen.getByRole('heading', { name: 'Groceries' })).toBeInTheDocument()
   expect(within(getAside()).getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
@@ -206,7 +206,7 @@ test('deleting the selected list sends one batch request and selects the list be
   })
 
   await user.click(within(getNav()).getByText('Work'))
-  await deleteViaMenu(user, within(getNav()).getByText('Work'))
+  await deleteViaMenu(user, within(getNav()).getByText('Work'), 'Delete list')
   await flush()
   expect(deletes).toEqual([['/lists', { ids: ['work'] }]])
   expect(screen.getByRole('heading', { name: 'Groceries' })).toBeInTheDocument()
@@ -222,7 +222,7 @@ test('deleting a list removes only the tasks the server returns', async () => {
       ? { status: 200, body: { lists: ['groceries'], tasks: ['g1'], steps: ['g1a'] } }
       : handle(method, url, body)
 
-  await deleteViaMenu(user, within(getNav()).getByText('Groceries'))
+  await deleteViaMenu(user, within(getNav()).getByText('Groceries'), 'Delete list')
   await user.click(within(getNav()).getByText('All'))
   expect(getTaskNames()).toContain('Eggs')
   expect(getTaskNames()).not.toContain('Milk')
@@ -239,7 +239,7 @@ test('a list created while a delete is in flight survives and stays selected', a
   })
 
   await user.click(within(getNav()).getByText('Work'))
-  await deleteViaMenu(user, within(getNav()).getByText('Work'))
+  await deleteViaMenu(user, within(getNav()).getByText('Work'), 'Delete list')
   await addList(user, 'Fun')
   expect(screen.getByRole('heading', { name: 'Fun' })).toBeInTheDocument()
 
@@ -364,12 +364,12 @@ test('a failing bulk patch leaves every item unchanged and shows the banner', as
 })
 
 describe('multi-select', () => {
-  test('deleting a step with its x button does not select the row behind it', async () => {
+  test('deleting a step from its menu does not select the row behind it', async () => {
     const user = await setup()
     await user.click(getRow('Milk'))
     await addStep(user, 'Skim')
     await addStep(user, 'Oat')
-    await user.click(within(getRow('Oat', getAside())).getByRole('button', { name: 'Delete step: Oat' }))
+    await deleteViaMenu(user, getStepRow('Oat'), 'Delete step')
     expect(getStepNames()).toEqual(['2% lactose free', 'Skim'])
   })
 
@@ -425,7 +425,7 @@ describe('multi-select', () => {
     await clickSubmenuItem(user, 'Set stage', 'Open')
     expect([getStepStage('Skim'), getStepStage('Oat')]).toEqual(['open', 'open'])
 
-    await deleteViaMenu(user, getStepRow('Skim'))
+    await deleteViaMenu(user, getStepRow('Skim'), 'Delete steps')
     await flush()
     expect(getStepNames()).toEqual(['2% lactose free'])
   })
@@ -508,10 +508,10 @@ test('Escape in the add-step input or with the context menu open keeps the panel
   expect(getAside()).toBeInTheDocument()
 
   await rightClick(user, within(getMain()).getByText('Milk'))
-  expect(screen.getByText('Delete')).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Delete task' })).toBeInTheDocument()
 
   await user.keyboard('{Escape}')
-  expect(screen.queryByText('Delete')).toBeNull()
+  expect(screen.queryByRole('menuitem', { name: 'Delete task' })).toBeNull()
   expect(getAside()).toBeInTheDocument()
 
   await user.keyboard('{Escape}')
@@ -533,7 +533,7 @@ test('a task that left the view is not deleted with the selection', async () => 
   await user.keyboard('{Control>}')
   await user.click(within(getMain()).getByText('Review PR'))
   await user.keyboard('{/Control}')
-  await deleteViaMenu(user, within(getMain()).getByText('Review PR'))
+  await deleteViaMenu(user, within(getMain()).getByText('Review PR'), 'Delete task')
   await user.click(within(getNav()).getByText('All'))
   expect(getTaskNames()).toContain('Milk')
   expect(getTaskNames()).not.toContain('Review PR')
@@ -662,11 +662,11 @@ test('on phones a submenu replaces the sheet and Back returns to the main list',
   await user.click(screen.getByText('Set due date'))
   const menu = screen.getByRole('menu')
   expect(within(menu).getByText('Set due date', { selector: 'p' })).toBeInTheDocument()
-  expect(within(menu).queryByText('Delete')).toBeNull()
+  expect(within(menu).queryByRole('menuitem', { name: 'Delete task' })).toBeNull()
   expect(within(menu).getAllByRole('menuitemcheckbox')[0]).toHaveTextContent('Today')
 
   await user.click(within(menu).getByLabelText('Back'))
-  expect(within(menu).getByText('Delete')).toBeInTheDocument()
+  expect(within(menu).getByRole('menuitem', { name: 'Delete task' })).toBeInTheDocument()
   expect(within(menu).queryByLabelText('Back')).toBeNull()
   expect(within(menu).getByRole('menuitem', { name: 'Set due date' })).toHaveFocus()
 })
@@ -677,7 +677,7 @@ test('on phones Escape in a submenu goes back to the main list', async () => {
   await rightClick(user, getRow('Milk'))
   await user.click(screen.getByText('Set priority'))
   await user.keyboard('{Escape}')
-  expect(screen.getByRole('menu')).toHaveTextContent('Delete')
+  expect(screen.getByRole('menu')).toHaveTextContent('Delete task')
   expect(screen.getByRole('menuitem', { name: 'Set priority' })).toHaveFocus()
 
   await user.keyboard('{Escape}')
@@ -846,7 +846,7 @@ test('task properties follow one order in the menu, panel and row', async () => 
     within(screen.getByRole('menu'))
       .getAllByRole('menuitem')
       .map((item) => item.ariaLabel ?? getTextWithout(item, '[aria-hidden]')),
-  ).toEqual(['Set stage', 'Add to Today', 'Set due date', 'Set repeat', 'Set priority', 'Move to list', 'Delete'])
+  ).toEqual(['Set stage', 'Add to Today', 'Set due date', 'Set repeat', 'Set priority', 'Move to list', 'Delete task'])
 
   await user.keyboard('{Escape}')
   await user.click(getRow('Milk'))

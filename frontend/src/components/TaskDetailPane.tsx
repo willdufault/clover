@@ -33,7 +33,6 @@ import { Menu } from './Menu'
 import { buildDueItems } from './buildDueItems'
 import { SortableRow } from './SortableRow'
 import { StageButton } from './StageButton'
-import { ignoreRowEvents } from './ignoreRowEvents'
 import { useModalFocus } from '../useModalFocus'
 import { Emoji } from './Emoji'
 
@@ -103,7 +102,6 @@ export default function TaskDetailPane({
   onDeleteTask,
   onAddStep,
   onToggleStep,
-  onDeleteStep,
   onUpdateTask,
   onRenameStep,
   lists,
@@ -118,7 +116,6 @@ export default function TaskDetailPane({
   onDeleteTask: () => void
   onAddStep: (text: string) => void
   onToggleStep: (step: Step) => void
-  onDeleteStep: (id: string) => void
   onUpdateTask: (patch: TaskPatch) => void
   onRenameStep: (id: string, text: string) => void
   lists: TaskList[]
@@ -145,7 +142,7 @@ export default function TaskDetailPane({
       onContextMenu={onContextMenu(RowKind.Step, step.id)}
       isSelected={selectedStepIds.includes(step.id)}
       className={
-        'group flex min-h-11 select-none items-center gap-3 rounded-md px-2 py-2 text-md ' +
+        'flex min-h-11 select-none items-center gap-3 rounded-md px-2 py-2 text-md ' +
         getRowStateClass(selectedStepIds.includes(step.id) || menuTargetIds.includes(step.id))
       }
     >
@@ -158,14 +155,6 @@ export default function TaskDetailPane({
         className={'min-w-0 flex-1 break-words ' + getDoneTextClass(isCompleted(step.stage))}
         inputClassName={RENAME_CLASS + ' min-w-0 flex-1 px-1 text-base pointer-fine:text-md'}
       />
-      <button
-        {...ignoreRowEvents}
-        onClick={() => onDeleteStep(step.id)}
-        aria-label={`Delete step: ${step.title}`}
-        className={REMOVE_BUTTON_CLASS}
-      >
-        <Emoji symbol="🗑️" size="small" />
-      </button>
     </SortableRow>
   )
 

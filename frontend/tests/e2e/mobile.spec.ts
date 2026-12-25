@@ -117,7 +117,7 @@ test('long-press opens the context menu on screen and a submenu replaces it in p
   const row = rows.filter({ hasText: 'Eggs' })
 
   await longPress(page, row)
-  const deleteItem = page.getByRole('menuitem', { name: 'Delete' })
+  const deleteItem = page.getByRole('menuitem', { name: 'Delete task', exact: true })
   await expect(deleteItem).toBeVisible()
   await expect(page.locator('aside')).toHaveCount(0)
   await expect(page.locator('[data-overlay]')).toHaveCount(0)
@@ -145,30 +145,34 @@ test('long-press opens the context menu on screen and a submenu replaces it in p
   expect(errors).toEqual([])
 })
 
-test('long-press on a sidebar list opens its menu and step x buttons show on touch', async ({ page }) => {
+test('long-press on a sidebar list opens its menu, as does a step, and remove buttons show on touch', async ({
+  page,
+}) => {
   const errors = captureErrors(page)
   const backend = await mockApi(page)
   await page.goto('./')
 
   await page.getByLabel('Open lists').tap()
   await longPress(page, page.locator('nav [data-kind="list"]', { hasText: 'Home' }))
-  await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Delete list', exact: true })).toBeVisible()
   await expect(page.getByText('Home', { exact: true }).last()).toBeVisible()
 
-  await page.getByRole('menuitem', { name: 'Delete' }).tap()
+  await page.getByRole('menuitem', { name: 'Delete list', exact: true }).tap()
   await expect.poll(() => backend.store.lists.map((list) => list.id)).toEqual(['groceries', 'work'])
   await page.getByLabel('Close lists').tap()
 
   await page.locator('[data-kind="task"]', { hasText: 'Milk' }).tap()
-  const deleteStepButton = page.getByRole('button', { name: /^Delete step/ })
-  await expect(deleteStepButton).toBeVisible()
-  const hit = await deleteStepButton.evaluate((element) => {
+  await page.getByRole('button', { name: 'Add to Today' }).tap()
+  const removeButton = page.getByRole('button', { name: 'Remove from Today' })
+  await expect(removeButton).toBeVisible()
+  const hit = await removeButton.evaluate((element) => {
     const { width, height } = getComputedStyle(element, '::before')
     return [parseFloat(width), parseFloat(height)]
   })
   expect(Math.min(...hit)).toBeGreaterThanOrEqual(44)
 
-  await deleteStepButton.tap()
+  await longPress(page, page.locator('aside [data-kind="step"]'))
+  await page.getByRole('menuitem', { name: 'Delete step', exact: true }).tap()
   await expect.poll(() => backend.store.steps).toEqual([])
   expect(errors).toEqual([])
 })
@@ -421,7 +425,7 @@ test.describe('iPad portrait', () => {
     await expect(page.locator('aside')).toHaveCount(0)
 
     await longPress(page, row)
-    const deleteItem = page.getByRole('menuitem', { name: 'Delete', exact: true })
+    const deleteItem = page.getByRole('menuitem', { name: 'Delete task', exact: true })
     await expect(deleteItem).toBeVisible()
 
     const menu = await page.getByRole('menu').boundingBox()
@@ -546,7 +550,7 @@ test.describe('phone sheet submenus', () => {
 
     await menu.getByRole('menuitem', { name: 'Set due date' }).tap()
     await expect(menu.getByLabel('Back')).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
+    await expect(menu.getByRole('menuitem', { name: 'Delete task', exact: true })).toHaveCount(0)
 
     await menu.getByRole('menuitemcheckbox', { name: 'Tomorrow' }).tap()
     await expect(menu).toHaveCount(0)
@@ -573,7 +577,7 @@ test.describe('tablet', () => {
     }
 
     await longPress(page, row)
-    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+    await expect(menu.getByRole('menuitem', { name: 'Delete task', exact: true })).toBeVisible()
 
     const box = await menu.boundingBox()
     const rowBox = await row.boundingBox()
@@ -585,7 +589,7 @@ test.describe('tablet', () => {
     await menu.getByRole('menuitem', { name: 'Move to list' }).tap()
     const back = menu.getByLabel('Back')
     await expect(back).toBeVisible()
-    await expect(menu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0)
+    await expect(menu.getByRole('menuitem', { name: 'Delete task', exact: true })).toHaveCount(0)
     expect(await isMenuOnScreen()).toBe(true)
     expect((await menu.boundingBox())?.height).toBeLessThanOrEqual(384)
     expect(await menu.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)

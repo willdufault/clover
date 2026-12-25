@@ -56,10 +56,8 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Chapter Two')
   await page.keyboard.press('Enter')
-  await steps
-    .filter({ hasText: 'Chapter 3' })
-    .getByRole('button', { name: /^Delete step/ })
-    .click()
+  await steps.filter({ hasText: 'Chapter 3' }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete step', exact: true }).click()
   await expect(steps.locator('[data-title]')).toHaveText(['Chapter 1', 'Chapter Two'])
 
   const chapterOne = aside.locator('[data-kind="step"]', { hasText: 'Chapter 1' })
@@ -109,7 +107,7 @@ test('create, edit, set stage/due/Today and delete against the API', async ({ pa
   await expect(aside).toHaveCount(0)
 
   await nav.getByText('📚 Books').click({ button: 'right' })
-  await page.getByText('Delete', { exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Delete list', exact: true }).click()
   await expect(nav.getByText('📚 Books')).toHaveCount(0)
   await expect(main.getByRole('heading', { name: 'Home' })).toBeVisible()
 
@@ -166,7 +164,7 @@ test('add in All and Today, row stage, single delete, sort', async ({ page }) =>
   await expect(page.locator('aside')).toBeVisible()
 
   await call.click({ button: 'right' })
-  await page.getByText('Delete', { exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Delete task', exact: true }).click()
   await expect(call).toHaveCount(0)
   await expect(page.locator('aside')).toHaveCount(0)
   await expect(getNavRow(page, 'All')).toHaveText(/All5$/)
@@ -263,7 +261,7 @@ test('bulk range select, menu actions and delete each send one request', async (
   await page.screenshot({ path: 'test-results/bulk.png' })
 
   await eggs.click({ button: 'right' })
-  await page.getByText('Delete', { exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Delete tasks', exact: true }).click()
   await expect(main.locator('[data-kind="task"]')).toHaveCount(0)
   expect(backend.store.tasks.map((task) => task.id)).toEqual(['w1', 'w2', 'w3'])
   expect(backend.store.steps).toEqual([])
@@ -402,7 +400,7 @@ test('steps multi-select and the step menu sets stages and deletes them in one r
   expect(getStages()).toEqual(['cancelled', 'cancelled', 'cancelled'])
 
   await getStep('Skim').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await page.getByRole('menuitem', { name: 'Delete steps', exact: true }).click()
   await expect(steps).toHaveCount(0)
   expect(backend.store.steps).toEqual([])
   expect(writes).toEqual(['PATCH /steps', 'PATCH /steps', 'DELETE /steps'])
