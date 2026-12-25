@@ -78,12 +78,12 @@ export function TaskRow({
       isDragged={isDragged}
       isSelected={isSelected}
       className={
-        'group relative flex min-h-12 cursor-pointer select-none items-start gap-3 rounded-md p-3 transition motion-reduce:transition-none sm:items-center pointer-fine:pr-11 ' +
+        'group relative flex min-h-12 cursor-pointer select-none items-start gap-3 rounded-md p-3 transition motion-reduce:transition-none pointer-fine:pr-11 ' +
         getRowStateClass(isSelected || isMenuTarget)
       }
     >
       <StageButton stage={task.stage} onToggle={onToggleDone} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4 sm:gap-y-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <span
           data-title
           className={'min-w-0 text-base leading-5.5 break-words ' + getDoneTextClass(isCompleted(task.stage))}
@@ -91,7 +91,7 @@ export function TaskRow({
           {task.title}
         </span>
         {meta.length > 0 && (
-          <p className="flex flex-wrap items-center gap-2 text-sm leading-6 text-muted sm:ml-auto">
+          <p className="flex flex-wrap items-center gap-2 text-sm leading-6 text-muted">
             {meta.map((item, index) => (
               <Fragment key={item.key}>
                 {index > 0 && <span aria-hidden>•</span>}
