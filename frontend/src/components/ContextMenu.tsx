@@ -106,7 +106,7 @@ export default function ContextMenu({
     },
     {
       label: 'Set priority',
-      emoji: '🔼',
+      emoji: getPriorityLabel(menu.priority ?? null).emoji,
       value: menu.priority ? getPriorityLabel(menu.priority).text : undefined,
       submenu: PRIORITIES.map((priority) => ({
         label: getPriorityLabel(priority).text,
