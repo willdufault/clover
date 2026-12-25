@@ -206,44 +206,36 @@ export default function TaskDetailPane({
             options={STAGES}
             getLabel={getStageLabel}
             onChange={(stage) => onUpdateTask({ stage })}
-          >
-            {getStageLabel(task.stage).text}
-          </Picker>
+          />
           <TodayField task={task} onUpdate={onUpdateTask} />
           <DueDateField task={task} onUpdate={onUpdateTask} />
           <Picker
             name="Repeat"
             value={task.repeat ?? ''}
-            clearedValue=""
+            isClearable
             options={REPEAT_FREQUENCIES}
             getLabel={getRepeatLabel}
             shouldShowIcons={false}
             onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
-          >
-            {getRepeatLabel(task.repeat).text}
-          </Picker>
+          />
           <Picker
             name="Priority"
             value={task.priority ?? ''}
-            clearedValue=""
+            isClearable
             options={PRIORITIES}
             getLabel={getPriorityLabel}
             onChange={(priority) => onUpdateTask({ priority: priority || null })}
-          >
-            {getPriorityLabel(task.priority).text}
-          </Picker>
+          />
           {lists.length > 0 && (
             <Picker
               name="List"
               title="Move to list"
               value={task.listId ?? ''}
-              clearedValue=""
+              isClearable
               options={lists.map((list) => list.id)}
               getLabel={getListOption}
               onChange={(listId) => onUpdateTask({ listId: listId || null })}
-            >
-              {getListOption(task.listId ?? '').text}
-            </Picker>
+            />
           )}
         </div>
 

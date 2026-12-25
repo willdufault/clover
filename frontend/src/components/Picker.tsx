@@ -52,28 +52,25 @@ export function Picker({
   name,
   title = `Set ${name.toLowerCase()}`,
   value,
-  clearedValue,
+  isClearable,
   options,
   getLabel,
   shouldShowIcons = true,
   onChange,
-  children,
 }: {
   name: string
   title?: string
   value: string
-  clearedValue?: string
+  isClearable?: boolean
   options: string[]
   getLabel: (option: string) => Label
   shouldShowIcons?: boolean
   onChange: (option: string) => void
-  children: React.ReactNode
 }) {
   const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
   const close = () => setAnchor(null)
   const valueLabel = getLabel(value)
-  const isClearable = clearedValue !== undefined
-  const isCleared = value === clearedValue
+  const isCleared = isClearable && value === ''
 
   return (
     <>
@@ -83,7 +80,7 @@ export function Picker({
         isOpen={!!anchor}
         onClick={(event) => setAnchor(getAnchor(event))}
       >
-        {isCleared ? <span className="text-muted">{name}</span> : children}
+        {isCleared ? <span className="text-muted">{name}</span> : valueLabel.text}
       </PickerRow>
       {anchor && (
         <Popover
@@ -107,7 +104,7 @@ export function Picker({
                 onClick={() => {
                   close()
                   if (option !== value) onChange(option)
-                  else if (isClearable) onChange(clearedValue)
+                  else if (isClearable) onChange('')
                 }}
               />
             )
