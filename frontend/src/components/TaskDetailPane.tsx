@@ -191,14 +191,18 @@ export default function TaskDetailPane({
 
         <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto px-4 pb-5 scrollbar-thin scrollbar-thumb-edge scrollbar-track-transparent xl:px-5">
           <SortableContext items={task.steps} strategy={verticalListSortingStrategy}>
-            <ul className="flex w-full flex-col gap-0.5">{task.steps.map(renderStepRow)}</ul>
+            <ul className="flex w-full flex-col gap-0.5">
+              {task.steps.map(renderStepRow)}
+              <li className="divided-row after:inset-x-2">
+                <AddInput
+                  placeholder="Add a step"
+                  maxLength={limits.title_max}
+                  onAdd={onAddStep}
+                  className="h-11 gap-3 px-2 text-md focus-within:bg-highlight focus-within:ring-1 focus-within:ring-selected-ink"
+                />
+              </li>
+            </ul>
           </SortableContext>
-          <AddInput
-            placeholder="Add a step"
-            maxLength={limits.title_max}
-            onAdd={onAddStep}
-            className="h-11 gap-3 px-2 text-md focus-within:bg-highlight focus-within:ring-1 focus-within:ring-selected-ink"
-          />
           <hr className="mx-2 mt-5 mb-4 border-line" />
           <Picker
             name="Stage"
