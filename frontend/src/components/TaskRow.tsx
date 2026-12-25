@@ -27,15 +27,16 @@ const renderMetaItems = (task: Task) => {
     const dueText = getDueLabel(task.due)
     items.push(
       <span key="due" title={dueText} className="flex items-center gap-1.5">
-        <Emoji
-          symbol={task.repeat ? getRepeatLabel(task.repeat).emoji : '🗓️'}
-          size="small"
-          label={task.repeat ? `Repeats ${task.repeat}, ${dueText.toLowerCase()}` : dueText}
-        />
+        <Emoji symbol="🗓️" size="small" label={dueText} />
         <span className={isOverdue(task.due) ? 'text-danger' : ''}>{formatDueDate(task.due)}</span>
       </span>,
     )
   }
+
+  if (task.repeat)
+    items.push(
+      <Emoji key="repeat" symbol={getRepeatLabel(task.repeat).emoji} size="small" label={`Repeats ${task.repeat}`} />,
+    )
 
   if (task.priority) {
     const priorityLabel = getPriorityLabel(task.priority)

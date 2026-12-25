@@ -19,6 +19,6 @@ test('setting repeat from the context menu restarts the task on check-off', asyn
   await taskRow.getByRole('button', { name: 'Mark done' }).click()
 
   await expect(taskRow).toContainText('Mon')
-  await expect(taskRow.getByTitle('Repeats weekly, due')).toBeVisible()
+  await expect(taskRow.getByTitle('Repeats weekly')).toBeVisible()
   expect(errors).toEqual([])
 })
