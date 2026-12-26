@@ -11,6 +11,8 @@ export const convertRemToPx = (value: number) =>
 export const clampToViewport = (start: number, size: number, limit: number) =>
   Math.max(MARGIN, Math.min(start, limit - MARGIN - size))
 
+export const blurFocusedElement = () => (document.activeElement as HTMLElement | null)?.blur()
+
 export function Popover({
   x,
   y,
@@ -44,6 +46,11 @@ export function Popover({
     panel.style.top = clampToViewport(top, height, window.innerHeight) + 'px'
   })
 
+  const dismiss = () => {
+    blurFocusedElement()
+    onClose()
+  }
+
   useEffect(() => {
     const panel = panelRef.current
     const first = panel?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')
@@ -65,10 +72,10 @@ export function Popover({
     <>
       <div
         className="fixed inset-0 z-40 sheet:bg-scrim"
-        onClick={onClose}
+        onClick={dismiss}
         onContextMenu={(event) => {
           event.preventDefault()
-          onClose()
+          dismiss()
         }}
       />
       <div
