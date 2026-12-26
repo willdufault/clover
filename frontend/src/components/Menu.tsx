@@ -51,7 +51,7 @@ function PickDateItem({
           event.preventDefault()
           save()
         }}
-        className={MENU_ITEM_CLASS + ' min-w-0 flex-1'}
+        className={MENU_ITEM_CLASS + ' block! min-w-0 flex-1'}
       />
       {isClearable && (
         <button
