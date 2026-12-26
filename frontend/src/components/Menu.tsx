@@ -1,10 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
-import { clampToViewport, Popover, convertRemToPx } from './Popover'
+import { blurFocusedElement, clampToViewport, Popover, convertRemToPx } from './Popover'
 import { Emoji } from './Emoji'
 import { MenuOption } from './MenuOption'
 
-const SUBMENU_WIDTH = 12.5
+const SUBMENU_WIDTH = 13
 
 export type MenuItem = {
   key?: string
@@ -22,34 +22,52 @@ export type MenuItem = {
   submenu?: MenuItem[]
 }
 
-function PickDateItem({ value, onPick }: { value?: string; onPick: (date: string | null) => void }) {
+function PickDateItem({
+  value = '',
+  isClearable,
+  onPick,
+}: {
+  value?: string
+  isClearable?: boolean
+  onPick: (date: string | null) => void
+}) {
   const inputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
+  const save = () => {
     const input = inputRef.current
-    if (!input) return
-
-    const pickDate = () => onPick(input.value || null)
-    input.addEventListener('change', pickDate)
-    return () => input.removeEventListener('change', pickDate)
-  }, [onPick])
+    if (input && input.value !== value && input.validity.valid) onPick(input.value || null)
+  }
 
   return (
-    <div className="relative">
-      <button role="menuitem" onClick={() => inputRef.current?.showPicker()} className={MENU_ITEM_CLASS}>
-        Pick a date…
-      </button>
+    <div className="flex items-center" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && save()}>
       <input
         ref={inputRef}
         type="date"
+        min="2000-01-01"
         defaultValue={value}
-        tabIndex={-1}
         aria-label="Pick a date"
-        className="sr-only"
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return
+          event.preventDefault()
+          save()
+        }}
+        className={MENU_ITEM_CLASS + ' min-w-0 flex-1'}
       />
+      {isClearable && (
+        <button
+          aria-label="Clear due date"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPick(null)}
+          className={ICON_BUTTON_CLASS + ' mr-1.75'}
+        >
+          <Emoji symbol="✖️" size="small" />
+        </button>
+      )}
     </div>
   )
 }
+
+const isEditingDate = () => document.activeElement?.matches('input[type="date"]')
 
 function SubmenuRow({
   label,
@@ -90,8 +108,10 @@ function SubmenuRow({
   return (
     <div
       className="relative"
-      onPointerEnter={(event) => !isTouch && event.pointerType === 'mouse' && openPanel(event.currentTarget)}
-      onPointerLeave={(event) => !isTouch && event.pointerType === 'mouse' && onOpenChange(false)}
+      onPointerEnter={(event) =>
+        !isTouch && event.pointerType === 'mouse' && !isEditingDate() && openPanel(event.currentTarget)
+      }
+      onPointerLeave={(event) => !isTouch && event.pointerType === 'mouse' && !isEditingDate() && onOpenChange(false)}
     >
       <button
         role="menuitem"
@@ -179,6 +199,7 @@ export function Menu({
         <PickDateItem
           key={item.label}
           value={item.value}
+          isClearable={item.isClearable}
           onPick={(date) => {
             onPickDate(date)
             onClose()
@@ -237,7 +258,14 @@ export function Menu({
         {sheet ? (
           <div key={sheet.label} className="fade-in">
             <div className="sticky -top-1 z-10 -mt-1 flex items-center gap-1 bg-surface pt-1 sheet:-top-4 sheet:-mt-4 sheet:pt-4">
-              <button aria-label="Back" onClick={goBack} className={ICON_BUTTON_CLASS + ' size-11'}>
+              <button
+                aria-label="Back"
+                onClick={() => {
+                  blurFocusedElement()
+                  goBack()
+                }}
+                className={ICON_BUTTON_CLASS + ' size-11'}
+              >
                 <Emoji symbol="⬅️" />
               </button>
               <p className="text-lg leading-6 font-semibold">{sheet.label}</p>

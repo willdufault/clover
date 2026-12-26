@@ -89,10 +89,16 @@ const getLast = (elements: HTMLElement[]) => {
 
 const getDueButton = () => within(getAside()).getByRole('button', { name: /^Due date/ })
 
+const enterDate = async (date: string) => {
+  const dateInput = screen.getByLabelText('Pick a date')
+  fireEvent.change(dateInput, { target: { value: date } })
+  fireEvent.keyDown(dateInput, { key: 'Enter' })
+  await flush()
+}
+
 const pickDueDate = async (user: User, date: string) => {
   await user.click(getDueButton())
-  fireEvent.change(screen.getByLabelText('Pick a date'), { target: { value: date } })
-  await flush()
+  await enterDate(date)
 }
 
 const getSubmenuRow = (label: string) => screen.getByRole('menuitem', { name: new RegExp(`^${label}`) })
@@ -281,9 +287,11 @@ test('the due date row picks a date and choosing the current one clears it', asy
 
   await user.click(getDueButton())
   expect(screen.getByLabelText('Pick a date')).toHaveValue('2030-01-15')
-  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menuitemcheckbox', { checked: true })).toBeNull()
 
-  await pick(user, getDueButton(), 'Tue Jan 15 2030', 'menuitemcheckbox')
+  await user.click(screen.getByRole('button', { name: 'Clear due date' }))
+  await flush()
+  expect(screen.queryByRole('menu')).toBeNull()
   expect(findTask('g1')?.due).toBeNull()
   expect(getDueButton()).toHaveAccessibleName('Due date')
 })
@@ -647,22 +655,57 @@ test('Move to list offers the other lists and moves every selected task', async 
   expect(backend.store.tasks.filter((task) => task.listId === 'home').map((task) => task.id)).toEqual(['g1', 'g2'])
 })
 
-test('browsing the calendar saves nothing until a date is chosen', async () => {
+test('a picked date saves only on Enter or on leaving the field', async () => {
   const user = await setup()
   await user.click(within(getMain()).getByText('Milk'))
   await user.click(getDueButton())
   const dateInput = screen.getByLabelText('Pick a date')
   const handle = vi.spyOn(backend, 'handle')
 
-  fireEvent.input(dateInput, { target: { value: '2030-02-15' } })
+  act(() => dateInput.focus())
+  fireEvent.change(dateInput, { target: { value: '2030-02-15' } })
   await flush()
   expect(handle).not.toHaveBeenCalled()
   expect(screen.getByRole('menu')).toBeInTheDocument()
 
-  fireEvent.change(dateInput, { target: { value: '2030-02-15' } })
+  act(() => dateInput.blur())
   await flush()
   expect(handle).toHaveBeenCalledTimes(1)
   expect(findTask('g1')?.due).toBe('2030-02-15')
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
+test('Escape and leaving an unchanged date field save nothing', async () => {
+  const user = await setup()
+  await user.click(within(getMain()).getByText('Milk'))
+  await user.click(getDueButton())
+  const handle = vi.spyOn(backend, 'handle')
+
+  act(() => screen.getByLabelText('Pick a date').focus())
+  act(() => screen.getByLabelText('Pick a date').blur())
+  expect(screen.getByRole('menu')).toBeInTheDocument()
+
+  act(() => screen.getByLabelText('Pick a date').focus())
+  fireEvent.change(screen.getByLabelText('Pick a date'), { target: { value: '2030-02-15' } })
+  await user.keyboard('{Escape}')
+  await flush()
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(handle).not.toHaveBeenCalled()
+})
+
+test('clearing the due date discards an unsaved edit', async () => {
+  Object.assign(findTask('g1') ?? {}, { due: '2030-01-15' })
+  const user = await setup()
+  await user.click(within(getMain()).getByText('Milk'))
+  await user.click(getDueButton())
+  const handle = vi.spyOn(backend, 'handle')
+
+  act(() => screen.getByLabelText('Pick a date').focus())
+  fireEvent.change(screen.getByLabelText('Pick a date'), { target: { value: '2030-02-15' } })
+  await user.click(screen.getByRole('button', { name: 'Clear due date' }))
+  await flush()
+  expect(handle).toHaveBeenCalledTimes(1)
+  expect(findTask('g1')?.due).toBeNull()
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
@@ -847,13 +890,14 @@ test('the due submenu picks a date and clears it for every selected task', async
   await selectMilkAndEggs(user)
   await rightClick(user, getRow('Milk'))
   await user.hover(getSubmenuRow('Set due date'))
-  fireEvent.change(screen.getByLabelText('Pick a date'), { target: { value: '2030-01-15' } })
-  await flush()
+  await enterDate('2030-01-15')
   expect([findTask('g1')?.due, findTask('g2')?.due]).toEqual(['2030-01-15', '2030-01-15'])
   expect(screen.queryByRole('menu')).toBeNull()
 
   await rightClick(user, getRow('Milk'))
-  await clickSubmenuItem(user, 'Set due date', 'Tue Jan 15 2030')
+  await user.hover(getSubmenuRow('Set due date'))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear due date' }))
+  await flush()
   expect([findTask('g1')?.due, findTask('g2')?.due]).toEqual([null, null])
 })
 
@@ -1030,12 +1074,14 @@ test('the due submenu checks the current preset or custom date', async () => {
   await user.hover(getSubmenuRow('Set due date'))
   expect(screen.getByRole('menuitemcheckbox', { name: 'Tomorrow' })).toHaveAttribute('aria-checked', 'true')
   expect(screen.getByRole('menuitemcheckbox', { name: 'Today' })).toHaveAttribute('aria-checked', 'false')
+  expect(screen.queryByRole('button', { name: 'Clear due date' })).toBeNull()
 
-  fireEvent.change(screen.getByLabelText('Pick a date'), { target: { value: '2030-01-15' } })
-  await flush()
+  await enterDate('2030-01-15')
   await rightClick(user, getRow('Milk'))
   await user.hover(getSubmenuRow('Set due date'))
-  expect(screen.getByRole('menuitemcheckbox', { name: 'Tue Jan 15 2030' })).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByLabelText('Pick a date')).toHaveValue('2030-01-15')
+  expect(screen.queryByRole('menuitemcheckbox', { checked: true })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Clear due date' })).toBeInTheDocument()
 })
 
 test('the detail pane moves the task to another list', async () => {
