@@ -73,3 +73,9 @@ input {
 .fade-in {
   animation: fade-in 0.18s ease-out;
 }
+
+@layer base {
+  button {
+    outline: none;
+  }
+}
