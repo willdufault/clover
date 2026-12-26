@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { MENU_CLASS, SHEET_TITLE_CLASS } from '../styles'
-import { useModalFocus } from '../useModalFocus'
 
 const MARGIN = 8
 
@@ -19,7 +18,6 @@ export function Popover({
   anchorTop = y,
   width,
   title,
-  shouldFocusFirst = false,
   onClose,
   onEscape = onClose,
   children,
@@ -29,13 +27,11 @@ export function Popover({
   anchorTop?: number
   width: number
   title?: string
-  shouldFocusFirst?: boolean
   onClose: () => void
   onEscape?: () => void
   children: React.ReactNode
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
-  useModalFocus(true)
 
   useLayoutEffect(() => {
     const panel = panelRef.current
@@ -52,10 +48,8 @@ export function Popover({
   }
 
   useEffect(() => {
-    const panel = panelRef.current
-    const first = panel?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')
-    ;(shouldFocusFirst ? first : panel)?.focus()
-  }, [shouldFocusFirst])
+    blurFocusedElement()
+  }, [])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -81,9 +75,8 @@ export function Popover({
       <div
         ref={panelRef}
         role="menu"
-        tabIndex={-1}
         className={
-          'fade-in fixed z-50 outline-none ' +
+          'fade-in fixed z-50 ' +
           MENU_CLASS +
           ' pointer-coarse:max-h-96 pointer-coarse:overflow-x-hidden pointer-coarse:overflow-y-auto sheet:inset-x-0! sheet:top-auto! sheet:bottom-0 sheet:max-h-3/4 sheet:w-auto! sheet:rounded-b-none sheet:border-0 sheet:[--fade-in-from:0_12px] sheet:px-3 sheet:pt-4 sheet:pb-[calc(env(safe-area-inset-bottom)+1.25rem)]'
         }

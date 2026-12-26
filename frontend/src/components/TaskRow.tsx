@@ -79,7 +79,7 @@ export function TaskRow({
       isDragged={isDragged}
       isSelected={isSelected}
       className={
-        'group relative flex min-h-12 cursor-pointer select-none items-start gap-3 rounded-md p-3 transition motion-reduce:transition-none pointer-fine:pr-11 ' +
+        'group relative flex min-h-12 cursor-pointer select-none items-start gap-3 rounded-md p-3 transition pointer-fine:pr-11 ' +
         getRowStateClass(isSelected || isMenuTarget)
       }
     >
@@ -105,7 +105,6 @@ export function TaskRow({
       <button
         {...ignoreRowEvents}
         aria-label="Task actions"
-        aria-haspopup="menu"
         onClick={(event) => {
           event.stopPropagation()
           const buttonRect = event.currentTarget.getBoundingClientRect()
@@ -121,7 +120,7 @@ export function TaskRow({
         }}
         className={
           ICON_BUTTON_CLASS +
-          ' absolute top-2 right-1.5 size-8 group-hover:opacity-100 focus-visible:opacity-100 group-focus-visible:opacity-100 pointer-coarse:hidden ' +
+          ' absolute top-2 right-1.5 size-8 group-hover:opacity-100 pointer-coarse:hidden ' +
           getActionsOpacity(isMenuTarget)
         }
       >

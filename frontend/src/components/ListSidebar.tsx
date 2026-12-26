@@ -11,7 +11,6 @@ import { Logo } from './Logo'
 import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { SortableRow } from './SortableRow'
-import { useModalFocus } from '../useModalFocus'
 import type { OpenContextMenu } from './ContextMenu'
 
 const countOpenTasks = (tasks: Task[], listId: string) =>
@@ -24,7 +23,6 @@ export default function ListSidebar({
   dragOverListId,
   menuTargetIds,
   isDrawerOpen,
-  inert,
   onClose,
   onSelectList,
   onCreateList,
@@ -36,23 +34,17 @@ export default function ListSidebar({
   dragOverListId: string | null
   menuTargetIds: string[]
   isDrawerOpen: boolean
-  inert: boolean
   onClose: () => void
   onSelectList: (id: string) => void
   onCreateList: (name: string) => void
   onContextMenu: OpenContextMenu
 }) {
   const { setNodeRef: setTodayRef } = useDroppable({ id: TODAY_LIST_ID })
-  const closeRef = useModalFocus<HTMLButtonElement>(isDrawerOpen)
 
   return (
     <>
       {isDrawerOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-scrim lg:hidden" />}
       <div
-        inert={inert}
-        role={isDrawerOpen ? 'dialog' : undefined}
-        aria-modal={isDrawerOpen || undefined}
-        aria-label="Lists"
         className={
           'fixed inset-y-0 left-0 z-40 w-full shrink-0 flex-col bg-sidebar sm:w-72 sm:border-r sm:border-line lg:static lg:flex lg:z-auto lg:w-60 lg:border-r-0 ' +
           SAFE_AREA_CLASS +
@@ -61,17 +53,12 @@ export default function ListSidebar({
       >
         <div className="flex min-h-11 items-center justify-between pt-4 pr-4 pb-5 pl-7 lg:min-h-0 lg:pt-7 lg:pb-7">
           <Logo />
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            aria-label="Close lists"
-            className={ICON_BUTTON_CLASS + ' size-11 lg:hidden'}
-          >
+          <button onClick={onClose} aria-label="Close lists" className={ICON_BUTTON_CLASS + ' size-11 lg:hidden'}>
             <Emoji symbol="✖️" />
           </button>
         </div>
         <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-clip overflow-y-auto px-4 pb-4 scrollbar-thin scrollbar-thumb-edge scrollbar-track-transparent">
-          <div
+          <button
             ref={setTodayRef}
             onClick={() => onSelectList(TODAY_LIST_ID)}
             className={getSidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID)}
@@ -84,8 +71,8 @@ export default function ListSidebar({
               count={countOpenTasks(tasks, TODAY_LIST_ID)}
               isSelected={selectedListId === TODAY_LIST_ID}
             />
-          </div>
-          <div
+          </button>
+          <button
             onClick={() => onSelectList(ALL_LIST_ID)}
             className={getSidebarRowClass(selectedListId === ALL_LIST_ID, false)}
           >
@@ -94,7 +81,7 @@ export default function ListSidebar({
               {SMART_LIST_NAMES[ALL_LIST_ID]}
             </span>
             <TaskCountBadge count={countOpenTasks(tasks, ALL_LIST_ID)} isSelected={selectedListId === ALL_LIST_ID} />
-          </div>
+          </button>
           <hr className="h-5 shrink-0 border-0" />
           <SortableContext items={lists} strategy={verticalListSortingStrategy}>
             {lists.map((list) => (

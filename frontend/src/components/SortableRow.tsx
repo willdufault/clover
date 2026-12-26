@@ -96,7 +96,7 @@ export function SortableRow({
     </Wrapper>
   )
 
-  const { attributes, listeners, setNodeRef, isDragging, isOver, activeIndex } = useSortable({
+  const { listeners, setNodeRef, isDragging, isOver, activeIndex } = useSortable({
     id,
     data: { kind, clone },
   })
@@ -123,11 +123,10 @@ export function SortableRow({
       }}
       className={
         (isDragging || isDragged ? hideClass : dropIndicator) +
-        (isPressing ? 'duration-500 ease-out motion-safe:scale-98 ' : '') +
+        (isPressing ? 'duration-500 ease-out scale-98 ' : '') +
         rowClass
       }
       {...longPressHandlers}
-      {...attributes}
       {...listeners}
       onTouchStart={(event) => {
         onPressStart(event)

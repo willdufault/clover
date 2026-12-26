@@ -28,7 +28,6 @@ import TaskPane from './components/TaskPane'
 import { DropAfterContext } from './components/SortableRow'
 import { ICON_BUTTON_CLASS, SAFE_AREA_CLASS } from './styles'
 import { Emoji } from './components/Emoji'
-import { useOverlays } from './useOverlays'
 
 type DragInfo = { kind: RowKind; clone: React.ReactNode }
 
@@ -51,17 +50,7 @@ const getClickModifiers = (event: React.MouseEvent) => ({
 const findSoleTask = (tasks: Task[], ids: string[]) =>
   ids.length === 1 ? tasks.find((task) => task.id === ids[0]) : undefined
 
-const useStepSelection = (task: Task | undefined) => {
-  const taskId = task?.id
-  const [selection, setSelection] = useState({ taskId, ids: [] as string[] })
-  if (selection.taskId !== taskId) setSelection({ taskId, ids: [] })
-
-  const steps = task?.steps ?? []
-  const ids = selection.ids.filter((id) => steps.some((step) => step.id === id))
-  const select = (next: string[]) => setSelection({ taskId, ids: next })
-
-  return [steps, ids, select] as const
-}
+const getSteps = (task: Task | undefined) => task?.steps ?? []
 
 const getSharedValue = <T,>(values: T[]) => (values.every((value) => value === values[0]) ? values[0] : undefined)
 
@@ -112,20 +101,22 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [selectedListId, setSelectedListId] = useState(ALL_LIST_ID)
   const [rawSelectedTaskIds, setSelectedTaskIds] = useState<string[]>([])
+  const [rawSelectedStepIds, setSelectedStepIds] = useState<string[]>([])
   const [sort, setSort] = useState<SortField | null>(null)
   const [activeDrag, setActiveDrag] = useState<(DragInfo & { isTouch: boolean }) | null>(null)
   const [dragIds, setDragIds] = useState<string[]>([])
   const [dragOverListId, setDragOverListId] = useState<string | null>(null)
   const [isDroppingAfter, setIsDroppingAfter] = useState(false)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const visibleTasks = sortTasks(filterTasksInList(tasks, selectedListId), sort)
   const selectedList = lists.find((list) => list.id === selectedListId)
   const listName = SMART_LIST_NAMES[selectedListId] ?? selectedList?.name
   const selectedTaskIds = rawSelectedTaskIds.filter((id) => visibleTasks.some((task) => task.id === id))
   const detailTask = findSoleTask(visibleTasks, selectedTaskIds)
-  const [detailSteps, selectedStepIds, setSelectedStepIds] = useStepSelection(detailTask)
-  const { isDrawerOpen, setIsDrawerOpen, isDetailModal, isMainInert } = useOverlays(!!detailTask)
+  const detailSteps = getSteps(detailTask)
+  const selectedStepIds = rawSelectedStepIds.filter((id) => detailSteps.some((step) => step.id === id))
 
   const selectList = (id: string) => {
     setSelectedListId(id)
@@ -134,7 +125,8 @@ export default function App() {
     setIsDrawerOpen(false)
   }
 
-  const selectTask = (id: string, event: React.MouseEvent) =>
+  const selectTask = (id: string, event: React.MouseEvent) => {
+    setSelectedStepIds([])
     setSelectedTaskIds(
       getNextSelection(
         selectedTaskIds,
@@ -143,6 +135,7 @@ export default function App() {
         getClickModifiers(event),
       ),
     )
+  }
 
   const selectStep = (id: string, event: React.MouseEvent) => {
     const ids = detailSteps.map((step) => step.id)
@@ -178,19 +171,18 @@ export default function App() {
       .finally(() => setIsLoading(false))
   }, [])
 
-  const hasStepSelection = selectedStepIds.length > 0
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if ((event.target as HTMLElement).closest('input, textarea, select')) return
       if (isDrawerOpen) return setIsDrawerOpen(false)
-      if (hasStepSelection) return setSelectedStepIds([])
+      if (selectedStepIds.length > 0) return setSelectedStepIds([])
       setSelectedTaskIds([])
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isDrawerOpen, setIsDrawerOpen, hasStepSelection, setSelectedStepIds])
+  })
 
   const patchSteps = (patches: Partial<Step>[]) => write('PATCH', '/steps', patches)
 
@@ -399,7 +391,6 @@ export default function App() {
               onSelectList={selectList}
               onCreateList={addList}
               onContextMenu={openContextMenu}
-              inert={isDetailModal}
             />
             <TaskPane
               selectedListId={selectedListId}
@@ -420,7 +411,6 @@ export default function App() {
               onToggleDone={toggleTaskDone}
               onContextMenu={openContextMenu}
               onOpenLists={() => setIsDrawerOpen(true)}
-              inert={isMainInert}
               isWide={!detailTask}
             />
             {detailTask && (
@@ -437,7 +427,6 @@ export default function App() {
                 menuTargetIds={menuTargetIds}
                 onSelectStep={selectStep}
                 onContextMenu={openContextMenu}
-                isModal={isDetailModal}
               />
             )}
           </div>

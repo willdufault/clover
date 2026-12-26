@@ -1,4 +1,4 @@
 import '@testing-library/jest-dom/vitest'
-import { stubViewport } from './viewport'
+import { stubPointer } from './viewport'
 
-beforeEach(() => stubViewport(1280))
+beforeEach(() => stubPointer())

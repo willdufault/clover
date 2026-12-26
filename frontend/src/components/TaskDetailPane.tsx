@@ -1,17 +1,6 @@
-import { useState } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { formatDueDate, isOverdue } from '../dates'
-import {
-  getDueLabel,
-  getListLabel,
-  isCompleted,
-  PRIORITIES,
-  getPriorityLabel,
-  REPEAT_FREQUENCIES,
-  getRepeatLabel,
-  STAGES,
-  getStageLabel,
-} from '../labels'
+import { isOverdue } from '../dates'
+import { getDueLabel, isCompleted } from '../labels'
 import {
   getDoneTextClass,
   PROPERTY_ROW_CLASS,
@@ -28,47 +17,19 @@ import { AddInput } from './AddInput'
 import type { OpenContextMenu } from './ContextMenu'
 import limits from '../shared/limits.json'
 import { EditableText } from './EditableText'
-import { getAnchor, getPickerWidth, Picker, PickerRow, type PickerAnchor } from './Picker'
-import { Menu } from './Menu'
-import { buildDueItems } from './buildDueItems'
+import { Picker } from './Picker'
+import { buildDueItem, buildListItem, buildPriorityItem, buildRepeatItem, buildStageItem } from './buildTaskItems'
 import { SortableRow } from './SortableRow'
 import { StageButton } from './StageButton'
-import { useModalFocus } from '../useModalFocus'
 import { Emoji } from './Emoji'
 
 function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatch) => void }) {
-  const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
-  const dueText = task.due && formatDueDate(task.due)
-  const isLate = !!task.due && isOverdue(task.due)
-
   return (
-    <>
-      <PickerRow
-        label={dueText ? `Due date: ${dueText}${isLate ? ', overdue' : ''}` : 'Due date'}
-        emoji="🗓️"
-        emojiLabel={task.due ? getDueLabel(task.due) : undefined}
-        isOpen={!!anchor}
-        onClick={(event) => setAnchor(getAnchor(event))}
-      >
-        {dueText ? (
-          <span className={isLate ? 'text-danger' : ''}>{dueText}</span>
-        ) : (
-          <span className="text-muted">Due date</span>
-        )}
-      </PickerRow>
-      {anchor && (
-        <Menu
-          items={buildDueItems(task.due, onUpdate)}
-          x={anchor.rect.left}
-          y={anchor.rect.bottom + 4}
-          anchorTop={anchor.rect.top - 4}
-          width={getPickerWidth(anchor)}
-          title="Set due date"
-          shouldFocusFirst={anchor.isKeyboard}
-          onClose={() => setAnchor(null)}
-        />
-      )}
-    </>
+    <Picker
+      item={buildDueItem(task.due, onUpdate)}
+      emojiLabel={task.due ? getDueLabel(task.due) : undefined}
+      isOverdue={!!task.due && isOverdue(task.due)}
+    />
   )
 }
 
@@ -105,7 +66,6 @@ export default function TaskDetailPane({
   onUpdateTask,
   onRenameStep,
   lists,
-  isModal,
   selectedStepIds,
   menuTargetIds,
   onSelectStep,
@@ -119,16 +79,11 @@ export default function TaskDetailPane({
   onUpdateTask: (patch: TaskPatch) => void
   onRenameStep: (id: string, text: string) => void
   lists: TaskList[]
-  isModal: boolean
   selectedStepIds: string[]
   menuTargetIds: string[]
   onSelectStep: (id: string, event: React.MouseEvent) => void
   onContextMenu: OpenContextMenu
 }) {
-  const closeRef = useModalFocus<HTMLButtonElement>(isModal)
-
-  const getListOption = (id: string) => getListLabel(lists.find((list) => list.id === id)?.name ?? '')
-
   const renderStepRow = (step: Step) => (
     <SortableRow
       key={step.id}
@@ -159,9 +114,6 @@ export default function TaskDetailPane({
     <>
       <div onClick={onClose} className="fixed inset-0 z-30 hidden bg-scrim sm:block xl:hidden" />
       <aside
-        role={isModal ? 'dialog' : undefined}
-        aria-modal={isModal || undefined}
-        aria-label={task.title}
         className={
           'fade-in fixed inset-0 z-30 flex shrink-0 flex-col bg-surface sm:left-auto sm:w-100 sm:border-l sm:border-line xl:static xl:z-auto xl:w-90 ' +
           SAFE_AREA_CLASS
@@ -179,12 +131,7 @@ export default function TaskDetailPane({
               inputClassName={TITLE_RENAME_CLASS + ' text-xl'}
             />
           </div>
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            aria-label="Close panel"
-            className={ICON_BUTTON_CLASS + ' -mr-3 size-11'}
-          >
+          <button onClick={onClose} aria-label="Close panel" className={ICON_BUTTON_CLASS + ' -mr-3 size-11'}>
             <Emoji symbol="✖️" />
           </button>
         </div>
@@ -200,43 +147,12 @@ export default function TaskDetailPane({
             className="h-11 gap-3 px-2 text-md focus-within:bg-highlight focus-within:ring-1 focus-within:ring-selected-ink"
           />
           <hr className="mx-2 mt-5 mb-4 border-line" />
-          <Picker
-            name="Stage"
-            value={task.stage}
-            options={STAGES}
-            getLabel={getStageLabel}
-            onChange={(stage) => onUpdateTask({ stage })}
-          />
+          <Picker item={buildStageItem(task.stage, (stage) => onUpdateTask({ stage }))} />
           <TodayField task={task} onUpdate={onUpdateTask} />
           <DueDateField task={task} onUpdate={onUpdateTask} />
-          <Picker
-            name="Repeat"
-            value={task.repeat ?? ''}
-            isClearable
-            options={REPEAT_FREQUENCIES}
-            getLabel={getRepeatLabel}
-            shouldShowIcons={false}
-            onChange={(repeat) => onUpdateTask({ repeat: repeat || null })}
-          />
-          <Picker
-            name="Priority"
-            value={task.priority ?? ''}
-            isClearable
-            options={PRIORITIES}
-            getLabel={getPriorityLabel}
-            onChange={(priority) => onUpdateTask({ priority: priority || null })}
-          />
-          {lists.length > 0 && (
-            <Picker
-              name="List"
-              title="Move to list"
-              value={task.listId ?? ''}
-              isClearable
-              options={lists.map((list) => list.id)}
-              getLabel={getListOption}
-              onChange={(listId) => onUpdateTask({ listId: listId || null })}
-            />
-          )}
+          <Picker item={buildRepeatItem(task.repeat, onUpdateTask)} />
+          <Picker item={buildPriorityItem(task.priority, onUpdateTask)} />
+          {lists.length > 0 && <Picker item={buildListItem(lists, task.listId, onUpdateTask)} />}
         </div>
 
         <div className="mx-6 flex flex-col border-t border-line pt-3 pb-4 xl:mx-7">

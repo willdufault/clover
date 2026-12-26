@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { hasModifier } from '../selection'
 import { ignoreRowEvents } from './ignoreRowEvents'
 
@@ -7,7 +7,7 @@ export function EditableText({
   text,
   maxLength,
   isEditable = true,
-  editRequest = 0,
+  ref,
   className,
   inputClassName,
   onCommit,
@@ -16,33 +16,20 @@ export function EditableText({
   text: string
   maxLength: number
   isEditable?: boolean
-  editRequest?: number
+  ref?: React.Ref<HTMLHeadingElement>
   className: string
   inputClassName: string
   onCommit: (text: string) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
-  const [seenRequest, setSeenRequest] = useState(editRequest)
 
-  if (editRequest !== seenRequest) {
-    setSeenRequest(editRequest)
-    setDraft(text)
-  }
-
-  const isEditing = draft !== null
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-
-  useEffect(() => {
-    if (isEditing) inputRef.current?.focus()
-  }, [isEditing])
-
-  if (isEditing) {
+  if (draft !== null) {
     const cancel = () => setDraft(null)
 
     return (
       <textarea
         rows={1}
-        ref={inputRef}
+        autoFocus
         onFocus={(event) => event.target.select()}
         value={draft}
         maxLength={maxLength}
@@ -66,6 +53,7 @@ export function EditableText({
 
   return (
     <Tag
+      ref={ref}
       data-title
       onClick={(event) => {
         if (!isEditable || hasModifier(event)) return

@@ -3,7 +3,6 @@ import type { SortField } from '../sort'
 import { ICON_BUTTON_CLASS } from '../styles'
 import { Emoji } from './Emoji'
 import { Menu, type MenuItem } from './Menu'
-import { getAnchor, type PickerAnchor } from './Picker'
 import { convertRemToPx } from './Popover'
 
 const LIST_MENU_WIDTH = 14
@@ -31,7 +30,7 @@ export function ListMenu({
   onRename: () => void
   onDelete: () => void
 }) {
-  const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
 
   const sortItem: MenuItem = {
     label: 'Sort',
@@ -58,9 +57,8 @@ export function ListMenu({
     <>
       <button
         aria-label="List actions"
-        aria-haspopup="menu"
         aria-expanded={!!anchor}
-        onClick={(event) => setAnchor(getAnchor(event))}
+        onClick={(event) => setAnchor(event.currentTarget.getBoundingClientRect())}
         className={ICON_BUTTON_CLASS + ' size-11'}
       >
         <Emoji symbol="⚙️" />
@@ -68,11 +66,10 @@ export function ListMenu({
       {anchor && (
         <Menu
           items={items}
-          x={anchor.rect.right - convertRemToPx(LIST_MENU_WIDTH)}
-          y={anchor.rect.bottom + 4}
+          x={anchor.right - convertRemToPx(LIST_MENU_WIDTH)}
+          y={anchor.bottom + 4}
           width={convertRemToPx(LIST_MENU_WIDTH)}
           title={listName}
-          shouldFocusFirst={anchor.isKeyboard}
           onClose={() => setAnchor(null)}
         />
       )}

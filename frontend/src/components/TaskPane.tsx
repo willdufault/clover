@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import type { SortField } from '../sort'
@@ -78,7 +78,6 @@ export default function TaskPane({
   onRenameList,
   onDeleteList,
   onOpenLists,
-  inert,
   isWide,
 }: {
   selectedListId: string
@@ -99,15 +98,14 @@ export default function TaskPane({
   onRenameList: (id: string, text: string) => void
   onDeleteList: (id: string) => void
   onOpenLists: () => void
-  inert: boolean
   isWide: boolean
 }) {
-  const [renameRequest, setRenameRequest] = useState(0)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const mainRef = useRef<HTMLElement>(null)
   const columnClass = 'mx-auto w-full ' + (isWide ? 'max-w-240' : 'max-w-190')
 
   return (
-    <main ref={mainRef} inert={inert} className={MAIN_CLASS}>
+    <main ref={mainRef} className={MAIN_CLASS}>
       <div className={'flex min-h-full flex-col gap-3 sm:gap-5 ' + columnClass}>
         <div className="flex items-center gap-1 lg:hidden">
           <button onClick={onOpenLists} aria-label="Open lists" className={ICON_BUTTON_CLASS + ' size-11'}>
@@ -122,7 +120,7 @@ export default function TaskPane({
               <TitleEmoji listId={selectedListId} listName={listName} />
               <EditableText
                 key={selectedListId}
-                editRequest={renameRequest}
+                ref={titleRef}
                 tag="h1"
                 text={listName ?? ''}
                 maxLength={limits.list_name_max}
@@ -147,7 +145,7 @@ export default function TaskPane({
               isSortable={tasks.length > 0}
               isRenamable={isRenamable}
               onSort={onSort}
-              onRename={() => setRenameRequest((count) => count + 1)}
+              onRename={() => titleRef.current?.click()}
               onDelete={() => onDeleteList(selectedListId)}
             />
           </div>

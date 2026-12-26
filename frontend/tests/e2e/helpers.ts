@@ -58,6 +58,11 @@ export const mockApi = async (page: Page, data = createSeed()) => {
     },
     { storageKey: key, storageValue: user },
   )
+  await page.addInitScript(() => {
+    const styleSheet = new CSSStyleSheet()
+    styleSheet.replaceSync('*, ::before, ::after { animation: none !important; transition-duration: 0s !important; }')
+    document.adoptedStyleSheets = [styleSheet]
+  })
   await page.route(
     (url) => url.hostname.endsWith('.amazonaws.com'),
     async (route) => {
@@ -159,7 +164,7 @@ export const drag = async (page: Page, from: Locator, to: Locator) => {
   await page.mouse.up()
 }
 
-export const getNavRow = (page: Page, name: string) => page.locator('nav > div', { hasText: name })
+export const getNavRow = (page: Page, name: string) => page.locator('nav > :is(div, button)', { hasText: name })
 
 export const waitForDropAnimation = (page: Page) => page.waitForTimeout(500)
 
