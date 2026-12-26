@@ -38,12 +38,9 @@ Exercise the behavior you changed, not just the build. Report what you ran and t
 
 ## Design
 
-- `shared/` holds limits and enums for both apps, symlinked as `backend/shared` and `frontend/src/shared`.
-- `backend/routes.json` defines the routes for both the Lambda and API Gateway.
-- Auth: the frontend sends the Cognito access token, not the id token. Routes require the `openid` scope, which id tokens lack.
-- Data: one DynamoDB table. `PK` = Cognito `sub`, `SK` = `LIST#<id>`, `TASK#<id>`, `STEP#<id>`, or `META`. Each request loads all of the user's items in one query, unpaginated because limits cap them at about 210.
-- Concurrency: writes that change counts or parents bump `META.version`, conditioned on it being unchanged since the read. On a mismatch the route re-runs from the read. This keeps limits and parent checks strict.
-- Cascades: parents commit first, then children. A crash in between can orphan steps; `DELETE /steps` sweeps them.
-- Repeating tasks: marking one `done` moves `due` past the client's today and reopens the task and its steps. `repeatDay` and `isRepeatEndOfMonth` are set only by the server.
-- Every write returns `lists`, `tasks`, and `steps`: changed items, or removed ids for DELETE. The frontend is not optimistic: it merges that response and never derives cascades or recurrence itself.
+- Auth: send the Cognito access token, not the id token, which lacks the `openid` scope the routes require.
+- Data: queries are unpaginated on purpose, because limits keep each user's data small. Revisit if limits grow.
+- Concurrency: writes that add items, move tasks between lists, or delete parents must include the version bump. Otherwise limits and parent checks can race.
+- The frontend is not optimistic: it merges each write's response and never derives cascades or recurrence itself.
 - No DynamoDB PITR or deletion protection, on purpose: the data is low-stakes.
+- Frontend: reference elements with `event.currentTarget` in handlers and `useRef` elsewhere. Don't search the DOM for elements we render.
