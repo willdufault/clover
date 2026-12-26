@@ -159,7 +159,7 @@ export const drag = async (page: Page, from: Locator, to: Locator) => {
   await page.mouse.up()
 }
 
-export const getNavRow = (page: Page, name: string) => page.locator('nav > div', { hasText: name })
+export const getNavRow = (page: Page, name: string) => page.locator('nav > :is(div, button)', { hasText: name })
 
 export const waitForDropAnimation = (page: Page) => page.waitForTimeout(500)
 

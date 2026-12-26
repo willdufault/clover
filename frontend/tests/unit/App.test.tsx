@@ -58,9 +58,7 @@ const getTaskNames = () => getNamesIn(getMain())
 const getStepNames = () => getNamesIn(getAside())
 
 const getListNames = () =>
-  within(getNav())
-    .getAllByRole('button')
-    .map((button) => getTextWithout(button, '[aria-hidden]').replace(/\d+$/, ''))
+  getRowsIn(getNav()).map((rowElement) => getTextWithout(rowElement, '[aria-hidden]').replace(/\d+$/, ''))
 
 const getRow = (name: string, root: HTMLElement = getMain()) => {
   const match = getRowsIn(root).find((rowElement) => getRowName(rowElement) === name)
@@ -749,6 +747,51 @@ test('on phones a submenu replaces the sheet and Back returns to the main list',
   expect(within(menu).getByRole('menuitem', { name: 'Delete task' })).toBeInTheDocument()
   expect(within(menu).queryByLabelText('Back')).toBeNull()
   expect(within(menu).getByRole('menuitem', { name: 'Set due date' })).toHaveFocus()
+})
+
+test('on phones Back focuses the row of the submenu that was open', async () => {
+  stubViewport(375, true)
+  const user = await setup()
+  await rightClick(user, getRow('Milk'))
+  await user.click(getSubmenuRow('Move to list'))
+  await user.click(screen.getByLabelText('Back'))
+  expect(screen.getByRole('menuitem', { name: 'Move to list: Groceries' })).toHaveFocus()
+})
+
+test('choosing the current stage from the context menu sends no request', async () => {
+  const user = await setup()
+  const handle = vi.spyOn(backend, 'handle')
+  await rightClick(user, getRow('Milk'))
+  await clickSubmenuItem(user, 'Set stage', 'Open')
+  await flush()
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(handle).not.toHaveBeenCalled()
+})
+
+test('Enter on a focused task row opens its detail', async () => {
+  const user = await setup()
+  getRow('Milk').focus()
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('complementary', { name: 'Milk' })).toBeInTheDocument()
+})
+
+test('Today is a button that works by keyboard', async () => {
+  const user = await setup()
+  within(getNav()).getByRole('button', { name: /Today/ }).focus()
+  await user.keyboard('{Enter}')
+  expect(within(getMain()).getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+})
+
+test('Enter or Space on the stage button does not open the row', async () => {
+  const user = await setup()
+  getToggleButton('Milk').focus()
+  await user.keyboard('{Enter}')
+  await flush()
+  getToggleButton('Milk').focus()
+  await user.keyboard(' ')
+  await flush()
+  expect(findTask('g1')?.stage).toBe('open')
+  expect(screen.queryByRole('complementary')).toBeNull()
 })
 
 test('on phones Escape in a submenu goes back to the main list', async () => {

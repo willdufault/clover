@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import type { Label } from '../labels'
 import { PROPERTY_ROW_CLASS } from '../styles'
 import { Emoji } from './Emoji'
-import { MenuOption } from './MenuOption'
-import { Popover, convertRemToPx } from './Popover'
+import { Menu } from './Menu'
+import { convertRemToPx } from './Popover'
+import type { SubmenuItem } from './buildTaskItems'
 
 const PICKER_WIDTH = 13
 
@@ -14,9 +14,9 @@ export const getAnchor = (event: React.MouseEvent<HTMLElement>): PickerAnchor =>
   isKeyboard: event.detail === 0,
 })
 
-export const getPickerWidth = ({ rect }: PickerAnchor) => Math.max(convertRemToPx(PICKER_WIDTH), rect.width)
+const getPickerWidth = ({ rect }: PickerAnchor) => Math.max(convertRemToPx(PICKER_WIDTH), rect.width)
 
-export function PickerRow({
+function PickerRow({
   label,
   emoji,
   emojiLabel,
@@ -49,67 +49,42 @@ export function PickerRow({
 }
 
 export function Picker({
-  name,
-  title = `Set ${name.toLowerCase()}`,
-  value,
-  isClearable,
-  options,
-  getLabel,
-  shouldShowIcons = true,
-  onChange,
+  item,
+  emojiLabel,
+  isOverdue,
 }: {
-  name: string
-  title?: string
-  value: string
-  isClearable?: boolean
-  options: string[]
-  getLabel: (option: string) => Label
-  shouldShowIcons?: boolean
-  onChange: (option: string) => void
+  item: SubmenuItem
+  emojiLabel?: string
+  isOverdue?: boolean
 }) {
   const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
-  const close = () => setAnchor(null)
-  const valueLabel = getLabel(value)
-  const isCleared = isClearable && value === ''
 
   return (
     <>
       <PickerRow
-        label={isCleared ? name : `${name}: ${valueLabel.text}`}
-        emoji={valueLabel.emoji}
+        label={item.value ? `${item.name}: ${item.value}${isOverdue ? ', overdue' : ''}` : item.name}
+        emoji={item.emoji}
+        emojiLabel={emojiLabel}
         isOpen={!!anchor}
         onClick={(event) => setAnchor(getAnchor(event))}
       >
-        {isCleared ? <span className="text-muted">{name}</span> : valueLabel.text}
+        {item.value ? (
+          <span className={isOverdue ? 'text-danger' : ''}>{item.value}</span>
+        ) : (
+          <span className="text-muted">{item.name}</span>
+        )}
       </PickerRow>
       {anchor && (
-        <Popover
+        <Menu
+          items={item.submenu}
           x={anchor.rect.left}
           y={anchor.rect.bottom + 4}
           anchorTop={anchor.rect.top - 4}
           width={getPickerWidth(anchor)}
-          title={title}
+          title={item.label}
           shouldFocusFirst={anchor.isKeyboard}
-          onClose={close}
-        >
-          {options.map((option) => {
-            const label = getLabel(option)
-            return (
-              <MenuOption
-                key={option}
-                emoji={shouldShowIcons ? label.emoji : undefined}
-                label={label.text}
-                checked={option === value}
-                isClearable={isClearable}
-                onClick={() => {
-                  close()
-                  if (option !== value) onChange(option)
-                  else if (isClearable) onChange('')
-                }}
-              />
-            )
-          })}
-        </Popover>
+          onClose={() => setAnchor(null)}
+        />
       )}
     </>
   )

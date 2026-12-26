@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { TITLE_RENAME_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import type { SortField } from '../sort'
@@ -102,7 +102,7 @@ export default function TaskPane({
   inert: boolean
   isWide: boolean
 }) {
-  const [renameRequest, setRenameRequest] = useState(0)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const mainRef = useRef<HTMLElement>(null)
   const columnClass = 'mx-auto w-full ' + (isWide ? 'max-w-240' : 'max-w-190')
 
@@ -122,7 +122,7 @@ export default function TaskPane({
               <TitleEmoji listId={selectedListId} listName={listName} />
               <EditableText
                 key={selectedListId}
-                editRequest={renameRequest}
+                ref={titleRef}
                 tag="h1"
                 text={listName ?? ''}
                 maxLength={limits.list_name_max}
@@ -147,7 +147,7 @@ export default function TaskPane({
               isSortable={tasks.length > 0}
               isRenamable={isRenamable}
               onSort={onSort}
-              onRename={() => setRenameRequest((count) => count + 1)}
+              onRename={() => titleRef.current?.click()}
               onDelete={() => onDeleteList(selectedListId)}
             />
           </div>

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { MENU_CLASS, MENU_ITEM_CLASS, ICON_BUTTON_CLASS } from '../styles'
 import { blurFocusedElement, clampToViewport, Popover, convertRemToPx } from './Popover'
 import { Emoji } from './Emoji'
@@ -76,6 +76,7 @@ function SubmenuRow({
   value,
   submenu,
   isTouch,
+  shouldFocus,
   open,
   onOpenChange,
   renderItem,
@@ -86,18 +87,20 @@ function SubmenuRow({
   value?: string
   submenu: MenuItem[]
   isTouch: boolean
+  shouldFocus: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   renderItem: (item: MenuItem) => React.ReactNode
 }) {
   const [shouldOpenLeft, setShouldOpenLeft] = useState(false)
-  const [topOffset, setTopOffset] = useState(0)
   const panelRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    if (!open || !panelRef.current) return setTopOffset(0)
-    const rect = panelRef.current.getBoundingClientRect()
-    setTopOffset(clampToViewport(rect.top, rect.height, window.innerHeight) - rect.top)
+    const panel = panelRef.current
+    if (!open || !panel) return
+
+    const { top, height } = panel.getBoundingClientRect()
+    panel.style.top = clampToViewport(top, height, window.innerHeight) - top + 'px'
   }, [open])
 
   const openPanel = (row: HTMLElement) => {
@@ -115,6 +118,7 @@ function SubmenuRow({
     >
       <button
         role="menuitem"
+        autoFocus={shouldFocus}
         aria-label={value ? `${label}: ${value}` : label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -128,11 +132,7 @@ function SubmenuRow({
         </span>
       </button>
       {open && (
-        <div
-          ref={panelRef}
-          style={{ top: topOffset }}
-          className={'absolute top-0 ' + (shouldOpenLeft ? 'right-full pr-2' : 'left-full pl-2')}
-        >
+        <div ref={panelRef} className={'absolute top-0 ' + (shouldOpenLeft ? 'right-full pr-2' : 'left-full pl-2')}>
           <div
             role="menu"
             style={{ width: convertRemToPx(SUBMENU_WIDTH) }}
@@ -165,30 +165,13 @@ export function Menu({
   shouldFocusFirst?: boolean
   onClose: () => void
 }) {
-  const contentRef = useRef<HTMLDivElement>(null)
   const [openSubmenuLabel, setOpenSubmenuLabel] = useState<string | null>(null)
   const [sheet, setSheet] = useState<{ label: string; submenu: MenuItem[] } | null>(null)
-  const [mainClass, setMainClass] = useState<string>()
+  const [closedSheetLabel, setClosedSheetLabel] = useState<string>()
   const isTouch = window.matchMedia('(pointer: coarse)').matches
 
-  const prevSheetLabel = useRef<string | null>(null)
-  useEffect(() => {
-    const content = contentRef.current
-    if (!content) return
-
-    const panel = content.parentElement
-    if (panel) panel.scrollTop = 0
-
-    const rows = [...content.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    const previous = rows.find((row) => prevSheetLabel.current && row.ariaLabel?.startsWith(prevSheetLabel.current))
-    if (previous) previous.focus()
-    else if (prevSheetLabel.current === null && sheet) panel?.focus()
-
-    prevSheetLabel.current = sheet?.label ?? null
-  }, [sheet])
-
   const goBack = () => {
-    setMainClass('fade-in')
+    setClosedSheetLabel(sheet?.label)
     setSheet(null)
   }
 
@@ -218,6 +201,7 @@ export function Menu({
           value={item.value}
           submenu={submenu}
           isTouch={isTouch}
+          shouldFocus={closedSheetLabel === item.label}
           open={!isTouch && openSubmenuLabel === item.label}
           onOpenChange={(open) =>
             isTouch ? setSheet({ label: item.label, submenu }) : setOpenSubmenuLabel(open ? item.label : null)
@@ -250,39 +234,38 @@ export function Menu({
       anchorTop={anchorTop}
       width={width}
       title={sheet ? undefined : title}
+      contentKey={sheet?.label}
       shouldFocusFirst={shouldFocusFirst}
       onClose={onClose}
       onEscape={() => (sheet ? goBack() : onClose())}
     >
-      <div ref={contentRef}>
-        {sheet ? (
-          <div key={sheet.label} className="fade-in">
-            <div className="sticky -top-1 z-10 -mt-1 flex items-center gap-1 bg-surface pt-1 sheet:-top-4 sheet:-mt-4 sheet:pt-4">
-              <button
-                aria-label="Back"
-                onClick={() => {
-                  blurFocusedElement()
-                  goBack()
-                }}
-                className={ICON_BUTTON_CLASS + ' size-11'}
-              >
-                <Emoji symbol="⬅️" />
-              </button>
-              <p className="text-lg leading-6 font-semibold">{sheet.label}</p>
-            </div>
-            {sheet.submenu.map(renderItem)}
+      {sheet ? (
+        <div key={sheet.label} className="fade-in">
+          <div className="sticky -top-1 z-10 -mt-1 flex items-center gap-1 bg-surface pt-1 sheet:-top-4 sheet:-mt-4 sheet:pt-4">
+            <button
+              aria-label="Back"
+              onClick={() => {
+                blurFocusedElement()
+                goBack()
+              }}
+              className={ICON_BUTTON_CLASS + ' size-11'}
+            >
+              <Emoji symbol="⬅️" />
+            </button>
+            <p className="text-lg leading-6 font-semibold">{sheet.label}</p>
           </div>
-        ) : (
-          <div className={mainClass}>
-            {items.map((item) => (
-              <Fragment key={item.key ?? item.label}>
-                {item.hasDivider && <hr className="mx-3 my-1 border-line" />}
-                {renderItem(item)}
-              </Fragment>
-            ))}
-          </div>
-        )}
-      </div>
+          {sheet.submenu.map(renderItem)}
+        </div>
+      ) : (
+        <div className={closedSheetLabel && 'fade-in'}>
+          {items.map((item) => (
+            <Fragment key={item.key ?? item.label}>
+              {item.hasDivider && <hr className="mx-3 my-1 border-line" />}
+              {renderItem(item)}
+            </Fragment>
+          ))}
+        </div>
+      )}
     </Popover>
   )
 }

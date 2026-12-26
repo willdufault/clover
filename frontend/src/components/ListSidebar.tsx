@@ -71,10 +71,13 @@ export default function ListSidebar({
           </button>
         </div>
         <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-clip overflow-y-auto px-4 pb-4 scrollbar-thin scrollbar-thumb-edge scrollbar-track-transparent">
-          <div
+          <button
             ref={setTodayRef}
             onClick={() => onSelectList(TODAY_LIST_ID)}
-            className={getSidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID)}
+            className={
+              getSidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID) +
+              ' -outline-offset-2'
+            }
           >
             <span className="flex items-center gap-2.5">
               <Emoji symbol={SMART_LIST_EMOJIS[TODAY_LIST_ID]} size="small" />
@@ -84,17 +87,17 @@ export default function ListSidebar({
               count={countOpenTasks(tasks, TODAY_LIST_ID)}
               isSelected={selectedListId === TODAY_LIST_ID}
             />
-          </div>
-          <div
+          </button>
+          <button
             onClick={() => onSelectList(ALL_LIST_ID)}
-            className={getSidebarRowClass(selectedListId === ALL_LIST_ID, false)}
+            className={getSidebarRowClass(selectedListId === ALL_LIST_ID, false) + ' -outline-offset-2'}
           >
             <span className="flex items-center gap-2.5">
               <Emoji symbol={SMART_LIST_EMOJIS[ALL_LIST_ID]} size="small" />
               {SMART_LIST_NAMES[ALL_LIST_ID]}
             </span>
             <TaskCountBadge count={countOpenTasks(tasks, ALL_LIST_ID)} isSelected={selectedListId === ALL_LIST_ID} />
-          </div>
+          </button>
           <hr className="h-5 shrink-0 border-0" />
           <SortableContext items={lists} strategy={verticalListSortingStrategy}>
             {lists.map((list) => (

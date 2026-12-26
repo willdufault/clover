@@ -117,6 +117,13 @@ export function SortableRow({
       data-kind={kind}
       data-selected={isSelected}
       onClick={onClick}
+      onKeyDown={(event) => {
+        const isActivationKey = event.key === 'Enter' || event.key === ' '
+        if (!isActivationKey || event.target !== event.currentTarget) return
+
+        event.preventDefault()
+        event.currentTarget.click()
+      }}
       onContextMenu={(event) => {
         event.preventDefault()
         if ((event.nativeEvent as PointerEvent).pointerType !== 'touch') onContextMenu(event)

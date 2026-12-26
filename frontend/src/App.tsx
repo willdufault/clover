@@ -51,17 +51,7 @@ const getClickModifiers = (event: React.MouseEvent) => ({
 const findSoleTask = (tasks: Task[], ids: string[]) =>
   ids.length === 1 ? tasks.find((task) => task.id === ids[0]) : undefined
 
-const useStepSelection = (task: Task | undefined) => {
-  const taskId = task?.id
-  const [selection, setSelection] = useState({ taskId, ids: [] as string[] })
-  if (selection.taskId !== taskId) setSelection({ taskId, ids: [] })
-
-  const steps = task?.steps ?? []
-  const ids = selection.ids.filter((id) => steps.some((step) => step.id === id))
-  const select = (next: string[]) => setSelection({ taskId, ids: next })
-
-  return [steps, ids, select] as const
-}
+const getSteps = (task: Task | undefined) => task?.steps ?? []
 
 const getSharedValue = <T,>(values: T[]) => (values.every((value) => value === values[0]) ? values[0] : undefined)
 
@@ -112,6 +102,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [selectedListId, setSelectedListId] = useState(ALL_LIST_ID)
   const [rawSelectedTaskIds, setSelectedTaskIds] = useState<string[]>([])
+  const [rawSelectedStepIds, setSelectedStepIds] = useState<string[]>([])
   const [sort, setSort] = useState<SortField | null>(null)
   const [activeDrag, setActiveDrag] = useState<(DragInfo & { isTouch: boolean }) | null>(null)
   const [dragIds, setDragIds] = useState<string[]>([])
@@ -124,7 +115,8 @@ export default function App() {
   const listName = SMART_LIST_NAMES[selectedListId] ?? selectedList?.name
   const selectedTaskIds = rawSelectedTaskIds.filter((id) => visibleTasks.some((task) => task.id === id))
   const detailTask = findSoleTask(visibleTasks, selectedTaskIds)
-  const [detailSteps, selectedStepIds, setSelectedStepIds] = useStepSelection(detailTask)
+  const detailSteps = getSteps(detailTask)
+  const selectedStepIds = rawSelectedStepIds.filter((id) => detailSteps.some((step) => step.id === id))
   const { isDrawerOpen, setIsDrawerOpen, isDetailModal, isMainInert } = useOverlays(!!detailTask)
 
   const selectList = (id: string) => {
@@ -134,7 +126,8 @@ export default function App() {
     setIsDrawerOpen(false)
   }
 
-  const selectTask = (id: string, event: React.MouseEvent) =>
+  const selectTask = (id: string, event: React.MouseEvent) => {
+    setSelectedStepIds([])
     setSelectedTaskIds(
       getNextSelection(
         selectedTaskIds,
@@ -143,6 +136,7 @@ export default function App() {
         getClickModifiers(event),
       ),
     )
+  }
 
   const selectStep = (id: string, event: React.MouseEvent) => {
     const ids = detailSteps.map((step) => step.id)
@@ -178,19 +172,18 @@ export default function App() {
       .finally(() => setIsLoading(false))
   }, [])
 
-  const hasStepSelection = selectedStepIds.length > 0
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if ((event.target as HTMLElement).closest('input, textarea, select')) return
       if (isDrawerOpen) return setIsDrawerOpen(false)
-      if (hasStepSelection) return setSelectedStepIds([])
+      if (selectedStepIds.length > 0) return setSelectedStepIds([])
       setSelectedTaskIds([])
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isDrawerOpen, setIsDrawerOpen, hasStepSelection, setSelectedStepIds])
+  })
 
   const patchSteps = (patches: Partial<Step>[]) => write('PATCH', '/steps', patches)
 
