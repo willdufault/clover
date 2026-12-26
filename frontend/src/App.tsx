@@ -28,7 +28,6 @@ import TaskPane from './components/TaskPane'
 import { DropAfterContext } from './components/SortableRow'
 import { ICON_BUTTON_CLASS, SAFE_AREA_CLASS } from './styles'
 import { Emoji } from './components/Emoji'
-import { useOverlays } from './useOverlays'
 
 type DragInfo = { kind: RowKind; clone: React.ReactNode }
 
@@ -109,6 +108,7 @@ export default function App() {
   const [dragOverListId, setDragOverListId] = useState<string | null>(null)
   const [isDroppingAfter, setIsDroppingAfter] = useState(false)
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null)
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const visibleTasks = sortTasks(filterTasksInList(tasks, selectedListId), sort)
   const selectedList = lists.find((list) => list.id === selectedListId)
@@ -117,7 +117,6 @@ export default function App() {
   const detailTask = findSoleTask(visibleTasks, selectedTaskIds)
   const detailSteps = getSteps(detailTask)
   const selectedStepIds = rawSelectedStepIds.filter((id) => detailSteps.some((step) => step.id === id))
-  const { isDrawerOpen, setIsDrawerOpen, isDetailModal, isMainInert } = useOverlays(!!detailTask)
 
   const selectList = (id: string) => {
     setSelectedListId(id)
@@ -392,7 +391,6 @@ export default function App() {
               onSelectList={selectList}
               onCreateList={addList}
               onContextMenu={openContextMenu}
-              inert={isDetailModal}
             />
             <TaskPane
               selectedListId={selectedListId}
@@ -413,7 +411,6 @@ export default function App() {
               onToggleDone={toggleTaskDone}
               onContextMenu={openContextMenu}
               onOpenLists={() => setIsDrawerOpen(true)}
-              inert={isMainInert}
               isWide={!detailTask}
             />
             {detailTask && (
@@ -430,7 +427,6 @@ export default function App() {
                 menuTargetIds={menuTargetIds}
                 onSelectStep={selectStep}
                 onContextMenu={openContextMenu}
-                isModal={isDetailModal}
               />
             )}
           </div>

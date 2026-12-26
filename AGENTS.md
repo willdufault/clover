@@ -44,3 +44,4 @@ Exercise the behavior you changed, not just the build. Report what you ran and t
 - The frontend is not optimistic: it merges each write's response and never derives cascades or recurrence itself.
 - No DynamoDB PITR or deletion protection, on purpose: the data is low-stakes.
 - Frontend: reference elements with `event.currentTarget` in handlers and `useRef` elsewhere. Don't search the DOM for elements we render.
+- Keyboard navigation and screen readers are out of scope, on purpose. Escape and Enter-to-save stay.

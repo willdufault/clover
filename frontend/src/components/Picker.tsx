@@ -7,14 +7,7 @@ import type { SubmenuItem } from './buildTaskItems'
 
 const PICKER_WIDTH = 13
 
-export type PickerAnchor = { rect: DOMRect; isKeyboard: boolean }
-
-export const getAnchor = (event: React.MouseEvent<HTMLElement>): PickerAnchor => ({
-  rect: event.currentTarget.getBoundingClientRect(),
-  isKeyboard: event.detail === 0,
-})
-
-const getPickerWidth = ({ rect }: PickerAnchor) => Math.max(convertRemToPx(PICKER_WIDTH), rect.width)
+const getPickerWidth = (anchor: DOMRect) => Math.max(convertRemToPx(PICKER_WIDTH), anchor.width)
 
 function PickerRow({
   label,
@@ -32,13 +25,7 @@ function PickerRow({
   children: React.ReactNode
 }) {
   return (
-    <button
-      aria-label={label}
-      aria-haspopup="menu"
-      aria-expanded={isOpen}
-      onClick={onClick}
-      className={PROPERTY_ROW_CLASS}
-    >
+    <button aria-label={label} aria-expanded={isOpen} onClick={onClick} className={PROPERTY_ROW_CLASS}>
       <Emoji symbol={emoji} size="large" label={emojiLabel} />
       <span className="min-w-0 flex-1 truncate">{children}</span>
       <span aria-hidden className="text-muted">
@@ -57,7 +44,7 @@ export function Picker({
   emojiLabel?: string
   isOverdue?: boolean
 }) {
-  const [anchor, setAnchor] = useState<PickerAnchor | null>(null)
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
 
   return (
     <>
@@ -66,7 +53,7 @@ export function Picker({
         emoji={item.emoji}
         emojiLabel={emojiLabel}
         isOpen={!!anchor}
-        onClick={(event) => setAnchor(getAnchor(event))}
+        onClick={(event) => setAnchor(event.currentTarget.getBoundingClientRect())}
       >
         {item.value ? (
           <span className={isOverdue ? 'text-danger' : ''}>{item.value}</span>
@@ -77,12 +64,11 @@ export function Picker({
       {anchor && (
         <Menu
           items={item.submenu}
-          x={anchor.rect.left}
-          y={anchor.rect.bottom + 4}
-          anchorTop={anchor.rect.top - 4}
+          x={anchor.left}
+          y={anchor.bottom + 4}
+          anchorTop={anchor.top - 4}
           width={getPickerWidth(anchor)}
           title={item.label}
-          shouldFocusFirst={anchor.isKeyboard}
           onClose={() => setAnchor(null)}
         />
       )}

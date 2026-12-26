@@ -65,13 +65,11 @@ test('the lists drawer opens and closes', async ({ page }) => {
   await expect(nav).toBeHidden()
   await page.setViewportSize({ width: 375, height: 667 })
 
-  await page.getByLabel('Open lists').focus()
-  await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Close lists')).toBeFocused()
+  await page.getByLabel('Open lists').tap()
+  await expect(nav).toBeVisible()
 
   await page.keyboard.press('Escape')
   await expect(nav).toBeHidden()
-  await expect(page.getByLabel('Open lists')).toBeFocused()
   expect(errors).toEqual([])
 })
 
@@ -441,32 +439,6 @@ test.describe('iPad portrait', () => {
   })
 })
 
-test('detail is a modal dialog on phones and stops being modal when the screen widens', async ({ page }) => {
-  const errors = captureErrors(page)
-  await mockApi(page)
-  await page.goto('./')
-  const row = page.locator('[data-kind="task"]', { hasText: 'Milk' })
-
-  await row.tap()
-  await expect(page.getByRole('dialog', { name: 'Milk' })).toBeVisible()
-  await expect(page.getByLabel('Close panel')).toBeFocused()
-  await expect(page.locator('main')).toHaveAttribute('inert')
-
-  await page.keyboard.press('Escape')
-  await expect(page.locator('aside')).toHaveCount(0)
-
-  await page.getByLabel('Open lists').tap()
-  await expect(page.locator('main')).toHaveAttribute('inert')
-
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(page.locator('main')).not.toHaveAttribute('inert')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-
-  await row.click()
-  await expect(page.locator('aside')).not.toHaveAttribute('role')
-  expect(errors).toEqual([])
-})
-
 test('long-press Move to list moves the task to another list', async ({ page }) => {
   const errors = captureErrors(page)
   const backend = await mockApi(page)
@@ -520,7 +492,7 @@ test('the sort menu stays on screen', async ({ page }) => {
 })
 
 test.describe('phone sheet submenus', () => {
-  test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  test.use({ viewport: { width: 390, height: 844 } })
 
   test('long-press shows press feedback, then due date submenu replaces the sheet', async ({ page }) => {
     const errors = captureErrors(page)
@@ -548,7 +520,7 @@ test.describe('phone sheet submenus', () => {
 })
 
 test.describe('tablet', () => {
-  test.use({ viewport: { width: 820, height: 1180 }, reducedMotion: 'reduce' })
+  test.use({ viewport: { width: 820, height: 1180 } })
 
   test('long-press menu floats at the press point and Move to list replaces it in place', async ({ page }) => {
     const errors = captureErrors(page)

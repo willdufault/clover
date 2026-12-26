@@ -78,7 +78,6 @@ export default function TaskPane({
   onRenameList,
   onDeleteList,
   onOpenLists,
-  inert,
   isWide,
 }: {
   selectedListId: string
@@ -99,7 +98,6 @@ export default function TaskPane({
   onRenameList: (id: string, text: string) => void
   onDeleteList: (id: string) => void
   onOpenLists: () => void
-  inert: boolean
   isWide: boolean
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -107,7 +105,7 @@ export default function TaskPane({
   const columnClass = 'mx-auto w-full ' + (isWide ? 'max-w-240' : 'max-w-190')
 
   return (
-    <main ref={mainRef} inert={inert} className={MAIN_CLASS}>
+    <main ref={mainRef} className={MAIN_CLASS}>
       <div className={'flex min-h-full flex-col gap-3 sm:gap-5 ' + columnClass}>
         <div className="flex items-center gap-1 lg:hidden">
           <button onClick={onOpenLists} aria-label="Open lists" className={ICON_BUTTON_CLASS + ' size-11'}>

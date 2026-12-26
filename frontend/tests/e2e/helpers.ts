@@ -58,6 +58,11 @@ export const mockApi = async (page: Page, data = createSeed()) => {
     },
     { storageKey: key, storageValue: user },
   )
+  await page.addInitScript(() => {
+    const styleSheet = new CSSStyleSheet()
+    styleSheet.replaceSync('*, ::before, ::after { animation: none !important; transition-duration: 0s !important; }')
+    document.adoptedStyleSheets = [styleSheet]
+  })
   await page.route(
     (url) => url.hostname.endsWith('.amazonaws.com'),
     async (route) => {

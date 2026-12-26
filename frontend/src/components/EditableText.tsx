@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { hasModifier } from '../selection'
 import { ignoreRowEvents } from './ignoreRowEvents'
 
@@ -22,20 +22,14 @@ export function EditableText({
   onCommit: (text: string) => void
 }) {
   const [draft, setDraft] = useState<string | null>(null)
-  const isEditing = draft !== null
-  const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  useEffect(() => {
-    if (isEditing) inputRef.current?.focus()
-  }, [isEditing])
-
-  if (isEditing) {
+  if (draft !== null) {
     const cancel = () => setDraft(null)
 
     return (
       <textarea
         rows={1}
-        ref={inputRef}
+        autoFocus
         onFocus={(event) => event.target.select()}
         value={draft}
         maxLength={maxLength}

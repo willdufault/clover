@@ -96,7 +96,7 @@ export function SortableRow({
     </Wrapper>
   )
 
-  const { attributes, listeners, setNodeRef, isDragging, isOver, activeIndex } = useSortable({
+  const { listeners, setNodeRef, isDragging, isOver, activeIndex } = useSortable({
     id,
     data: { kind, clone },
   })
@@ -117,24 +117,16 @@ export function SortableRow({
       data-kind={kind}
       data-selected={isSelected}
       onClick={onClick}
-      onKeyDown={(event) => {
-        const isActivationKey = event.key === 'Enter' || event.key === ' '
-        if (!isActivationKey || event.target !== event.currentTarget) return
-
-        event.preventDefault()
-        event.currentTarget.click()
-      }}
       onContextMenu={(event) => {
         event.preventDefault()
         if ((event.nativeEvent as PointerEvent).pointerType !== 'touch') onContextMenu(event)
       }}
       className={
         (isDragging || isDragged ? hideClass : dropIndicator) +
-        (isPressing ? 'duration-500 ease-out motion-safe:scale-98 ' : '') +
+        (isPressing ? 'duration-500 ease-out scale-98 ' : '') +
         rowClass
       }
       {...longPressHandlers}
-      {...attributes}
       {...listeners}
       onTouchStart={(event) => {
         onPressStart(event)

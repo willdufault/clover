@@ -73,7 +73,6 @@ for (const [width, height, isTouch] of VIEWPORTS)
       hasTouch: isTouch,
       isMobile: isTouch,
       deviceScaleFactor: 1,
-      reducedMotion: 'reduce',
     })
 
     test('capture', async ({ page }, testInfo) => {

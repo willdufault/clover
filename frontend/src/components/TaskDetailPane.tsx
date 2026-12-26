@@ -21,7 +21,6 @@ import { Picker } from './Picker'
 import { buildDueItem, buildListItem, buildPriorityItem, buildRepeatItem, buildStageItem } from './buildTaskItems'
 import { SortableRow } from './SortableRow'
 import { StageButton } from './StageButton'
-import { useModalFocus } from '../useModalFocus'
 import { Emoji } from './Emoji'
 
 function DueDateField({ task, onUpdate }: { task: Task; onUpdate: (patch: TaskPatch) => void }) {
@@ -67,7 +66,6 @@ export default function TaskDetailPane({
   onUpdateTask,
   onRenameStep,
   lists,
-  isModal,
   selectedStepIds,
   menuTargetIds,
   onSelectStep,
@@ -81,14 +79,11 @@ export default function TaskDetailPane({
   onUpdateTask: (patch: TaskPatch) => void
   onRenameStep: (id: string, text: string) => void
   lists: TaskList[]
-  isModal: boolean
   selectedStepIds: string[]
   menuTargetIds: string[]
   onSelectStep: (id: string, event: React.MouseEvent) => void
   onContextMenu: OpenContextMenu
 }) {
-  const closeRef = useModalFocus<HTMLButtonElement>(isModal)
-
   const renderStepRow = (step: Step) => (
     <SortableRow
       key={step.id}
@@ -119,9 +114,6 @@ export default function TaskDetailPane({
     <>
       <div onClick={onClose} className="fixed inset-0 z-30 hidden bg-scrim sm:block xl:hidden" />
       <aside
-        role={isModal ? 'dialog' : undefined}
-        aria-modal={isModal || undefined}
-        aria-label={task.title}
         className={
           'fade-in fixed inset-0 z-30 flex shrink-0 flex-col bg-surface sm:left-auto sm:w-100 sm:border-l sm:border-line xl:static xl:z-auto xl:w-90 ' +
           SAFE_AREA_CLASS
@@ -139,12 +131,7 @@ export default function TaskDetailPane({
               inputClassName={TITLE_RENAME_CLASS + ' text-xl'}
             />
           </div>
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            aria-label="Close panel"
-            className={ICON_BUTTON_CLASS + ' -mr-3 size-11'}
-          >
+          <button onClick={onClose} aria-label="Close panel" className={ICON_BUTTON_CLASS + ' -mr-3 size-11'}>
             <Emoji symbol="✖️" />
           </button>
         </div>

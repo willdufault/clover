@@ -6,6 +6,8 @@ import { MenuOption } from './MenuOption'
 
 const SUBMENU_WIDTH = 13
 
+const scrollPanelToTop = (content: HTMLDivElement | null) => content?.parentElement?.scrollTo?.(0, 0)
+
 export type MenuItem = {
   key?: string
   label: string
@@ -76,7 +78,6 @@ function SubmenuRow({
   value,
   submenu,
   isTouch,
-  shouldFocus,
   open,
   onOpenChange,
   renderItem,
@@ -87,7 +88,6 @@ function SubmenuRow({
   value?: string
   submenu: MenuItem[]
   isTouch: boolean
-  shouldFocus: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   renderItem: (item: MenuItem) => React.ReactNode
@@ -118,11 +118,9 @@ function SubmenuRow({
     >
       <button
         role="menuitem"
-        autoFocus={shouldFocus}
         aria-label={value ? `${label}: ${value}` : label}
-        aria-haspopup="menu"
         aria-expanded={open}
-        onClick={(event) => (open && event.detail === 0 ? onOpenChange(false) : openPanel(event.currentTarget))}
+        onClick={(event) => openPanel(event.currentTarget)}
         className={MENU_ITEM_CLASS}
       >
         {emoji && <Emoji symbol={emoji} />}
@@ -153,7 +151,6 @@ export function Menu({
   anchorTop,
   width,
   title,
-  shouldFocusFirst,
   onClose,
 }: {
   items: MenuItem[]
@@ -162,16 +159,15 @@ export function Menu({
   anchorTop?: number
   width: number
   title?: string
-  shouldFocusFirst?: boolean
   onClose: () => void
 }) {
   const [openSubmenuLabel, setOpenSubmenuLabel] = useState<string | null>(null)
   const [sheet, setSheet] = useState<{ label: string; submenu: MenuItem[] } | null>(null)
-  const [closedSheetLabel, setClosedSheetLabel] = useState<string>()
+  const [hasGoneBack, setHasGoneBack] = useState(false)
   const isTouch = window.matchMedia('(pointer: coarse)').matches
 
   const goBack = () => {
-    setClosedSheetLabel(sheet?.label)
+    setHasGoneBack(true)
     setSheet(null)
   }
 
@@ -201,7 +197,6 @@ export function Menu({
           value={item.value}
           submenu={submenu}
           isTouch={isTouch}
-          shouldFocus={closedSheetLabel === item.label}
           open={!isTouch && openSubmenuLabel === item.label}
           onOpenChange={(open) =>
             isTouch ? setSheet({ label: item.label, submenu }) : setOpenSubmenuLabel(open ? item.label : null)
@@ -234,13 +229,11 @@ export function Menu({
       anchorTop={anchorTop}
       width={width}
       title={sheet ? undefined : title}
-      contentKey={sheet?.label}
-      shouldFocusFirst={shouldFocusFirst}
       onClose={onClose}
       onEscape={() => (sheet ? goBack() : onClose())}
     >
       {sheet ? (
-        <div key={sheet.label} className="fade-in">
+        <div key={sheet.label} ref={scrollPanelToTop} className="fade-in">
           <div className="sticky -top-1 z-10 -mt-1 flex items-center gap-1 bg-surface pt-1 sheet:-top-4 sheet:-mt-4 sheet:pt-4">
             <button
               aria-label="Back"
@@ -257,7 +250,7 @@ export function Menu({
           {sheet.submenu.map(renderItem)}
         </div>
       ) : (
-        <div className={closedSheetLabel && 'fade-in'}>
+        <div key="main" ref={scrollPanelToTop} className={hasGoneBack ? 'fade-in' : undefined}>
           {items.map((item) => (
             <Fragment key={item.key ?? item.label}>
               {item.hasDivider && <hr className="mx-3 my-1 border-line" />}

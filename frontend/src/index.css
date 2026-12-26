@@ -73,26 +73,3 @@ input {
 .fade-in {
   animation: fade-in 0.18s ease-out;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .fade-in {
-    animation: none;
-  }
-
-  *,
-  ::before,
-  ::after {
-    transition-duration: 0s !important;
-  }
-}
-
-@layer base {
-  :where(button, [role='button']):focus-visible {
-    outline: 2px solid var(--color-selected-ink);
-    outline-offset: 2px;
-  }
-
-  [role='button']:focus-visible {
-    outline-offset: -2px;
-  }
-}

@@ -4,7 +4,7 @@ import type { DndContextProps, DragEndEvent, DragStartEvent } from '@dnd-kit/cor
 import App from '../../src/App'
 import { RowKind } from '../../src/types'
 import { createFakeBackend, makeSeedTask } from '../fakeBackend'
-import { stubViewport } from './viewport'
+import { stubPointer } from './viewport'
 
 const dragAndDrop = vi.hoisted(() => ({ props: {} as DndContextProps }))
 vi.mock('@dnd-kit/core', async (importOriginal) => {
@@ -572,7 +572,6 @@ test('leading and trailing spaces are not stored', async () => {
 })
 
 test('the lists drawer opens from the menu button and closes on X or picking a list', async () => {
-  stubViewport(375)
   const user = await setup()
   const getDrawer = () => getNav().parentElement
   expect(getDrawer()).toHaveClass('hidden')
@@ -589,33 +588,11 @@ test('the lists drawer opens from the menu button and closes on X or picking a l
   expect(screen.getByRole('heading', { name: 'Work' })).toBeInTheDocument()
 
   await user.click(screen.getByLabelText('Open lists'))
-  expect(screen.getByRole('dialog', { name: 'Lists' })).toBeInTheDocument()
-  expect(screen.getByLabelText('Close lists')).toHaveFocus()
-  expect(getMain()).toHaveAttribute('inert')
-
   await user.keyboard('{Escape}')
   expect(getDrawer()).toHaveClass('hidden')
-  expect(screen.getByLabelText('Open lists')).toHaveFocus()
-  expect(getMain()).not.toHaveAttribute('inert')
-})
-
-test('on phones task detail is a modal dialog that returns focus when closed', async () => {
-  stubViewport(375)
-  const user = await setup()
-  const milk = getRow('Milk')
-  await user.click(milk)
-  const dialog = screen.getByRole('dialog', { name: 'Milk' })
-  expect(within(dialog).getByLabelText('Close panel')).toHaveFocus()
-  expect(getMain()).toHaveAttribute('inert')
-  expect(getNav().parentElement).toHaveAttribute('inert')
-
-  await user.keyboard('{Escape}')
-  expect(screen.queryByRole('dialog')).toBeNull()
-  expect(milk).toHaveFocus()
 })
 
 test('Escape with the drawer open closes only the drawer', async () => {
-  stubViewport(375)
   const user = await setup()
   await user.click(within(getMain()).getByText('Milk'))
   await user.click(screen.getByLabelText('Close panel'))
@@ -624,16 +601,14 @@ test('Escape with the drawer open closes only the drawer', async () => {
   expect(getNav().parentElement).toHaveClass('hidden')
 })
 
-test('right-click opens the menu without selecting or opening the task and returns focus on close', async () => {
+test('right-click opens the menu without selecting or opening the task', async () => {
   const user = await setup()
-  const milk = getRow('Milk')
-  milk.focus()
-  await rightClick(user, milk)
-  expect(screen.getByRole('menu')).toHaveFocus()
+  await rightClick(user, getRow('Milk'))
+  expect(screen.getByRole('menu')).toBeInTheDocument()
   expect(screen.queryByRole('complementary')).toBeNull()
 
   await user.keyboard('{Escape}')
-  expect(milk).toHaveFocus()
+  expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('Move to list offers the other lists and moves every selected task', async () => {
@@ -734,7 +709,7 @@ test('Move to list shows when the only list is the current one', async () => {
 })
 
 test('on phones a submenu replaces the sheet and Back returns to the main list', async () => {
-  stubViewport(375, true)
+  stubPointer(true)
   const user = await setup()
   await rightClick(user, getRow('Milk'))
   await user.click(getSubmenuRow('Set due date'))
@@ -746,16 +721,6 @@ test('on phones a submenu replaces the sheet and Back returns to the main list',
   await user.click(within(menu).getByLabelText('Back'))
   expect(within(menu).getByRole('menuitem', { name: 'Delete task' })).toBeInTheDocument()
   expect(within(menu).queryByLabelText('Back')).toBeNull()
-  expect(within(menu).getByRole('menuitem', { name: 'Set due date' })).toHaveFocus()
-})
-
-test('on phones Back focuses the row of the submenu that was open', async () => {
-  stubViewport(375, true)
-  const user = await setup()
-  await rightClick(user, getRow('Milk'))
-  await user.click(getSubmenuRow('Move to list'))
-  await user.click(screen.getByLabelText('Back'))
-  expect(screen.getByRole('menuitem', { name: 'Move to list: Groceries' })).toHaveFocus()
 })
 
 test('choosing the current stage from the context menu sends no request', async () => {
@@ -768,47 +733,26 @@ test('choosing the current stage from the context menu sends no request', async 
   expect(handle).not.toHaveBeenCalled()
 })
 
-test('Enter on a focused task row opens its detail', async () => {
+test('Today is a button that opens the Today list', async () => {
   const user = await setup()
-  getRow('Milk').focus()
-  await user.keyboard('{Enter}')
-  expect(screen.getByRole('complementary', { name: 'Milk' })).toBeInTheDocument()
-})
-
-test('Today is a button that works by keyboard', async () => {
-  const user = await setup()
-  within(getNav()).getByRole('button', { name: /Today/ }).focus()
-  await user.keyboard('{Enter}')
+  await user.click(within(getNav()).getByRole('button', { name: /Today/ }))
   expect(within(getMain()).getByRole('heading', { name: 'Today' })).toBeInTheDocument()
 })
 
-test('Enter or Space on the stage button does not open the row', async () => {
-  const user = await setup()
-  getToggleButton('Milk').focus()
-  await user.keyboard('{Enter}')
-  await flush()
-  getToggleButton('Milk').focus()
-  await user.keyboard(' ')
-  await flush()
-  expect(findTask('g1')?.stage).toBe('open')
-  expect(screen.queryByRole('complementary')).toBeNull()
-})
-
 test('on phones Escape in a submenu goes back to the main list', async () => {
-  stubViewport(375, true)
+  stubPointer(true)
   const user = await setup()
   await rightClick(user, getRow('Milk'))
   await user.click(getSubmenuRow('Set priority'))
   await user.keyboard('{Escape}')
   expect(screen.getByRole('menu')).toHaveTextContent('Delete task')
-  expect(screen.getByRole('menuitem', { name: 'Set priority' })).toHaveFocus()
 
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('on phones choosing a submenu item runs it and closes the menu', async () => {
-  stubViewport(375, true)
+  stubPointer(true)
   const user = await setup()
   await rightClick(user, getRow('Milk'))
   await user.click(getSubmenuRow('Move to list'))
@@ -822,15 +766,12 @@ test('the stage picker marks the current stage and Escape closes it without clos
   const user = await setup()
   await user.click(getRow('Milk'))
   const getStageButton = () => within(getAside()).getByRole('button', { name: /^Stage: / })
-  getStageButton().focus()
-  await user.keyboard('{Enter}')
+  await user.click(getStageButton())
   expect(screen.getByRole('menuitemradio', { name: 'Open' })).toHaveAttribute('aria-checked', 'true')
-  expect(screen.getByRole('menuitemradio', { name: 'Open' })).toHaveFocus()
 
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('menu')).toBeNull()
   expect(getAside()).toBeInTheDocument()
-  expect(getStageButton()).toHaveFocus()
 
   await pick(user, getStageButton(), 'Open')
   expect(findTask('g1')?.stage).toBe('open')
@@ -897,35 +838,9 @@ test('sorting by stage sinks done tasks', async () => {
   const before = getTaskNames()
   await sortBy(user, 'Stage')
   expect(getTaskNames().at(-1)).toBe('Milk')
-  expect(getListActions()).toHaveFocus()
 
   await sortBy(user, 'Stage')
   expect(getTaskNames()).toEqual(before)
-  expect(getListActions()).toHaveFocus()
-})
-
-test('opening the list menu by keyboard focuses the first item and closing restores focus', async () => {
-  const user = await setup()
-  getListActions().focus()
-  await user.keyboard('{Enter}')
-  expect(getSortRow()).toHaveFocus()
-
-  await user.keyboard('{Escape}')
-  expect(screen.queryByRole('menu')).toBeNull()
-  expect(getListActions()).toHaveFocus()
-})
-
-test('Enter and Space open and close a submenu', async () => {
-  const user = await setup()
-  getListActions().focus()
-  await user.keyboard('{Enter}')
-
-  for (const key of ['{Enter}', ' ']) {
-    await user.keyboard(key)
-    expect(getSortRow()).toHaveAttribute('aria-expanded', 'true')
-    await user.keyboard(key)
-    expect(getSortRow()).toHaveAttribute('aria-expanded', 'false')
-  }
 })
 
 test('the due submenu picks a date and clears it for every selected task', async () => {

@@ -11,7 +11,6 @@ import { Logo } from './Logo'
 import { AddInput } from './AddInput'
 import limits from '../shared/limits.json'
 import { SortableRow } from './SortableRow'
-import { useModalFocus } from '../useModalFocus'
 import type { OpenContextMenu } from './ContextMenu'
 
 const countOpenTasks = (tasks: Task[], listId: string) =>
@@ -24,7 +23,6 @@ export default function ListSidebar({
   dragOverListId,
   menuTargetIds,
   isDrawerOpen,
-  inert,
   onClose,
   onSelectList,
   onCreateList,
@@ -36,23 +34,17 @@ export default function ListSidebar({
   dragOverListId: string | null
   menuTargetIds: string[]
   isDrawerOpen: boolean
-  inert: boolean
   onClose: () => void
   onSelectList: (id: string) => void
   onCreateList: (name: string) => void
   onContextMenu: OpenContextMenu
 }) {
   const { setNodeRef: setTodayRef } = useDroppable({ id: TODAY_LIST_ID })
-  const closeRef = useModalFocus<HTMLButtonElement>(isDrawerOpen)
 
   return (
     <>
       {isDrawerOpen && <div onClick={onClose} className="fixed inset-0 z-40 bg-scrim lg:hidden" />}
       <div
-        inert={inert}
-        role={isDrawerOpen ? 'dialog' : undefined}
-        aria-modal={isDrawerOpen || undefined}
-        aria-label="Lists"
         className={
           'fixed inset-y-0 left-0 z-40 w-full shrink-0 flex-col bg-sidebar sm:w-72 sm:border-r sm:border-line lg:static lg:flex lg:z-auto lg:w-60 lg:border-r-0 ' +
           SAFE_AREA_CLASS +
@@ -61,12 +53,7 @@ export default function ListSidebar({
       >
         <div className="flex min-h-11 items-center justify-between pt-4 pr-4 pb-5 pl-7 lg:min-h-0 lg:pt-7 lg:pb-7">
           <Logo />
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            aria-label="Close lists"
-            className={ICON_BUTTON_CLASS + ' size-11 lg:hidden'}
-          >
+          <button onClick={onClose} aria-label="Close lists" className={ICON_BUTTON_CLASS + ' size-11 lg:hidden'}>
             <Emoji symbol="✖️" />
           </button>
         </div>
@@ -74,10 +61,7 @@ export default function ListSidebar({
           <button
             ref={setTodayRef}
             onClick={() => onSelectList(TODAY_LIST_ID)}
-            className={
-              getSidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID) +
-              ' -outline-offset-2'
-            }
+            className={getSidebarRowClass(selectedListId === TODAY_LIST_ID, dragOverListId === TODAY_LIST_ID)}
           >
             <span className="flex items-center gap-2.5">
               <Emoji symbol={SMART_LIST_EMOJIS[TODAY_LIST_ID]} size="small" />
@@ -90,7 +74,7 @@ export default function ListSidebar({
           </button>
           <button
             onClick={() => onSelectList(ALL_LIST_ID)}
-            className={getSidebarRowClass(selectedListId === ALL_LIST_ID, false) + ' -outline-offset-2'}
+            className={getSidebarRowClass(selectedListId === ALL_LIST_ID, false)}
           >
             <span className="flex items-center gap-2.5">
               <Emoji symbol={SMART_LIST_EMOJIS[ALL_LIST_ID]} size="small" />
