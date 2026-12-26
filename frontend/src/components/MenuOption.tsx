@@ -24,6 +24,7 @@ export function MenuOption({
     <button
       role={checked === undefined ? 'menuitem' : checkableRole}
       aria-checked={checked}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={MENU_ITEM_CLASS + (isDanger ? ' text-danger' : '') + (isMuted ? ' text-muted' : '')}
     >

@@ -136,7 +136,7 @@ for (const [width, height, isTouch] of VIEWPORTS)
       await takeShot('context-menu')
       const dueItem = page.getByRole('menuitem', { name: /^Set due date/ })
       await (isTouch ? dueItem.tap() : dueItem.hover())
-      await expect(page.getByRole('menuitem', { name: 'Pick a date…' })).toBeVisible()
+      await expect(page.getByLabel('Pick a date')).toBeVisible()
 
       await takeShot('context-submenu', true)
       await dismiss()
