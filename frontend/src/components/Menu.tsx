@@ -6,7 +6,9 @@ import { MenuOption } from './MenuOption'
 
 const SUBMENU_WIDTH = 13
 
-const scrollPanelToTop = (content: HTMLDivElement | null) => content?.parentElement?.scrollTo?.(0, 0)
+const scrollPanelToTop = (content: HTMLDivElement | null) => {
+  if (content?.parentElement) content.parentElement.scrollTop = 0
+}
 
 export type MenuItem = {
   key?: string
